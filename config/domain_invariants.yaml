@@ -1,0 +1,168 @@
+version: "3.1"
+ontology: ontology.yaml
+# Decimal 常數用字串保存。以下 operation 和 policy 為實作契約，禁止 eval。
+policy:
+  approved_status: APPROVED
+  on_failure: REVIEW_REQUIRED
+  on_unknown: REVIEW_REQUIRED
+  review_queue: data/review/review_queue.json
+  write_failed_to_geopackage: false
+  reject_non_finite: true
+  preserve_original_evidence: true
+  prohibit_silent_imputation: true
+
+rules:
+  INV-01:
+    operation: NORMALIZE_UNITS
+    # 每項以原始數值乘上係數。先確定欄位語義，礦石量與含量單位不同。
+    conversions:
+      ore_mass: {target: Mt, factors: {t: "0.000001", kt: "0.001", Mt: "1"}}
+      contained_mass: {target: kt, factors: {t: "0.001", kt: "1", Mt: "1000"}}
+      mass_grade: {target: ppm, factors: {"%": "10000", "wt%": "10000", "g/t": "1", ppm: "1"}}
+      length: {target: km, factors: {m: "0.001", km: "1"}}
+      area: {target: km2, factors: {m2: "0.000001", ha: "0.01", km2: "1"}}
+    require_matching_analyte_and_basis: true
+    retain: [raw_value, raw_unit, normalized_value, normalized_unit]
+    failure: UNIT_ERROR
+
+  INV-02:
+    operation: CHECK_TREO_HEADERS
+    preserve: [header_path, raw_unit, footnotes, cell_location]
+    allow_fixed_column_index: false
+    total_field: treo_ppm
+    subset_field: treo_no_ce_ppm
+    comparison: SUBSET_LE_TOTAL_PLUS_EPSILON
+    epsilon_source: REPORTED_ROUNDING_INTERVALS
+    on_unknown_precision_and_inversion: REVIEW_REQUIRED
+    equality_allowed: true
+    failure: TREO_SEMANTIC_CONFLICT
+    swap_requires_header_evidence: true
+    confirmed_swap: SWAP_ERROR
+
+  INV-03:
+    operation: CHECK_MREO_SUBSET
+    when_present: mreo_ppm
+    require_compatible: [oxide_basis, mreo_definition, sample_basis]
+    minimum_ppm: "0"
+    inclusive_upper_field: treo_ppm
+    on_incompatible: NOT_COMPARABLE
+    failure: MREO_EXCEEDS_TREO
+
+  INV-04:
+    operation: CHECK_CONTAINED_TREO
+    factors: [tonnage_mt, treo_ppm]
+    divisor: "1000"
+    reported: contained_treo_kt
+    denominator: REPORTED_VALUE
+    absolute_relative_error_max: "0.02"
+    inclusive: true
+    compare_before_rounding: true
+    on_zero: ZERO_DENOMINATOR_REVIEW
+    on_confirmed_absence: NOT_REPORTED
+    on_extraction_failure: REVIEW_REQUIRED
+    accept_derived_as_reported: false
+    on_plausible_rounding_above_limit: ROUNDING_REVIEW
+    failure: MASS_BALANCE_ERROR
+
+  INV-05:
+    operation: CHECK_RESOURCE_PARTITION
+    group_by: [deposit_id, resource_domain_id, estimate_set_id, scenario_id, cutoff_basis, cutoff_value, cutoff_unit]
+    partitions:
+      - [MEASURED, INDICATED, INFERRED]
+      - [MEASURED_INDICATED, INFERRED]
+    require_complete_disjoint_categories_for_total_check: true
+    row_category_constraints:
+      TOTAL: [TOTAL]
+      COMBINED_CATEGORY: [MEASURED_INDICATED]
+      DETAIL: [MEASURED, INDICATED, INFERRED]
+    is_total_iff_row_type: TOTAL
+    never_sum: [TOTAL, SUBTOTAL]
+    on_incomplete: INSUFFICIENT_DATA
+    comparison_precision: REPORTED_ROUNDING_INTERVALS
+    failure: RESOURCE_PARTITION_CONFLICT
+
+  INV-06:
+    operation: SELECT_AS_OF_ESTIMATES
+    required_input: as_of_date
+    require_effective_and_published_by_cutoff: true
+    apply_supersession_as_of_cutoff: true
+    supersession_scope: [deposit_id, resource_domain_id]
+    table_type: MINERAL_RESOURCE
+    require_primary_scenario: true
+    required_validation_status: APPROVED
+    require_disjoint_coverage: true
+    exclude_row_types: [TOTAL, SUBTOTAL]
+    exclude_is_total: true
+    deduplicate_before_join: resource_id
+    on_ambiguous_scenario: CUTOFF_MAPPING_ERROR
+    failure: ESTIMATE_CONFLICT
+
+  INV-07:
+    operation: CONTAINED_WEIGHTED_MREO_RATIO
+    numerator_grade: mreo_ppm
+    denominator_grade: treo_ppm
+    weight: tonnage_mt
+    output_unit: fraction
+    require_same_coverage: true
+    require_compatible_oxide_baskets: true
+    on_partial_coverage: REPORT_COVERAGE_AND_WITHHOLD_PROJECT_RATIO
+    on_zero_denominator: INSUFFICIENT_DATA
+
+  INV-08:
+    operation: HIGH_CONFIDENCE_TONNAGE_RATIO
+    weight: tonnage_mt
+    numerator_options: [[MEASURED, INDICATED], [MEASURED_INDICATED]]
+    denominator: COMPLETE_DISJOINT_RESOURCE_TONNAGE
+    output_unit: fraction
+    on_incomplete_or_zero: INSUFFICIENT_DATA
+
+  INV-09:
+    operation: SPATIAL_MEASUREMENT
+    preserve_source_crs: true
+    storage: "EPSG:7844"
+    equal_area: "EPSG:9473"
+    ellipsoid: GRS80
+    distance_methods: [GEODESIC, VALIDATED_LOCAL_PROJECTION]
+    distance_unit: km
+    require_consistent_origin: true
+    dissolve_before_intersection: true
+    on_missing_layer_or_zero_area: RETURN_NULL_WITH_REASON
+    failure: SPATIAL_REFERENCE_ERROR
+
+  INV-10:
+    operation: PRESERVE_MISSING
+    reasons_enum: missing_reason
+    fill_zero: false
+    require_reason: true
+    missing_core_criterion: EXCLUDE_WITH_REASON
+    insufficient_optional_criterion: DROP_FOR_GROUP_AND_RENORMALIZE
+    failure: MISSING_VALUE_CONFLICT
+
+  INV-11:
+    operation: REQUIRE_SOURCE_EVIDENCE
+    field: evidence_ids
+    minimum_count: 1
+    require_resolved_references: true
+    require_per_critical_field: true
+    document_fields: [document_id, sha256]
+    evidence_fields: [page_number, field_name, raw_value]
+    table_location: [table_id, row_label, column_header]
+    alternative_location: bounding_box
+    failure: INSUFFICIENT_EVIDENCE
+
+# 可供測試參數化的合成案例。預期值不是實測結果。
+examples:
+  T05: {input: "1.2", unit: "%", expected_ppm: "12000"}
+  T06: {input: "100000", unit: kt, expected_mt: "100"}
+  T07: {tonnage_mt: "100", treo_ppm: "1200", expected_kt: "120"}
+  T08: {tonnage_mt: "100", treo_ppm: "1020", reported_kt: "100", expected: PASS}
+  T09: {tonnage_mt: "100", treo_ppm: "1020.01", reported_kt: "100", expected: REVIEW_REQUIRED}
+  T10: {treo_ppm: "1000", mreo_ppm: "1001", expected: MREO_EXCEEDS_TREO}
+  T11: {evidence_ids: [], expected: INSUFFICIENT_EVIDENCE}
+  T12: {previous_mt: "80", primary_mt: "100", alternative_mt: "60", reserve_mt: "40", expected_before_mt: "80", expected_after_mt: "100"}
+  T15:
+    rows:
+      - {tonnage_mt: "90", treo_ppm: "1000", mreo_ppm: "200"}
+      - {tonnage_mt: "10", treo_ppm: "1000", mreo_ppm: "600"}
+    expected_fraction: "0.24"
+  T16: {first_pct: "40", second_pct: "40", shared_pct: "10", expected_pct: "70"}

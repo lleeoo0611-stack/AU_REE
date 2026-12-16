@@ -1,0 +1,232 @@
+version: "3.1"
+scope: [WA, SA]
+# 本檔定義已正規化的正式資料。候選資料不完整時送覆核，不產生虛構的必填值。
+contract:
+  extra_fields: forbid
+  required_by_default: true
+  nullable_means: OPTIONAL_DEFAULT_NULL
+  decimal_wire_format: FINITE_DECIMAL_STRING
+  datetime: ISO8601_WITH_OFFSET
+  date: ISO8601_DATE
+  geometry_wire_format: GEOJSON_GEOMETRY_OBJECT
+  geometry_crs: "EPSG:7844"
+  coordinate_order: [longitude, latitude]
+  primary_key: STABLE_UUID
+  id_policy: REUSE_REGISTERED_UUID_ON_REPLAY
+  scalar_types: [uuid, str, bool, int, decimal, date, datetime, geometry, enum, list]
+  reference_format: "Entity.field"
+  # list 以 items 定義單一元素型別。ref 在 list 上指向每個元素。
+  # min/max 含邊界，exclusive_min 不含邊界。decimal 常數一律按十進位解讀。
+
+enums:
+  state: [WA, SA]
+  development_stage: [EXPLORATION, RESOURCE_DEFINITION, SCOPING, PFS, DFS, DEVELOPMENT, PRODUCTION, UNKNOWN]
+  geology_type: [IONIC_ADSORPTION, CLAY_HOSTED_UNCONFIRMED, CARBONATITE, ALKALINE_INTRUSION, MINERAL_SANDS, OTHER, UNKNOWN]
+  extraction_mechanism: [ION_EXCHANGE, OTHER, UNKNOWN]
+  classification_status: [VERIFIED, PROVISIONAL, UNKNOWN]
+  source_type: [LOCAL_PDF, LICENSED_PDF, GOVERNMENT_REPORT, GIS_LAYER]
+  license_status: [VERIFIED, RESTRICTED, UNKNOWN]
+  parse_status: [REGISTERED, PARSE_PENDING, PARSED, EXTRACTED, VALIDATED, APPROVED, DUPLICATE_CONTENT, FAILED_PARSE, FAILED_EXTRACTION, FAILED_VALIDATION, REVIEW_REQUIRED, LICENSE_RESTRICTED]
+  validation_status: [PENDING, VALIDATED, APPROVED, REVIEW_REQUIRED, REJECTED]
+  estimate_status: [ACTIVE, PARTIALLY_SUPERSEDED, SUPERSEDED, WITHDRAWN]
+  resource_category: [MEASURED, INDICATED, INFERRED, MEASURED_INDICATED, TOTAL, UNCLASSIFIED]
+  row_type: [DETAIL, COMBINED_CATEGORY, SUBTOTAL, TOTAL]
+  infrastructure_type: [PORT, RAILWAY, TRANSMISSION_GRID, WATER_SOURCE]
+  extraction_method: [DOCLING, OCR, LLM, MANUAL, DERIVED]
+  match_status: [VERIFIED, AUTO_MATCHED, REVIEW_REQUIRED, UNMATCHED, CONFLICT]
+  missing_reason: [NOT_REPORTED, NOT_APPLICABLE, EXTRACTION_FAILED, SOURCE_UNAVAILABLE, NOT_COMPARABLE, UNKNOWN]
+  distance_method: [GEODESIC, VALIDATED_LOCAL_PROJECTION]
+  distance_origin: [DEPOSIT_LOCATION, PLANT_SITE, TENEMENT_BOUNDARY]
+
+entities:
+  Company:
+    table: companies
+    primary_key: company_id
+    fields:
+      company_id: {type: uuid}
+      company_name: {type: str, min_length: 1}
+      asx_ticker: {type: str, nullable: true}
+      aliases: {type: list, items: str, default: []}
+
+  Project:
+    table: projects
+    primary_key: project_id
+    fields:
+      project_id: {type: uuid}
+      project_name: {type: str, min_length: 1}
+      state: {type: enum, enum: state}
+      development_stage: {type: enum, enum: development_stage}
+      aliases: {type: list, items: str, default: []}
+      geometry: {type: geometry, kinds: [Point, Polygon, MultiPolygon], nullable: true}
+      geometry_source: {type: str, nullable: true}
+
+  Deposit:
+    table: deposits
+    primary_key: deposit_id
+    fields:
+      deposit_id: {type: uuid}
+      deposit_name: {type: str, min_length: 1}
+      geology_type: {type: enum, enum: geology_type}
+      extraction_mechanism: {type: enum, enum: extraction_mechanism}
+      classification_status: {type: enum, enum: classification_status}
+      geometry: {type: geometry, kinds: [Point, Polygon, MultiPolygon], nullable: true}
+      evidence_ids: {type: list, items: uuid, ref: Evidence.evidence_id, min_length: 1, unique: true}
+
+  Tenement:
+    table: tenements
+    primary_key: tenement_id
+    fields:
+      tenement_id: {type: uuid}
+      jurisdiction: {type: enum, enum: state}
+      official_tenement_number: {type: str, min_length: 1}
+      tenement_type: {type: str, min_length: 1}
+      tenement_status: {type: str, min_length: 1}
+      valid_from: {type: date, nullable: true}
+      valid_to: {type: date, nullable: true}
+      area_km2: {type: decimal, min: "0", unit: km2, nullable: true}
+      geometry: {type: geometry, kinds: [Polygon, MultiPolygon]}
+      source_layer_version: {type: str, min_length: 1}
+
+  Document:
+    table: documents
+    primary_key: document_id
+    fields:
+      document_id: {type: uuid}
+      sha256: {type: str, pattern: "^[0-9a-f]{64}$"}
+      title: {type: str, min_length: 1}
+      source_type: {type: enum, enum: source_type}
+      source_url: {type: str, nullable: true}
+      published_at: {type: datetime}
+      local_path: {type: str, min_length: 1}
+      license_status: {type: enum, enum: license_status, default: UNKNOWN}
+      external_llm_allowed: {type: bool, default: false}
+      parse_status: {type: enum, enum: parse_status, default: REGISTERED}
+
+  EstimateSet:
+    table: estimate_sets
+    primary_key: estimate_set_id
+    fields:
+      estimate_set_id: {type: uuid}
+      deposit_id: {type: uuid, ref: Deposit.deposit_id}
+      document_id: {type: uuid, ref: Document.document_id}
+      resource_domain_id: {type: str, min_length: 1}
+      effective_date: {type: date}
+      published_at: {type: datetime}
+      cutoff_value: {type: decimal, min: "0", nullable: true}
+      cutoff_unit: {type: str, nullable: true}
+      cutoff_basis: {type: str, nullable: true}
+      scenario_id: {type: str, min_length: 1}
+      is_primary_scenario: {type: bool, nullable: true}
+      supersedes_id: {type: uuid, ref: EstimateSet.estimate_set_id, nullable: true}
+      estimate_status: {type: enum, enum: estimate_status}
+      validation_status: {type: enum, enum: validation_status, default: PENDING}
+
+  MineralResource:
+    table: mineral_resources
+    primary_key: resource_id
+    fields:
+      resource_id: {type: uuid}
+      estimate_set_id: {type: uuid, ref: EstimateSet.estimate_set_id}
+      category: {type: enum, enum: resource_category}
+      row_type: {type: enum, enum: row_type}
+      is_total: {type: bool}
+      tonnage_mt: {type: decimal, exclusive_min: "0", unit: Mt}
+      treo_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm}
+      treo_no_ce_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm, nullable: true}
+      mreo_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm, nullable: true}
+      ndpr_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm, nullable: true}
+      u_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm, nullable: true}
+      th_ppm: {type: decimal, min: "0", max: "1000000", unit: ppm, nullable: true}
+      contained_treo_kt: {type: decimal, min: "0", unit: kt, nullable: true}
+      contained_mreo_kt: {type: decimal, min: "0", unit: kt, nullable: true}
+      oxide_basis: {type: str, min_length: 1}
+      mreo_definition: {type: list, items: str, min_length: 1, unique: true, nullable: true}
+      evidence_ids: {type: list, items: uuid, ref: Evidence.evidence_id, min_length: 1, unique: true}
+      validation_status: {type: enum, enum: validation_status, default: PENDING}
+
+  Evidence:
+    table: evidence
+    primary_key: evidence_id
+    fields:
+      evidence_id: {type: uuid}
+      document_id: {type: uuid, ref: Document.document_id}
+      page_number: {type: int, min: 1}
+      table_id: {type: str, nullable: true}
+      row_label: {type: str, nullable: true}
+      column_header: {type: str, nullable: true}
+      bounding_box: {type: list, items: decimal, min_length: 4, max_length: 4, nullable: true}
+      field_name: {type: str, min_length: 1}
+      raw_value: {type: str, min_length: 1}
+      raw_unit: {type: str, nullable: true}
+      normalized_value: {type: decimal, nullable: true}
+      normalized_unit: {type: str, nullable: true}
+      extraction_method: {type: enum, enum: extraction_method}
+      extraction_version: {type: str, min_length: 1}
+      model_id: {type: str, nullable: true}
+
+  Infrastructure:
+    table: infrastructure
+    primary_key: infrastructure_id
+    fields:
+      infrastructure_id: {type: uuid}
+      infrastructure_name: {type: str, min_length: 1}
+      infrastructure_type: {type: enum, enum: infrastructure_type}
+      geometry: {type: geometry, kinds: [Point, LineString, MultiLineString, Polygon, MultiPolygon]}
+      operational_status: {type: str, nullable: true}
+      source_layer: {type: str, min_length: 1}
+      source_version: {type: str, min_length: 1}
+
+# 關係起訖端點由各自 primary_key 辨識。外鍵衍生的邊不另行雙寫。
+relations:
+  OWNS:
+    source: Company
+    target: Project
+    table: company_projects
+    fields:
+      ownership_pct: {type: decimal, min: "0", max: "100", unit: "%", nullable: true}
+      valid_from: {type: date, nullable: true}
+      valid_to: {type: date, nullable: true}
+  HOSTS:
+    source: Project
+    target: Deposit
+    table: project_deposits
+    fields:
+      evidence_ids: {type: list, items: uuid, ref: Evidence.evidence_id, min_length: 1}
+  COVERS:
+    source: Project
+    target: Tenement
+    table: project_tenements
+    fields:
+      match_method: {type: str}
+      confidence_score: {type: decimal, min: "0", max: "1", nullable: true}
+      match_status: {type: enum, enum: match_status}
+      valid_from: {type: date, nullable: true}
+      valid_to: {type: date, nullable: true}
+  HAS_ESTIMATE: {source: Deposit, target: EstimateSet, derived_from: EstimateSet.deposit_id}
+  CONTAINS: {source: EstimateSet, target: MineralResource, derived_from: MineralResource.estimate_set_id}
+  SUPERSEDES:
+    source: EstimateSet
+    target: EstimateSet
+    derived_from: EstimateSet.supersedes_id
+    fields:
+      scope: {type: str, min_length: 1}
+  REPORTED_IN: {source: EstimateSet, target: Document, derived_from: EstimateSet.document_id}
+  SUPPORTED_BY: {source: MineralResource, target: Evidence, derived_from: MineralResource.evidence_ids, table: resource_evidence}
+  LOCATED_IN: {source: Evidence, target: Document, derived_from: Evidence.document_id}
+  NEAR_INFRA:
+    source: Project
+    target: Infrastructure
+    table: infrastructure_distances
+    fields:
+      distance_km: {type: decimal, min: "0", unit: km}
+      origin: {type: enum, enum: distance_origin}
+      method: {type: enum, enum: distance_method}
+      layer_version: {type: str}
+      snapshot_id: {type: uuid}
+  LOCATED_WITHIN:
+    source: Deposit
+    target: Tenement
+    table: spatial_features
+    fields:
+      predicate: {type: str}
+      snapshot_id: {type: uuid}

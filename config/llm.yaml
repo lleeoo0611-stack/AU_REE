@@ -1,0 +1,54 @@
+version: "3.1"
+llm:
+  # 預設測試一律使用固定回放。只有獨立評測命令能明確選用 live。
+  mode: mock
+  offline:
+    provider: mock
+    fixtures_path: tests/fixtures/llm/
+    on_fixture_missing: ERROR
+    allow_network: false
+    allow_live_fallback: false
+  routing:
+    provider: openai
+    model: gpt-6-luna
+    on_low_confidence: KEEP_PAGE
+    on_unclassified: KEEP_PAGE
+  extraction:
+    provider: openai
+    model: gpt-6-luna
+    structured_outputs: true
+    preserve_raw_values: true
+    require_source_locations: true
+  escalation:
+    enabled: true
+    provider: openai
+    model: null  # 由獨立評測設定指定。未設定時不得沿用原模型。
+    max_attempts: 1
+    triggers:
+      - SEMANTIC_AMBIGUITY
+      - MASS_BALANCE_ERROR
+      - HEADER_MAPPING_ERROR
+      - CUTOFF_MAPPING_ERROR
+      - MREO_EXCEEDS_TREO
+      - TREO_SEMANTIC_CONFLICT
+    on_unavailable: REVIEW_REQUIRED
+    on_exhausted: REVIEW_REQUIRED
+    revalidate_all: true
+    preserve_failed_attempts: true
+  security:
+    require_explicit_live_mode: true
+    require_verified_license: true
+    require_external_llm_permission: true
+    deny_when_unknown: true
+    api_key_env: OPENAI_API_KEY
+    log_raw_document: false
+    log_credentials: false
+  # 由上而下判斷。mock 不建立真實客戶端，任何階段都不得自動切換 live。
+  policy:
+    on_permission_denied: LICENSE_RESTRICTED
+    on_missing_evidence: REVIEW_REQUIRED
+    on_layout_failure: REPARSE_OR_OCR
+    on_source_not_reported: KEEP_NULL_WITH_REASON
+    on_other_validation_failure: REVIEW_REQUIRED
+    review_queue: data/review/review_queue.json
+    retry_scope: PER_RECORD_ACROSS_RESTARTS
