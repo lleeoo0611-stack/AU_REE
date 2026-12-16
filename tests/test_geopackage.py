@@ -20,19 +20,37 @@ from storage.repository import Repository
 from storage.snapshot import Snapshot
 
 
+def legacy_history(repo, sample, choice="APPROVED"):
+    """Simulate archived receipts only in old-schema fixtures, never in production."""
+    from storage.approval import ReviewDecision, fingerprint, rules
+
+    history = repo.prior_decisions()
+    for version in sample.versions:
+        key = version.estimate.estimate_set_id
+        history.append(
+            ReviewDecision(
+                decision_id=uuid4(),
+                estimate_set_id=key,
+                resources={r.resource_id: r.evidence_ids for r in version.rows},
+                reviewer="fixture",
+                reason="archived synthetic receipt",
+                decision=choice,
+                reviewed_at=AT,
+                candidate_hash=fingerprint(sample, version),
+                rule_version=rules(),
+                historical_only=key in sample.historical_only,
+            )
+        )
+    repo.prior_decisions = lambda: list(history)
+
+
 def authorize_fixture(repo, sample):
     from gis.coverage import attest
 
     sample.coverage = [
         attest(sample, sample.projects[0].project_id, "PORT", "fixture", "complete synthetic layer")
     ]
-    repo.decide(
-        sample,
-        expected_hash=sample.digest,
-        reviewer="fixture",
-        reason="synthetic review",
-        decision="APPROVED",
-    )
+    legacy_history(repo, sample)
 
 
 AT = datetime.fromisoformat("2025-05-01T07:00:00+00:00")

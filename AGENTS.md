@@ -5,7 +5,7 @@
 ## 五條鐵律
 
 1. **離線優先。** 預設 pytest 與 CI 僅用 tests/fixtures/ 及 llm.mode=mock。pytest-socket 禁止網路。禁止自動下載權重、讀取真實憑證、呼叫真實 LLM 或 GIS。缺 mock 即測試失敗。OCR 整合要預備模型資產。真實評測用獨立命令，需明確授權、設定 live 且文件允許，不能混進 pytest。
-2. **禁止靜默入庫。** 按 config/domain_invariants.yaml 執行 INV-01～INV-11。誤差 > 2%、MREO > TREO、未知單位、缺證據、情境／版本／配對衝突等寫 data/review/review_queue.json，禁止寫入 GeoPackage。首次失敗也保留。升級或覆核後重新驗證全部規則，只有核可版本可正式入庫。確認原文未報含量時記 NOT_REPORTED，不得冒充驗算通過。
+2. **禁止靜默入庫。** 按 config/domain_invariants.yaml 執行 INV-01～INV-11。誤差 > 2%、MREO > TREO、未知單位、缺證據、情境／版本／配對衝突等寫 data/review/review_queue.json，禁止寫入 GeoPackage。首次失敗也保留。升級或覆核後重新驗證全部規則，只有通過系統獨立交叉驗證的版本可自動入庫。確認原文未報含量時記 NOT_REPORTED，不得冒充驗算通過。
 3. **一次一個任務。** 在指定模組及必要測試內工作。先補測試、再實作、再檢查。通過後回報並停在本切片，除非使用者另有指示。不要預建後續週次的空殼模組或順便重構無關程式。
 4. **保留歷史證據。** 原文、雜湊、頁碼、表格、原值及原單位不可變。另存版本、修正值、原因、時間與適用範圍。禁止用估算值充當原始揭露，禁止以新版改寫舊快照。
 5. **缺失不補零。** 以 null 及 missing_reason 區分未報、抽取失敗、不可比較等。禁止一律 fillna(0)。若核心資料不足，保留清冊、涵蓋及排除理由。
@@ -45,8 +45,8 @@ uv run --offline --frozen pytest -q
 
 - 程式、函式、測試、資料夾及夾具按長期功能命名，例如 vertify_resource_fields.py、test_geopackage.py。禁止用週次、衝刺、里程碑、版次或單一測試編號取代功能名稱。資源欄位、發布門檻、TREO 表頭三支評測腳本沿用 vertify_ 前綴。週次與 KPI 編號只作規格、註解、測試追蹤和歷史版本識別。
 - 根目錄 Markdown 限 README.md、AGENTS.md、PLAN.md。維護單一 [研究驗收紀錄](docs/validation.md)，按主題更新原章節。不再逐次新增研究報告。私有執行輸出留在 data/ 或 outputs/。
-- 開發及測試使用以功能命名的獨立 GitHub 分支，從最新 main 建立。禁止將測試、實驗、暫存資料直接推到 main。使用者已授權 Codex 在任務範圍內自動合併。確認最新提交的品質檢查及雙版本 CI 通過且 main 可快轉後再合併，禁止強制推送。提交前逐檔審查，確認離線 CI 與 tests/test_repository_conventions.py。
-- 正式資料需要有審查者、理由、時間、版本和雜湊相符的決定。禁止自動核准或替代審查者。歷史限定資料不得納入評分，局部 GIS 距離只作觀測。
+- 開發及測試使用以功能命名的獨立 GitHub 分支，從最新 main 建立。所有新功能、修正、設定及文件變更都須在 GitHub 功能分支開發與測試。禁止直接修改或推送 main，必須經由分支合併。使用者已授權 Codex 在任務範圍內自動合併。確認最新提交的品質檢查及雙版本 CI 通過後以 GitHub Pull Request 合併到 main，禁止強制推送。提交前逐檔審查，確認離線 CI 與 tests/test_repository_conventions.py。
+- 正式資源資料由系統交叉驗證原始 PDF、格位、數值、版本與來源後自動發布，保存規則、雜湊、時間和機器判定。不得要求人工核可、以模型自行核准或讓 mock 入庫。無法驗證者隔離並記錄原因。歷史限定資料不得納入評分，局部 GIS 距離只作觀測。
 
 ## 回報
 

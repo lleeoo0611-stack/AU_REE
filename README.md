@@ -1,6 +1,6 @@
 # AU_REE
 
-澳洲稀土研究資料管線，現有試點為 WA 與 SA。文件、資源量及空間證據經核可後再發布到 GeoPackage。NetworkX 只用於重建圖譜與查詢。
+澳洲稀土研究資料管線，現有試點為 WA 與 SA。文件、資源量及空間證據經自動交叉驗證後發布到 GeoPackage。NetworkX 只用於重建圖譜與查詢。
 
 [研究規格](PLAN.md) · [開發規則](AGENTS.md) · [研究驗收紀錄](docs/validation.md)
 
@@ -25,7 +25,7 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 | src/ingestion、src/extraction、src/validation | 文件註冊、版面、OCR、候選抽取、單位與選版 |
 | src/contracts | 交換用 Snapshot、空間涵蓋證明和關聯資料結構 |
 | src/gis、src/resolution | 州別資料來源、礦權配對及空間量測 |
-| src/storage | 核可紀錄、資料庫遷移、交易發布與稽核 |
+| src/storage | 驗證紀錄、資料庫遷移、交易發布與稽核 |
 | src/graph、src/au_ree | 可重建圖譜、跨模組查詢與統一命令列 |
 
 純領域規則供多個模組共用。原有 storage.snapshot、validation.checks 匯入路徑仍可使用。套件依賴方向與文件路徑由回歸測試檢查。
@@ -38,29 +38,72 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 - `./au-ree pipeline run --offline --recipe data/recipe.json --directory data/dropzone --run data/layout --output data/candidate.json` 每次處理一份文件的一個估計情境，重用具來源雜湊的版面與 OCR，僅用本機 mock。需要時以 `--fixtures` 指定符合該表格的抽取回放，或用 `--assets` 指定解析資產。無對應素材時停止。執行紀錄在私有 review 目錄，候選變動時須使用新的輸出路徑。
 - [Recipe](src/au_ree/pipeline.py) 包含 entry（LocalEntry）、base（既有快照與已確認的專案、礦床和關係）、jobs（同一已註冊發布事件的 Job 清單）及 coverage（互斥資源範圍識別碼）。[整合測試](tests/test_publication_workflow.py) 示範從合成 PDF 到正式發布的可重播流程。測試用 mock 不適合作為真實抽取精確率。
 - [歷史資料準備工具](tests/evaluation/prepare_historical_estimate.py) 限開發集已標註、未列統一邊界品位的全案礦床彙總表。執行前核實估計基準日、原表、授權及使用範圍。工具只產生候選，不核可。
-- 預設根目錄為 data。私有 PDF、快照、核可紀錄、審查輸出均不得提交。核可人名稱是本機審查紀錄，不具外部身分認證功能。請限制此目錄的寫入權，備份時連同註冊庫、來源與覆核紀錄一起備份。
+- 預設根目錄為 data。私有 PDF、快照、驗證紀錄、審查輸出均不得提交。本機稽核紀錄不提供外部身分認證。請限制此目錄的寫入權，備份時連同註冊庫、來源與覆核紀錄一起備份。
 
-### 驗證與人工決定
+### 多公司與多文件批次
 
-```bash
-./au-ree validate --candidate data/candidate.json
-./au-ree review --candidate data/candidate.json
+在同一個私有根目錄下使用已註冊的來源及可重播的 GIS 快照。初次執行需要一份共用的 Snapshot 目錄，含截止時間、公司、專案、礦床、有效的 owns 和 hosts、所引用的來源事件及證據。已有正式庫時可省略 base。提供同截止時間的 base 可以補入新公司、專案、礦床、關係和來源證據，識別碼衝突時停止。既有正式估計與 GIS 不從補充目錄覆寫。
+
+[批次契約](src/au_ree/batch.py) 的 manifest.json 包含選填的 base 與非空 documents 陣列。下例為一筆文件。UUID、日期、權利與範圍必須來自資料目錄。若公司對應多個專案或礦床，需另外指定 project_id 和 deposit_id。系統不從公司名稱猜測所有權。
+
+```json
+{
+  "entry": {
+    "filename": "report.pdf",
+    "publication": {
+      "provider": "local",
+      "event_key": "example-report",
+      "title": "Example Resource",
+      "published_at": "2025-05-01T07:00:00Z",
+      "source_url": "https://example.org/report.pdf",
+      "rights": {
+        "basis": "synthetic local example",
+        "license_status": "VERIFIED",
+        "acquire": true,
+        "retain": true,
+        "external_llm_allowed": false
+      }
+    }
+  },
+  "company_id": "00000000-0000-4000-8000-000000000001",
+  "effective_date": "2025-03-01",
+  "resource_domain_id": "A",
+  "scenario_id": "base",
+  "is_primary_scenario": true,
+  "oxide_basis": "TREO"
+}
 ```
 
-人工比對原表、標頭、證據與範圍後才能執行 approve 或 reject。指定審查時看到的完整候選雜湊，以及核可的估計 UUID。省略估計 UUID 會涵蓋候選的全部估計。任何人都不得以自動通過取代人工決定。
+- entry 可附 sha256。資料有邊界品位時，提供 cutoff_value、cutoff_unit、cutoff_basis。MREO 需要 mreo_definition 和 same_sample_basis。版本替代以 supersedes_id 明訂，coverage 預設為單一 resource_domain_id。限定歷史研究者設定 historical_only。
+- 系統先檢查權利與日期，核對公司到礦床的關係，再自動識別單一資源表群，依每頁格位產生 Recipe 和逐列 Job。多張候選表、非主情境或範圍不明時隔離該件。每批按清單順序處理，先列被取代的版本。
+- 透過 `--gis-root` 和 `--schedules` 一起指定先前 gis sync 的快照及礦權清單。離線重播時按 UUID、州別、名稱及相同截止時間核對。GIS 隨成功發布的文件更新。未提供時沿用基礎快照。快照變更後不沿用距離涵蓋證明，局部觀測不作正式特徵。
+- 缺少本機版面快取時傳入 `--assets` 指向已校驗的解析資產。執行環境須備妥對應 extras 和後端。離線回放使用 `--fixtures` 下的各 PDF SHA-256 子目錄，內含 route.json 及 extract.json。預設 mock 絕不發布。可參考[合成文件整合測試](tests/test_batch_pipeline.py)。
 
 ```bash
-./au-ree approve --candidate data/candidate.json --expected-hash "$HASH" \
-  --estimate-id "$ESTIMATE_ID" --reviewer "$REVIEWER" --reason "$REASON"
-./au-ree publish --candidate data/candidate.json
+./au-ree batch --manifest data/manifest.json --directory data/dropzone \
+  --run data/layout --output data/batches/replay --mode mock --fixtures data/replay
+```
+
+只有已確認文件允許外部處理時才執行下一條命令。live 使用 OpenAI Responses API，須安裝 llm extra 並在執行環境提供憑證。支援以 `--model` 指定可用的結構化輸出模型，以 `--escalation-model` 指定一次升級使用的其他模型。禁止把憑證放進清單。uv 的離線模式僅限制套件解析。
+
+```bash
+./au-ree batch --manifest data/manifest.json --directory data/dropzone \
+  --run data/layout --output data/batches/live --mode live \
+  --gis-root data/gis --schedules data/schedules.json
 ./au-ree audit
 ./au-ree graph rebuild
 ```
 
-即使直接交付 APPROVED 狀態也必須符合本機最新核可紀錄。每筆決定綁定估計、欄位證據、發布、適用範圍、缺值及規則版本。修正需重新審查。已發布資料保留歷史，後續撤回須另建版本。historical_only 僅供追溯，禁止評分。
+### 自動發布與稽核
+
+live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。機器判定存於 review_decisions，識別為 system:pdf-layout-v1。舊決定供歷史重播，不提供人工放行指令。
+
+- 純掃描頁、無法對照原始文字、未報含量、來源衝突或不完整資料不自動發布。這種保守策略會犧牲召回率。驗證僅保證通過已列明的檢查，無法保證發行人原始揭露正確。
+- 每個輸出目錄的 results.json 列出 PUBLISHED、VALIDATED、DUPLICATE 或 QUARANTINED，並在有結果時列出 Recipe 路徑與雜湊。失敗寫入 review/review_queue.json，批次繼續，結束時若有隔離則回傳 1。已發布的相同輸入重跑不呼叫模型。舊快照及 historical_only 限制保留。
+- `validate` 與 `review` 只作檢視。若在產生候選後中斷，可執行 `./au-ree publish --candidate PATH --run data/layout`。會核對本機 live 執行紀錄與完整候選雜湊，重新通過同一套規則。資料均保留在存取受限的私有目錄。
 
 ### 既有庫與 GIS 限制
 
-`./au-ree migrate` 以候選檔將初版資料庫遷移至應用結構版本 2。驗證回讀、證據和圖譜後原子替換，舊檔保存在 database/snapshots。再次執行不修改已遷移的庫。未知版本拒絕遷移。舊資源量若缺核可須先補審，禁止自行補造決定。
+`./au-ree migrate` 以候選檔將初版資料庫遷移至應用結構版本 2。驗證回讀、證據和圖譜後原子替換，舊檔保存在 database/snapshots。再次執行不修改已遷移的庫。未知版本拒絕遷移。舊資源量若缺歷史判定紀錄則停止遷移，禁止補造決定。
 
-控制視窗的觀測距離僅留在 infrastructure_distances，正式 project_features 的對應欄位為空。其他來源須經專案、設施種類、起點、時間和來源內容綁定的人工涵蓋確認。快照變更需重驗。距離無法證明運能、供電或水權。
+控制視窗的觀測距離僅留在 infrastructure_distances，正式 project_features 的對應欄位為空。其他來源須經專案、設施種類、起點、時間和來源內容綁定的有效涵蓋證明。快照變更需重驗。距離無法證明運能、供電或水權。

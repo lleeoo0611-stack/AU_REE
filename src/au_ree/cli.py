@@ -1,4 +1,4 @@
-"""Single CLI for scoped ingestion, offline processing, human decisions and publication."""
+"""Single CLI for scoped ingestion, offline processing, machine verification and publication."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ from gis import pilot
 from gis.coverage import verified
 from ingestion import intake
 from ingestion.registry import Registry
-from storage.approval import approved_copy, decisions
+from storage.approval import approved_copy
 from storage.repository import Repository
 
 from .pipeline import parse, run_pipeline
@@ -37,8 +37,7 @@ def main(argv: list[str] | None = None) -> None:
         "parse",
         "validate",
         "review",
-        "approve",
-        "reject",
+        "batch",
         "publish",
         "pipeline",
         "migrate",
@@ -47,12 +46,18 @@ def main(argv: list[str] | None = None) -> None:
     ):
         p = commands.add_parser(cmd)
         p.add_argument("--root", type=Path, default=Path("data"))
-        if cmd in {"validate", "publish", "approve", "reject", "review"}:
+        if cmd in {"validate", "publish", "review"}:
             p.add_argument("--candidate", type=Path, required=True)
-        if cmd in {"approve", "reject"}:
-            for field in ("reviewer", "reason", "expected-hash"):
-                p.add_argument("--" + field, required=True)
-            p.add_argument("--estimate-id", type=UUID, action="append")
+        if cmd == "publish":
+            p.add_argument("--run", type=Path)
+        if cmd == "batch":
+            for field in ("manifest", "directory", "run", "output"):
+                p.add_argument("--" + field, type=Path, required=True)
+            for field in ("assets", "fixtures", "gis-root", "schedules"):
+                p.add_argument("--" + field, type=Path)
+            p.add_argument("--mode", choices=("mock", "live"), default="mock")
+            p.add_argument("--model")
+            p.add_argument("--escalation-model")
         if cmd == "audit":
             p.add_argument("--known-failure", type=UUID, action="append", default=[])
         if cmd == "graph":
@@ -71,6 +76,27 @@ def main(argv: list[str] | None = None) -> None:
     a = parser.parse_args(argv)
     repo = Repository(a.root)
     result: object
+    if a.cmd == "batch":
+        from .batch import run_batch
+
+        report = run_batch(
+            repo,
+            a.manifest,
+            a.directory,
+            a.run,
+            a.output,
+            mode=a.mode,
+            assets=a.assets,
+            fixtures=a.fixtures,
+            gis_root=a.gis_root,
+            schedules=a.schedules,
+            escalation=a.escalation_model,
+            model=a.model,
+        )
+        print(json.dumps(report, ensure_ascii=False))
+        if any(item["status"] == "QUARANTINED" for item in report["results"]):
+            raise SystemExit(1)
+        return
     if a.cmd == "pipeline":
         s = run_pipeline(repo, a.recipe, a.directory, a.run, a.output, a.assets, a.fixtures)
         result = {"status": "VALIDATED", "candidate_hash": s.digest}
@@ -84,7 +110,11 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "graph":
         result = {"counts": repo.rebuild().counts}
     elif a.cmd == "publish":
-        result = {"counts": repo.publish_reviewed(a.candidate.read_bytes()).counts}
+        result = {
+            "counts": repo.publish_verified(
+                a.candidate.read_bytes(), a.run or a.root / "layout"
+            ).counts
+        }
     else:
         s = Snapshot.model_validate_json(a.candidate.read_bytes())
         if a.cmd == "validate":
@@ -98,16 +128,7 @@ def main(argv: list[str] | None = None) -> None:
                 versions=s.versions,
                 evidence=s.evidence,
                 historical_only=s.historical_only,
-                history=[d for d in decisions(a.root) if d.estimate_set_id in keys],
-            )
-        else:
-            result = repo.decide(
-                s,
-                expected_hash=a.expected_hash,
-                reviewer=a.reviewer,
-                reason=a.reason,
-                decision="APPROVED" if a.cmd == "approve" else "REJECTED",
-                estimate_ids=set(a.estimate_id) if a.estimate_id else None,
+                history=[d for d in repo.prior_decisions() if d.estimate_set_id in keys],
             )
     print(
         json.dumps(
