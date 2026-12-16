@@ -1,0 +1,80 @@
+[
+  {
+    "issuer": "AR3",
+    "year": 2024,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6543863.pdf",
+    "sha256": "26daaba4d05f0db352a352d122af39469affa7be2620cb2e29e60781f290c8ce",
+    "page": 21,
+    "table": "Table 1",
+    "tonnage_mt": "98",
+    "treo": "716",
+    "grade_unit": "ppm",
+    "contained_t": null,
+    "treo_no_ce_ppm": null
+  },
+  {
+    "issuer": "AR3",
+    "year": 2025,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7172144.pdf",
+    "sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+    "page": 20,
+    "table": "Koppamurra MRE September 2024",
+    "tonnage_mt": "112",
+    "treo": "750",
+    "grade_unit": "ppm",
+    "contained_t": null,
+    "treo_no_ce_ppm": null
+  },
+  {
+    "issuer": "AR3",
+    "year": 2026,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7752458.pdf",
+    "sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+    "page": 19,
+    "table": "Koppamurra 2026 Mineral Resource Statement",
+    "tonnage_mt": "113",
+    "treo": "766",
+    "grade_unit": "ppm",
+    "contained_t": null,
+    "treo_no_ce_ppm": "502"
+  },
+  {
+    "issuer": "HAS",
+    "year": 2024,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6553272.pdf",
+    "sha256": "9025dce9611f25fd6d5ac5c7a6005614544adb60f87b489c7fc5bf1e22f50805",
+    "page": 10,
+    "table": "Table 2",
+    "tonnage_mt": "19.51",
+    "treo": "0.88",
+    "grade_unit": "%",
+    "contained_t": "171,936",
+    "treo_no_ce_ppm": null
+  },
+  {
+    "issuer": "HAS",
+    "year": 2025,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7176761.pdf",
+    "sha256": "a5818af310f48d8d0112ff804f25fc82a353e638436bac9e771aa24321b2589e",
+    "page": 17,
+    "table": "Table 2",
+    "tonnage_mt": "19.51",
+    "treo": "0.88",
+    "grade_unit": "%",
+    "contained_t": "171,936",
+    "treo_no_ce_ppm": null
+  },
+  {
+    "issuer": "HAS",
+    "year": 2026,
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+    "sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+    "page": 14,
+    "table": "Table 2",
+    "tonnage_mt": "19.51",
+    "treo": "0.88",
+    "grade_unit": "%",
+    "contained_t": "171,936",
+    "treo_no_ce_ppm": null
+  }
+]

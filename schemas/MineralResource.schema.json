@@ -1,0 +1,214 @@
+{
+  "$id": "urn:au-ree:3.1:MineralResource",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "enum": [
+        "MEASURED",
+        "INDICATED",
+        "INFERRED",
+        "MEASURED_INDICATED",
+        "TOTAL",
+        "UNCLASSIFIED"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "contained_mreo_kt": {
+      "anyOf": [
+        {
+          "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Contained Mreo Kt",
+      "x-unit": "kt"
+    },
+    "contained_treo_kt": {
+      "anyOf": [
+        {
+          "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Contained Treo Kt",
+      "x-unit": "kt"
+    },
+    "estimate_set_id": {
+      "format": "uuid",
+      "title": "Estimate Set Id",
+      "type": "string",
+      "x-reference": "EstimateSet.estimate_set_id"
+    },
+    "evidence_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array",
+      "uniqueItems": true,
+      "x-reference": "Evidence.evidence_id"
+    },
+    "is_total": {
+      "title": "Is Total",
+      "type": "boolean"
+    },
+    "mreo_definition": {
+      "anyOf": [
+        {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mreo Definition"
+    },
+    "mreo_ppm": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mreo Ppm",
+      "x-unit": "ppm"
+    },
+    "ndpr_ppm": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ndpr Ppm",
+      "x-unit": "ppm"
+    },
+    "oxide_basis": {
+      "pattern": "\\S",
+      "title": "Oxide Basis",
+      "type": "string"
+    },
+    "resource_id": {
+      "format": "uuid",
+      "title": "Resource Id",
+      "type": "string"
+    },
+    "row_type": {
+      "enum": [
+        "DETAIL",
+        "COMBINED_CATEGORY",
+        "SUBTOTAL",
+        "TOTAL"
+      ],
+      "title": "Row Type",
+      "type": "string"
+    },
+    "th_ppm": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Th Ppm",
+      "x-unit": "ppm"
+    },
+    "tonnage_mt": {
+      "pattern": "^(?!0(?:\\.0+)?$)(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+      "title": "Tonnage Mt",
+      "type": "string",
+      "x-unit": "Mt"
+    },
+    "treo_no_ce_ppm": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Treo No Ce Ppm",
+      "x-unit": "ppm"
+    },
+    "treo_ppm": {
+      "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+      "title": "Treo Ppm",
+      "type": "string",
+      "x-unit": "ppm"
+    },
+    "u_ppm": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]+)?|1000000(?:\\.0+)?)$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "U Ppm",
+      "x-unit": "ppm"
+    },
+    "validation_status": {
+      "default": "PENDING",
+      "enum": [
+        "PENDING",
+        "VALIDATED",
+        "APPROVED",
+        "REVIEW_REQUIRED",
+        "REJECTED"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "resource_id",
+    "estimate_set_id",
+    "category",
+    "row_type",
+    "is_total",
+    "tonnage_mt",
+    "treo_ppm",
+    "oxide_basis",
+    "evidence_ids"
+  ],
+  "title": "MineralResource",
+  "type": "object",
+  "x-primary-key": "resource_id"
+}

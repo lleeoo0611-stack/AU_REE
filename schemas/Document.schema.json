@@ -1,0 +1,99 @@
+{
+  "$id": "urn:au-ree:3.1:Document",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "document_id": {
+      "format": "uuid",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "external_llm_allowed": {
+      "default": false,
+      "title": "External Llm Allowed",
+      "type": "boolean"
+    },
+    "license_status": {
+      "default": "UNKNOWN",
+      "enum": [
+        "VERIFIED",
+        "RESTRICTED",
+        "UNKNOWN"
+      ],
+      "title": "License Status",
+      "type": "string"
+    },
+    "local_path": {
+      "pattern": "\\S",
+      "title": "Local Path",
+      "type": "string"
+    },
+    "parse_status": {
+      "default": "REGISTERED",
+      "enum": [
+        "REGISTERED",
+        "PARSE_PENDING",
+        "PARSED",
+        "EXTRACTED",
+        "VALIDATED",
+        "APPROVED",
+        "DUPLICATE_CONTENT",
+        "FAILED_PARSE",
+        "FAILED_EXTRACTION",
+        "FAILED_VALIDATION",
+        "REVIEW_REQUIRED",
+        "LICENSE_RESTRICTED"
+      ],
+      "title": "Parse Status",
+      "type": "string"
+    },
+    "published_at": {
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "source_type": {
+      "enum": [
+        "LOCAL_PDF",
+        "LICENSED_PDF",
+        "GOVERNMENT_REPORT",
+        "GIS_LAYER"
+      ],
+      "title": "Source Type",
+      "type": "string"
+    },
+    "source_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Url"
+    },
+    "title": {
+      "pattern": "\\S",
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_id",
+    "sha256",
+    "title",
+    "source_type",
+    "published_at",
+    "local_path"
+  ],
+  "title": "Document",
+  "type": "object",
+  "x-primary-key": "document_id"
+}

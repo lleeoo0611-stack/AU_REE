@@ -1,0 +1,164 @@
+{
+  "$id": "urn:au-ree:3.1:Evidence",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bounding_box": {
+      "anyOf": [
+        {
+          "items": {
+            "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bounding Box"
+    },
+    "column_header": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Column Header"
+    },
+    "document_id": {
+      "format": "uuid",
+      "title": "Document Id",
+      "type": "string",
+      "x-reference": "Document.document_id"
+    },
+    "evidence_id": {
+      "format": "uuid",
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "extraction_method": {
+      "enum": [
+        "DOCLING",
+        "OCR",
+        "LLM",
+        "MANUAL",
+        "DERIVED"
+      ],
+      "title": "Extraction Method",
+      "type": "string"
+    },
+    "extraction_version": {
+      "pattern": "\\S",
+      "title": "Extraction Version",
+      "type": "string"
+    },
+    "field_name": {
+      "pattern": "\\S",
+      "title": "Field Name",
+      "type": "string"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "normalized_unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Normalized Unit"
+    },
+    "normalized_value": {
+      "anyOf": [
+        {
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Normalized Value"
+    },
+    "page_number": {
+      "minimum": 1,
+      "title": "Page Number",
+      "type": "integer"
+    },
+    "raw_unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Raw Unit"
+    },
+    "raw_value": {
+      "pattern": "\\S",
+      "title": "Raw Value",
+      "type": "string"
+    },
+    "row_label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Label"
+    },
+    "table_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Table Id"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "document_id",
+    "page_number",
+    "field_name",
+    "raw_value",
+    "extraction_method",
+    "extraction_version"
+  ],
+  "title": "Evidence",
+  "type": "object",
+  "x-primary-key": "evidence_id"
+}

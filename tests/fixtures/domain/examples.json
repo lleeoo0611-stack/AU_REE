@@ -1,0 +1,11 @@
+{
+  "Company":{"company_id":"00000000-0000-4000-8000-000000000001","company_name":"Test Ltd"},
+  "Project":{"project_id":"00000000-0000-4000-8000-000000000002","project_name":"Example","state":"WA","development_stage":"PFS","geometry":{"type":"Point","coordinates":[121,-28]},"geometry_source":"synthetic"},
+  "Deposit":{"deposit_id":"00000000-0000-4000-8000-000000000003","deposit_name":"D","geology_type":"CARBONATITE","extraction_mechanism":"UNKNOWN","classification_status":"VERIFIED","evidence_ids":["00000000-0000-4000-8000-000000000008"]},
+  "Tenement":{"tenement_id":"00000000-0000-4000-8000-000000000004","jurisdiction":"WA","official_tenement_number":"EXAMPLE","tenement_type":"M","tenement_status":"Live","geometry":{"type":"Polygon","coordinates":[[[120,-28],[121,-28],[121,-29],[120,-28]]]},"source_layer_version":"test"},
+  "Document":{"document_id":"00000000-0000-4000-8000-000000000005","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Synthetic report","source_type":"LOCAL_PDF","published_at":"2025-05-01T15:00:00+08:00","local_path":"example.pdf"},
+  "EstimateSet":{"estimate_set_id":"00000000-0000-4000-8000-000000000006","deposit_id":"00000000-0000-4000-8000-000000000003","document_id":"00000000-0000-4000-8000-000000000005","resource_domain_id":"A","effective_date":"2025-03-01","published_at":"2025-05-01T07:00:00Z","scenario_id":"base","estimate_status":"ACTIVE"},
+  "MineralResource":{"resource_id":"00000000-0000-4000-8000-000000000007","estimate_set_id":"00000000-0000-4000-8000-000000000006","category":"INDICATED","row_type":"DETAIL","is_total":false,"tonnage_mt":"100.00","treo_ppm":"1200","oxide_basis":"TREO","evidence_ids":["00000000-0000-4000-8000-000000000008"]},
+  "Evidence":{"evidence_id":"00000000-0000-4000-8000-000000000008","document_id":"00000000-0000-4000-8000-000000000005","page_number":1,"field_name":"treo_ppm","table_id":"1","row_label":"Indicated","column_header":"TREO","raw_value":"1200","raw_unit":"ppm","extraction_method":"MANUAL","extraction_version":"1"},
+  "Infrastructure":{"infrastructure_id":"00000000-0000-4000-8000-000000000009","infrastructure_name":"Example railway","infrastructure_type":"RAILWAY","geometry":{"type":"LineString","coordinates":[[121,-27],[123,-26]]},"source_layer":"test","source_version":"1"}
+}

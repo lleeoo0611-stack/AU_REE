@@ -1,0 +1,44 @@
+{
+  "$id": "urn:au-ree:3.1:Company",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aliases": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+    },
+    "asx_ticker": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asx Ticker"
+    },
+    "company_id": {
+      "format": "uuid",
+      "title": "Company Id",
+      "type": "string"
+    },
+    "company_name": {
+      "pattern": "\\S",
+      "title": "Company Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_id",
+    "company_name"
+  ],
+  "title": "Company",
+  "type": "object",
+  "x-primary-key": "company_id"
+}
