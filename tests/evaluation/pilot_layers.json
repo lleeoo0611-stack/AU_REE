@@ -1,0 +1,252 @@
+{
+  "grid-ids": {
+    "url": "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query?where=1%3D1&returnIdsOnly=true&f=json",
+    "at": "2026-12-16T18:36:33.958079+00:00",
+    "sha256": "42a7a56f3f8e0eeda8f9877d618b056fb3ab4eafd4433f996b14d969184db800"
+  },
+  "grid0": {
+    "url": "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query?where=objectid+%3E%3D+1+AND+objectid+%3C%3D+900&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:39.051239+00:00",
+    "sha256": "f9ed42f6ee68f94e40ca02bd071ec3cc79ee3beed99f3d518e6eb90b6885c4e7"
+  },
+  "grid1800": {
+    "url": "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query?where=objectid+%3E%3D+1801+AND+objectid+%3C%3D+2700&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:46.853792+00:00",
+    "sha256": "03d03d4b4b4539089b3638fdc1ba2f3d411403844f5fd958b196ef243a35ad1d"
+  },
+  "grid2700": {
+    "url": "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query?where=objectid+%3E%3D+2701+AND+objectid+%3C%3D+3147&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:48.523226+00:00",
+    "sha256": "95cafc465b35cbdccfbec08411a858510167e130968f7d5aa31beaabcd4345aa"
+  },
+  "grid900": {
+    "url": "https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query?where=objectid+%3E%3D+901+AND+objectid+%3C%3D+1800&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:43.549634+00:00",
+    "sha256": "fd9d6ae1c602d6da9cae1884e72f84c04b26a701e31036b370db03f51a0874c3"
+  },
+  "leases0": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=346%2C360%2C375%2C376%2C428%2C617%2C623%2C664%2C665%2C667%2C668%2C676%2C677%2C679%2C680%2C681%2C683%2C684%2C685%2C688%2C689%2C695%2C701%2C707%2C708%2C718%2C722%2C723%2C726%2C730%2C732%2C734%2C736%2C740%2C741%2C747%2C749%2C751%2C753%2C756%2C763%2C765%2C768%2C769%2C770%2C771%2C772%2C777%2C807%2C808%2C809%2C874%2C886%2C893%2C896%2C1485%2C1492%2C1501%2C1502%2C1572%2C1596%2C3103%2C6530%2C6531%2C6558%2C6566%2C6598%2C6763%2C6795%2C7956%2C7957%2C8057%2C8058%2C8335%2C8336%2C8338%2C8339%2C8806%2C8807%2C8899&outFields=oid%2Cfmt_tenid%2Ctype%2Ctenstatus%2Cstartdate%2Cenddate%2Cextract_da&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:14.980310+00:00",
+    "sha256": "9d58b68e9b500a9b8b0e56a2016eeb540c95607c38293da7d15d3ef510a8a9d3"
+  },
+  "leases160": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=11700%2C11702%2C11703%2C11704%2C12153%2C12167%2C12168%2C13224%2C13301%2C13315%2C13316%2C13317%2C13324%2C13372%2C15870%2C15872%2C15877%2C15878%2C15942%2C16219%2C16221%2C16223%2C16224%2C16226%2C16229%2C16271%2C16272%2C16273%2C16274%2C16520%2C16521%2C16525%2C16526%2C16527%2C16528%2C16529%2C16530%2C16531%2C16532%2C16533%2C16539%2C16540%2C16541%2C16542%2C16543%2C16544%2C16561%2C16569%2C17516%2C17517%2C17547%2C17553%2C17579%2C17587%2C17588%2C17604%2C17605%2C17607%2C17610%2C17613%2C17615%2C17649%2C17653%2C17656%2C17663%2C17677%2C17679%2C17680%2C18385%2C19616%2C19617%2C19677%2C19679%2C22321%2C22322%2C22328%2C22332%2C22334%2C22335%2C22339&outFields=oid%2Cfmt_tenid%2Ctype%2Ctenstatus%2Cstartdate%2Cenddate%2Cextract_da&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:16.668791+00:00",
+    "sha256": "38f498bb3eabeab7ce3a59f0bd7e4ab5bd3a09a806e82d54adc2b237358dbef7"
+  },
+  "leases240": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=22342%2C22343%2C22344%2C22346%2C22349%2C22355%2C22363%2C22365%2C22381%2C22389%2C22393%2C22424%2C22425%2C22439%2C22578%2C22579%2C22580%2C22597%2C22603%2C22604%2C22607%2C22630%2C22639%2C22642%2C22643%2C22651%2C22661%2C22662%2C22666%2C22669%2C22672%2C22673%2C22675%2C22676%2C22712%2C22714%2C22717%2C22718%2C22730%2C22735%2C22739%2C22741%2C22747%2C22750%2C22751%2C22761%2C22767%2C22777%2C22778%2C22779%2C22780%2C22784%2C22785%2C22795%2C22800%2C22803%2C22805%2C22827%2C22828%2C22831%2C22837%2C22840%2C22843%2C22845%2C23323%2C23324%2C24630%2C24631%2C24642%2C24644%2C24645%2C24653%2C24654%2C24655%2C24656%2C24657%2C24658%2C24659%2C24660%2C24671&outFields=oid%2Cfmt_tenid%2Ctype%2Ctenstatus%2Cstartdate%2Cenddate%2Cextract_da&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:16.995644+00:00",
+    "sha256": "81302e07a6637cd79c2e1ae0212b2f692a6b44f6740deb4259fee1e673b3c1c4"
+  },
+  "leases320": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=24679%2C24680%2C24681%2C24682%2C24714%2C24715%2C24726%2C24845%2C24846%2C24847%2C24848%2C24849%2C24858%2C30461%2C30462%2C30463%2C30464%2C30556%2C30562%2C30563%2C30564&outFields=oid%2Cfmt_tenid%2Ctype%2Ctenstatus%2Cstartdate%2Cenddate%2Cextract_da&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:17.582788+00:00",
+    "sha256": "35ec8da3a424417c05db2da6289f888a8318fe01223cd5ff2e72421c3a41fa28"
+  },
+  "leases80": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=8900%2C8929%2C8935%2C8997%2C9173%2C9790%2C9792%2C9804%2C9831%2C9848%2C9849%2C9863%2C9900%2C9904%2C9905%2C9906%2C9920%2C9921%2C9922%2C9923%2C9932%2C10053%2C10063%2C10065%2C10066%2C10110%2C10174%2C10349%2C10350%2C10351%2C10352%2C10353%2C10354%2C10356%2C10357%2C10358%2C10359%2C10360%2C10361%2C10362%2C10363%2C10364%2C10365%2C10366%2C10422%2C10612%2C10613%2C10616%2C11307%2C11319%2C11321%2C11322%2C11324%2C11325%2C11331%2C11334%2C11335%2C11336%2C11644%2C11648%2C11649%2C11661%2C11680%2C11681%2C11682%2C11683%2C11684%2C11685%2C11686%2C11687%2C11688%2C11690%2C11691%2C11692%2C11693%2C11694%2C11695%2C11696%2C11697%2C11699&outFields=oid%2Cfmt_tenid%2Ctype%2Ctenstatus%2Cstartdate%2Cenddate%2Cextract_da&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:16.057407+00:00",
+    "sha256": "5682dede804781b0cd25e5dbef961b4874ecb8f2cab61e8aefa1b9c4531597d7"
+  },
+  "port-ids": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Major_Maritime_Ports_vw/FeatureServer/0/query?where=1%3D1&returnIdsOnly=true&f=json",
+    "at": "2026-12-16T18:36:19.793585+00:00",
+    "sha256": "22d20bcaaf714f93ee28e794e708a25004eb89a70f9d692a5b67b37db633b9dd"
+  },
+  "port0": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Major_Maritime_Ports_vw/FeatureServer/0/query?where=objectid+%3E%3D+1+AND+objectid+%3C%3D+75&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:20.496601+00:00",
+    "sha256": "54877d91bb189e233ffbe3a846b191f28e54631f938fc59e451170faa218a85a"
+  },
+  "rail-ids": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=1%3D1&returnIdsOnly=true&f=json",
+    "at": "2026-12-16T18:36:20.167250+00:00",
+    "sha256": "def00fb8360691c1439f5490e5e7ce2359a274adbe5f7941737634ee7eda88ea"
+  },
+  "rail0": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+1+AND+objectid+%3C%3D+1891&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:23.086054+00:00",
+    "sha256": "80223814999ebbccc435cdb545bdb668efe4112fc215270d3ce245827b865786"
+  },
+  "rail10800": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+23093+AND+objectid+%3C%3D+24115&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:43.417377+00:00",
+    "sha256": "6c7cef5f3b0d48e746a4663cb753f30a3f40c21d36db578bf96b356372898b38"
+  },
+  "rail11700": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+24116+AND+objectid+%3C%3D+25118&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:45.065114+00:00",
+    "sha256": "26ea148965daee0db796fa90176a6cf1d71d8289e1486fc5052508628407bbd9"
+  },
+  "rail12600": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+25119+AND+objectid+%3C%3D+26291&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:46.508048+00:00",
+    "sha256": "b4b4bee7993c7bf4465cc973abc548460af22b607b044b21df2385d86fcba259"
+  },
+  "rail13500": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+26292+AND+objectid+%3C%3D+27191&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:47.876873+00:00",
+    "sha256": "0acfd5141c764b512251cafb4e2d466dd5aaa330bfff34b70db6533deecf193a"
+  },
+  "rail14400": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+27192+AND+objectid+%3C%3D+28368&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:49.156060+00:00",
+    "sha256": "c7c1a70dd6728654b5eb68a7999b773ab29664dabb0dca34540d618b4d8ba065"
+  },
+  "rail15300": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+28369+AND+objectid+%3C%3D+29419&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:50.425884+00:00",
+    "sha256": "9662c1601fe6cc8c99ca83404b70b1534b5f96848f43a5cee287c5c9e8dfa031"
+  },
+  "rail16200": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+29421+AND+objectid+%3C%3D+30325&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:51.841670+00:00",
+    "sha256": "12688aa155e2b2c2d54fac9684abf6e18cb084673210ebd5431f91721179ad74"
+  },
+  "rail17100": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+30326+AND+objectid+%3C%3D+31243&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:53.296944+00:00",
+    "sha256": "bf8819972d25e3b89d7212a691b4e40845967a97be7b55ac51b6ca8753df7651"
+  },
+  "rail1800": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+5700+AND+objectid+%3C%3D+7611&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:28.404063+00:00",
+    "sha256": "4b406470229facd2b9b4ceb978208c385cdd20663be234a093e8f497518c7103"
+  },
+  "rail18000": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+31244+AND+objectid+%3C%3D+32151&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:54.872750+00:00",
+    "sha256": "54fcf8b98b6076c1b03387d22a7694632ce187e6a1f70972f68322fcbf1e48b9"
+  },
+  "rail18900": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+32152+AND+objectid+%3C%3D+33191&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:56.839195+00:00",
+    "sha256": "c472ee5acf1276d6cd39dc327349b594a649456ec2bd9b14877a84dc6f86032c"
+  },
+  "rail19800": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+33192+AND+objectid+%3C%3D+34097&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:00.648911+00:00",
+    "sha256": "06b505c796caf00bda27317c2a225e64f569b36a9424c119bc33ffaeab29893b"
+  },
+  "rail20700": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+34098+AND+objectid+%3C%3D+34997&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:03.718304+00:00",
+    "sha256": "a3679204ee63246db1618a7364ae4740dced9b1e89604098335145bb58ea4131"
+  },
+  "rail21600": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+34998+AND+objectid+%3C%3D+35903&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:10.459682+00:00",
+    "sha256": "2b057c14e587f118044b2190edf9177ff69bb3be1f01602eb2a8c2168593a15d"
+  },
+  "rail22500": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+35904+AND+objectid+%3C%3D+36922&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:13.176867+00:00",
+    "sha256": "ec97428cdae6b4a913928f837050c6ab1af72ab1fa34ed86b26e825544960c28"
+  },
+  "rail23400": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+36923+AND+objectid+%3C%3D+37839&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:15.014156+00:00",
+    "sha256": "3c9f5b4fc6d74fb7cb763cd41a0a06aec2d8030f4ace693d7e27756169cc24c4"
+  },
+  "rail24300": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+37840+AND+objectid+%3C%3D+38784&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:17.131176+00:00",
+    "sha256": "37614e349ff823b89f818c213d07923acc6df4aa09a58a3ab1681a0f01cf9e56"
+  },
+  "rail25200": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+38785+AND+objectid+%3C%3D+39784&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:18.924736+00:00",
+    "sha256": "c2227ebaa59b32b3e379bb6eb2c656630bc5ea3cad1d8d91457cefba05ad587c"
+  },
+  "rail26100": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+39785+AND+objectid+%3C%3D+40854&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:20.432292+00:00",
+    "sha256": "248dbde2bcf1b2849c108d29ab2f0c366d35c940c681ff9d275c484a9b8aff21"
+  },
+  "rail2700": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+7621+AND+objectid+%3C%3D+9726&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:30.608071+00:00",
+    "sha256": "6972161ef202412ad432f6cc308db99999f2bcec918d41c63e277d45dc12fed0"
+  },
+  "rail27000": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+40855+AND+objectid+%3C%3D+41809&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:21.945156+00:00",
+    "sha256": "271b77a4a7c2d396cf35229f871a17f393670fb890f9b9d744bb20512aeac359"
+  },
+  "rail27900": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+41810+AND+objectid+%3C%3D+42709&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:23.631981+00:00",
+    "sha256": "6985a0b8612a56af07b0711f77fffb0e2fd76c286118657c0033877da37b6377"
+  },
+  "rail28800": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+42710+AND+objectid+%3C%3D+43609&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:25.328339+00:00",
+    "sha256": "f0c4cfb657296b7028d70119eb0aaa2ae457cf3c0587e160cb85f02014750206"
+  },
+  "rail29700": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+43610+AND+objectid+%3C%3D+43615&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:37:26.355759+00:00",
+    "sha256": "f83f5e1bd1ea28210dd90bbbb09448c5e6c5668ba82be50839caa6fab8f2a441"
+  },
+  "rail3600": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+9743+AND+objectid+%3C%3D+16077&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:33.288771+00:00",
+    "sha256": "3badb4c527f8bf83863253506f0431bfccea194f18abb06cd01f2384e3c77a8a"
+  },
+  "rail4500": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+16078+AND+objectid+%3C%3D+17057&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:34.596613+00:00",
+    "sha256": "60665661453844d72a21e690a48271b458bcf4943b43feaaa19ccf1044b89787"
+  },
+  "rail5400": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+17058+AND+objectid+%3C%3D+18206&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:35.819456+00:00",
+    "sha256": "e38781c39555839e0f220273d48d9208afa510f6ae6dffb1e78253ccad3eda9f"
+  },
+  "rail6300": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+18207+AND+objectid+%3C%3D+19136&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:36.933507+00:00",
+    "sha256": "5e69fba6b15e02edc3dd6ded9388928210705d690106249361014cddbacc29d2"
+  },
+  "rail7200": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+19137+AND+objectid+%3C%3D+20141&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:38.149089+00:00",
+    "sha256": "5632fc87827aea6326784cb61231de911e9358405cd86acb10af6eb550c47b89"
+  },
+  "rail8100": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+20142+AND+objectid+%3C%3D+21105&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:39.390544+00:00",
+    "sha256": "d281176a22ac3bbd901064a0b8a9b2732f1f39976c0731b04e22a18d31f305ad"
+  },
+  "rail900": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+1892+AND+objectid+%3C%3D+5699&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:25.775294+00:00",
+    "sha256": "5133216d666e920b93bb57878f42ad8a18ba16c0c230eb2221d6b81ec12a2400"
+  },
+  "rail9000": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+21106+AND+objectid+%3C%3D+22069&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:40.779293+00:00",
+    "sha256": "1706e635e902ed5bf481ca1960a88366f6cfa45c3c4fe1f2c325826a1a99e24d"
+  },
+  "rail9900": {
+    "url": "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query?where=objectid+%3E%3D+22070+AND+objectid+%3C%3D+23092&outFields=%2A&f=geojson&outSR=7844",
+    "at": "2026-12-16T18:36:42.068007+00:00",
+    "sha256": "c14f96d345645a8dadff924c5562391775def3fb06e0ba5a76918beeddb1bafb"
+  },
+  "sa": {
+    "url": "https://services.sarig.sa.gov.au/vector/mineral_tenements/wfs?service=WFS&version=1.1.0&request=GetFeature&typeName=mineral_tenements%3Amineral_and_or_opal_exploration_licence&outputFormat=application%2Fjson&srsName=EPSG%3A7844",
+    "at": "2026-12-16T18:36:22.563747+00:00",
+    "sha256": "536cd8dd977f8056ba9a9cb06975cb27ce39d714fca3a2007e1ed586d11e6e15"
+  },
+  "saML": {
+    "url": "https://services.sarig.sa.gov.au/vector/mineral_tenements/wfs?service=WFS&version=1.1.0&request=GetFeature&typeName=mineral_tenements%3Amineral_leases&outputFormat=application%2Fjson&srsName=EPSG%3A7844",
+    "at": "2026-12-16T18:36:20.810722+00:00",
+    "sha256": "f658a012e5294ee2574ec2640f5adf63f36cc211b4b6817e7313f14f02a5669c"
+  },
+  "sites": {
+    "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/0/query?where=upper%28site_title%29+LIKE+%27%25STANMORE%25%27+OR+upper%28site_title%29+LIKE+%27%25ENEABBA%25%27+OR+upper%28site_title%29+LIKE+%27%25BOLAND%25%27+OR+upper%28site_title%29+LIKE+%27%25GRASS+PATCH%25%27+OR+upper%28site_title%29+LIKE+%27%25MIA+-%25%27+OR+upper%28site_title%29+LIKE+%27%25MT+RIDLEY%25%27+OR+upper%28proj_title%29+LIKE+%27%25STANMORE%25%27+OR+upper%28proj_title%29+LIKE+%27%25ENEABBA%25%27+OR+upper%28proj_title%29+LIKE+%27%25BOLAND%25%27+OR+upper%28proj_title%29+LIKE+%27%25GRASS+PATCH%25%27+OR+upper%28proj_title%29+LIKE+%27%25MIA+-%25%27+OR+upper%28proj_title%29+LIKE+%27%25MT+RIDLEY%25%27&outFields=%2A&outSR=7844&f=geojson",
+    "at": "2026-12-16T18:40:18.074369+00:00",
+    "sha256": "0316be1ed25d72303b050f4f4cf0060665f8cd70075605cb0d73e43fa36d7f6a"
+  }
+}

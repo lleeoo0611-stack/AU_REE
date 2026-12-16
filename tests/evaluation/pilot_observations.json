@@ -1,0 +1,550 @@
+{
+  "use": "OBSERVATION_ONLY",
+  "features": {
+    "port": 75,
+    "rail": 29706,
+    "grid": 3147
+  },
+  "projects": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "titles": {
+        "EL6509": "IN_TERM",
+        "EL6613": "IN_TERM",
+        "EL6690": "IN_TERM",
+        "EL6691": "IN_TERM",
+        "EL6943": "IN_TERM",
+        "EL6942": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 60,
+          "km": "85.004"
+        },
+        "rail": {
+          "objectid": 41617,
+          "km": "0.000"
+        },
+        "grid": {
+          "objectid": 318,
+          "km": "0.000"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "titles": {
+        "E09/1700": "IN_TERM",
+        "E09/1703": "IN_TERM",
+        "E09/1705": "IN_TERM",
+        "E09/1706": "IN_TERM",
+        "E09/1943": "IN_TERM",
+        "E09/1944": "IN_TERM",
+        "E09/1989": "IN_TERM",
+        "E09/2007": "IN_TERM",
+        "E09/2018": "IN_TERM",
+        "E09/2084": "DATE_CONFLICT",
+        "E09/2086": "DATE_CONFLICT",
+        "E09/2095": "DATE_CONFLICT",
+        "E09/2129": "IN_TERM",
+        "E09/2137": "IN_TERM",
+        "E09/2296": "IN_TERM",
+        "E09/2333": "IN_TERM",
+        "E09/2334": "IN_TERM",
+        "E09/2364": "IN_TERM",
+        "E09/2403": "IN_TERM",
+        "G09/10": "IN_TERM",
+        "G09/11": "IN_TERM",
+        "G09/13": "IN_TERM",
+        "G09/14": "IN_TERM",
+        "G09/17": "IN_TERM",
+        "G09/18": "IN_TERM",
+        "G09/20": "IN_TERM",
+        "G09/21": "IN_TERM",
+        "G09/22": "IN_TERM",
+        "G09/23": "IN_TERM",
+        "G09/24": "IN_TERM",
+        "G09/25": "IN_TERM",
+        "G09/26": "IN_TERM",
+        "G09/27": "IN_TERM",
+        "G09/28": "IN_TERM",
+        "G09/29": "IN_TERM",
+        "L09/66": "IN_TERM",
+        "L09/67": "IN_TERM",
+        "L09/68": "IN_TERM",
+        "L09/69": "IN_TERM",
+        "L09/70": "IN_TERM",
+        "L09/71": "IN_TERM",
+        "L09/72": "IN_TERM",
+        "L09/74": "IN_TERM",
+        "L09/75": "IN_TERM",
+        "L09/80": "IN_TERM",
+        "L09/81": "IN_TERM",
+        "L09/82": "IN_TERM",
+        "L09/83": "IN_TERM",
+        "L09/85": "IN_TERM",
+        "L09/86": "IN_TERM",
+        "L09/87": "IN_TERM",
+        "L09/89": "IN_TERM",
+        "L09/91": "IN_TERM",
+        "L09/93": "IN_TERM",
+        "L09/95": "IN_TERM",
+        "L09/96": "IN_TERM",
+        "L09/97": "IN_TERM",
+        "M09/157": "IN_TERM",
+        "M09/158": "IN_TERM",
+        "M09/159": "IN_TERM",
+        "M09/160": "IN_TERM",
+        "M09/161": "IN_TERM",
+        "M09/162": "IN_TERM",
+        "M09/163": "IN_TERM",
+        "M09/164": "IN_TERM",
+        "M09/165": "IN_TERM",
+        "M09/176": "IN_TERM",
+        "M09/177": "IN_TERM",
+        "M09/178": "IN_TERM",
+        "M09/179": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 46,
+          "km": "257.816"
+        },
+        "rail": {
+          "objectid": 38883,
+          "km": "146.623"
+        },
+        "grid": {
+          "objectid": 1083,
+          "km": "146.777"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "titles": {
+        "P80/1626": "IN_TERM",
+        "P80/1628": "IN_TERM",
+        "P80/1629": "IN_TERM",
+        "P80/1630": "IN_TERM",
+        "E80/5248": "NOT_LIVE",
+        "E80/5977": "NOT_LIVE",
+        "E80/5978": "NOT_LIVE"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 74,
+          "km": "317.280"
+        },
+        "rail": {
+          "objectid": 38985,
+          "km": "557.327"
+        },
+        "grid": {
+          "objectid": 983,
+          "km": "186.877"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "cde736cd-50f5-4fbf-af20-3997e5a8445a",
+      "titles": {
+        "E80/5092": "IN_TERM",
+        "M80/648": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 74,
+          "km": "428.924"
+        },
+        "rail": {
+          "objectid": 38985,
+          "km": "650.505"
+        },
+        "grid": {
+          "objectid": 983,
+          "km": "305.145"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "f07171ea-9bca-4627-ae6a-dbe5aaab925e",
+      "titles": {
+        "E80/5942": "IN_TERM",
+        "E80/5973": "IN_TERM",
+        "E80/5430": "NO_MATCH"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 74,
+          "km": "396.094"
+        },
+        "rail": {
+          "objectid": 38985,
+          "km": "503.670"
+        },
+        "grid": {
+          "objectid": 983,
+          "km": "253.488"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+      "titles": {
+        "E69/3893": "IN_TERM",
+        "E69/3894": "IN_TERM",
+        "E69/3904": "IN_TERM",
+        "E69/3907": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 24,
+          "km": "126.355"
+        },
+        "rail": {
+          "objectid": 38571,
+          "km": "111.148"
+        },
+        "grid": {
+          "objectid": 991,
+          "km": "208.162"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "5c05f7a4-a045-418c-ac59-76fc998d00f1",
+      "titles": {
+        "M20/564": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 27,
+          "km": "359.422"
+        },
+        "rail": {
+          "objectid": 38893,
+          "km": "76.616"
+        },
+        "grid": {
+          "objectid": 1338,
+          "km": "178.984"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+      "titles": {
+        "M267SA": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 27,
+          "km": "141.043"
+        },
+        "rail": {
+          "objectid": 38762,
+          "km": "1.546"
+        },
+        "grid": {
+          "objectid": 2799,
+          "km": "8.321"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "d1b12432-c9ff-4685-98fd-63513445dbd1",
+      "titles": {
+        "ML6315": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 64,
+          "km": "189.911"
+        },
+        "rail": {
+          "objectid": 43032,
+          "km": "35.556"
+        },
+        "grid": {
+          "objectid": 2383,
+          "km": "190.085"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+      "titles": {
+        "E80/4479": "IN_TERM",
+        "E80/4782": "IN_TERM",
+        "E80/5040": "IN_TERM",
+        "E80/5041": "IN_TERM",
+        "M80/650": "IN_TERM",
+        "L80/76": "IN_TERM",
+        "L80/77": "IN_TERM",
+        "L80/78": "IN_TERM",
+        "L80/79": "IN_TERM",
+        "L80/107": "IN_TERM",
+        "L80/109": "IN_TERM",
+        "L80/110": "IN_TERM",
+        "L80/111": "IN_TERM",
+        "L80/113": "NOT_LIVE",
+        "L80/120": "IN_TERM",
+        "E80/5260": "IN_TERM",
+        "E80/5261": "IN_TERM",
+        "E80/5367": "IN_TERM",
+        "E80/5368": "IN_TERM",
+        "E80/5369": "IN_TERM",
+        "E80/5370": "IN_TERM",
+        "E80/5418": "IN_TERM",
+        "E80/6190": "NOT_LIVE"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 74,
+          "km": "368.502"
+        },
+        "rail": {
+          "objectid": 38985,
+          "km": "456.895"
+        },
+        "grid": {
+          "objectid": 983,
+          "km": "224.488"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "fdf865f4-6ee4-45d2-a63d-1f65f998f674",
+      "titles": {
+        "E80/4298": "DATE_CONFLICT",
+        "E80/4967": "DATE_CONFLICT",
+        "E80/5230": "IN_TERM",
+        "E80/6079": "NOT_LIVE"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 74,
+          "km": "202.942"
+        },
+        "rail": {
+          "objectid": 38985,
+          "km": "490.923"
+        },
+        "grid": {
+          "objectid": 983,
+          "km": "65.222"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+      "titles": {
+        "M38/58": "DATE_CONFLICT",
+        "M38/59": "DATE_CONFLICT",
+        "M38/326": "IN_TERM",
+        "M38/327": "IN_TERM",
+        "G38/36": "IN_TERM",
+        "G38/37": "IN_TERM",
+        "G38/40": "IN_TERM",
+        "L38/98": "IN_TERM",
+        "L38/224": "IN_TERM",
+        "L38/327": "IN_TERM",
+        "L38/361": "IN_TERM",
+        "L38/362": "IN_TERM",
+        "L38/363": "IN_TERM",
+        "L38/378": "IN_TERM",
+        "E38/2224": "DATE_CONFLICT"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 24,
+          "km": "555.550"
+        },
+        "rail": {
+          "objectid": 38458,
+          "km": "91.630"
+        },
+        "grid": {
+          "objectid": 1102,
+          "km": "196.781"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "ad827842-4ab6-4a4d-b699-75095fb46ad9",
+      "titles": {
+        "M09/63": "IN_TERM",
+        "M09/91": "IN_TERM",
+        "M09/146": "IN_TERM",
+        "M09/147": "IN_TERM",
+        "M09/174": "IN_TERM",
+        "M09/175": "IN_TERM",
+        "E08/3178": "IN_TERM",
+        "E08/3229": "IN_TERM",
+        "E08/3274": "DATE_CONFLICT",
+        "E08/3275": "IN_TERM",
+        "E08/3539": "IN_TERM",
+        "E08/3740": "NO_MATCH",
+        "E08/3871": "NOT_LIVE",
+        "E08/3878": "NOT_LIVE",
+        "E09/2195": "IN_TERM",
+        "E09/2290": "IN_TERM",
+        "E09/2359": "IN_TERM",
+        "E09/2370": "IN_TERM",
+        "E09/2383": "IN_TERM",
+        "E09/2384": "IN_TERM",
+        "E09/2405": "IN_TERM",
+        "E09/2422": "IN_TERM",
+        "E09/2433": "IN_TERM",
+        "E09/2449": "IN_TERM",
+        "E09/2467": "DATE_CONFLICT",
+        "E09/2473": "DATE_CONFLICT",
+        "E09/2478": "DATE_CONFLICT",
+        "E09/2479": "IN_TERM",
+        "E09/2937": "NOT_LIVE",
+        "E09/2982": "IN_TERM",
+        "E09/2994": "NOT_LIVE",
+        "E09/2999": "IN_TERM",
+        "G09/30": "IN_TERM",
+        "L09/27": "IN_TERM",
+        "L09/104": "IN_TERM",
+        "L09/115": "IN_TERM",
+        "L09/116": "IN_TERM",
+        "E09/2242": "IN_TERM",
+        "E09/2320": "IN_TERM",
+        "E09/2349": "IN_TERM",
+        "E09/2481": "IN_TERM",
+        "E09/2494": "IN_TERM",
+        "E09/2495": "IN_TERM",
+        "E09/2523": "IN_TERM",
+        "E09/2653": "IN_TERM",
+        "E09/2654": "IN_TERM",
+        "E09/2655": "IN_TERM",
+        "E09/2660": "NO_MATCH",
+        "E09/2661": "NO_MATCH"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 46,
+          "km": "187.245"
+        },
+        "rail": {
+          "objectid": 38883,
+          "km": "158.226"
+        },
+        "grid": {
+          "objectid": 1083,
+          "km": "158.656"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "5ea5d23a-8462-4f0b-95a3-d6550ea7d02e",
+      "titles": {
+        "E09/2357": "IN_TERM",
+        "E52/3730": "IN_TERM",
+        "E52/3731": "IN_TERM",
+        "E52/3836": "IN_TERM",
+        "E52/3876": "IN_TERM",
+        "E52/3962": "IN_TERM",
+        "E52/4448": "NOT_LIVE",
+        "E52/4498": "NOT_LIVE"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 67,
+          "km": "356.895"
+        },
+        "rail": {
+          "objectid": 38883,
+          "km": "223.110"
+        },
+        "grid": {
+          "objectid": 1083,
+          "km": "225.097"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "72e5f4c3-01ec-4feb-9d1b-bc56b465c49f",
+      "titles": {
+        "EL6443": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 64,
+          "km": "272.368"
+        },
+        "rail": {
+          "objectid": 43581,
+          "km": "0.096"
+        },
+        "grid": {
+          "objectid": 718,
+          "km": "89.485"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "2f1e53d6-15f3-4c62-8ed1-85f816e56eec",
+      "titles": {
+        "EL7074": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 64,
+          "km": "179.785"
+        },
+        "rail": {
+          "objectid": 41638,
+          "km": "14.249"
+        },
+        "grid": {
+          "objectid": 2634,
+          "km": "15.239"
+        }
+      },
+      "missing_reason": null
+    },
+    {
+      "project_id": "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+      "titles": {
+        "E63/1547": "IN_TERM",
+        "E63/1564": "IN_TERM",
+        "E63/2111": "IN_TERM",
+        "E63/2112": "IN_TERM"
+      },
+      "nearest": {
+        "port": {
+          "objectid": 24,
+          "km": "53.866"
+        },
+        "rail": {
+          "objectid": 38571,
+          "km": "28.168"
+        },
+        "grid": {
+          "objectid": 991,
+          "km": "201.002"
+        }
+      },
+      "missing_reason": null
+    }
+  ]
+}

@@ -4,6 +4,51 @@
 
 本頁集中保留各功能的證據、樣本界線與重播方式。歷次數字按當時樣本與版本解讀，示例路徑已改成功能名稱。下方為歷史紀錄，正式操作以 README 為準。
 
+## WA／SA 真實資料補強（2026-12-17，研究用）
+
+[專案與來源](../config/pilot_evidence.json)以 UUID 連回原清冊，收錄 14 份主文件及 4 份補充 PDF。使用原檔 SHA-256、PDF 頁序與 Poppler 25.03.0 的行號。每案一個指定片段，共 10 個資源片段、3 個礦權片段、4 個背景片段。多案共用一份年報，公告、簡報、季報和礦砂資料不能一概當作獨立的 JORC 稀土資源估計。原始切分僅保留作歷史索引。本次已查閱原留出組 8 案，日後獨立評測須另選未接觸的新文件。
+
+### 模型實測
+
+[執行摘要與逐案結果](../tests/evaluation/pilot_metrics.json)保留模型輸入輸出摘要或來源指紋，不含原件或真實回應。以 SHA-256 驗證 PDF，擷取預選頁面行段，再由本機模型抽取，核對整組欄位的原文、精度、單位基準與參考雜湊。數字千分位與末尾零也須一致。參考答案未放入提示。測的是指定片段的完全相符率，沒有測全文件自動尋表或正式發布流程。不可據此宣稱 KPI-01 至 KPI-07 或礦權歸屬正確率達標。
+
+| 實驗 | 完全相符 | 資源片段相符 | 通過獨立含量驗算 |
+|---|---:|---:|---:|
+| Qwen2.5-7B-Instruct Q4_K_M，自由填值 | 5/17 | 2/10 | 0 |
+| Qwen2.5-1.5B-Instruct Q4_K_M，限定來源詞值 | 10/17 | 5/10 | 1 |
+
+首輪小模型自由填值試跑於第 4 案截斷，前 3 案不符，未計入兩次完整實驗。兩次完整實驗改變了提示和模型，無法把改善歸因於單一因素。第二次有 7 案不符。僅 Yangibana 同時通過含量驗算（誤差 ≤ 2%），仍限歷史研究。其餘 9 個相符片段只證明字面一致。兩次合計 34 筆結果均記錄於隔離區，無任何正式入庫或新增可排名專案。仍須解決的問題包括下列各項。
+
+- Mt Clere 的 Tower 2023 表 1 和 2024 摘要品位不同。Mangaroon 年報第 4 與 53 頁的品位有差異，表內含量單位也有疑義。不得憑算式反推原文單位。
+- Cummins Range 保留含釔口徑。Grass Patch 與 Mia 名稱對應待證。Iluka 第 169 頁的區域重礦物量不能套用到 Eneabba 或 Jacinth-Ambrosia 當專案 TREO。Boland 補充報告仍在編製首次估計。
+- 公開礦權抽取使用 OpenAI gpt-5.4-mini，僅傳送識別號及登記狀態兩欄，store=false。8 批首次精確比對 175/196，未通過的 21 筆再分 5 批全數相符。檢查筆數、順序及每一筆正規化 ID 和原文狀態。此結果不證明專案擁有礦權。未將 PDF 傳至外部模型。
+
+### 空間快照
+
+[服務及原始雜湊](../tests/evaluation/pilot_layers.json)與[逐案觀測](../tests/evaluation/pilot_observations.json)按 2026-12-16 UTC 快照記錄。資料來自 WA DMPE／Data WA（DMIRS-003、MINEDEX DMIRS-001）、SA Department for Energy and Mining／SARIG（EL、ML）、Commonwealth of Australia／Geoscience Australia（港口、鐵路、輸電線）。來源與圖層年份見[資料目錄](../config/data_sources.yaml)。公開政府資料依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 標示來源，經篩選、編號正規化、轉換座標和計算距離。發行人文件僅列引用索引，另依各自權利處理。
+
+200 個候選礦權中有 196 筆多邊形。172 筆通過狀態及日期檢查，另有 12 筆非有效狀態、12 筆日期衝突。4 筆未匹配（Mt Mansbridge 一筆、Mangaroon 三筆），未推定撤銷。西澳從查詢索引選取候選幾何，快照未封存全州持有人名錄。2010 年代以來的歷史公告與目前州登記可能不同，不能用現況證明歷史所有權。
+
+核對政府服務完整 ID 清單後，於 75 個港口、29,706 筆鐵路與 3,147 筆電網圖徵中計算 17 案的 51 個最近距離。一般以期內候選多邊形聯集為起點，交疊距離為零。North Stanmore、Eneabba 使用 MINEDEX 點位，Boland 使用發行人圖上估讀的井場點（MGA94 分帶 53），均檢查點落於多邊形內，屬空間代理。Jacinth-Ambrosia 另核對 SARIG 營運名稱。測地直線距離僅代表指定資料集，未驗證設施可用性、運輸路網、容量或全案邊界。匯出屬性 project_* 是專案觀測，in_distance_set 標示該圖形是否符合篩選，不應逐礦權相加。
+
+### 重播
+
+僅在已有合法本機權利與準備完成的獨立評測環境執行。下列命令由 repo 根目錄執行。GIS 需要鎖定回應原始位元組，以清單鍵名加 .json 儲存。服務為滾動版本，重新下載可能不符雜湊。變更快照須另建版本。匯出另需 GDAL ogr2ogr。本機模型在獨立環境使用 llama-cpp-python 0.3.38，權重檔名及 SHA-256 固定於抽取器。PDF 以雜湊加 .pdf 命名。輸出檔須為新路徑。線上評測會產生 API 費用。
+
+```bash
+export PYTHONPATH=src:tests
+E=tests/evaluation
+D=data/research
+mkdir -p "$D"
+python "$E/vertify_pilot_gis.py" "$D/layers" "$D/observations.json"
+python "$E/export_pilot_map.py" "$D/layers" "$D/research.gpkg"
+python "$E/vertify_pilot.py" --mode live --local-rights-confirmed --manifest config/pilot_evidence.json --directory "$D/pdfs" --model "$D/models" --output "$D/base.jsonl"
+python "$E/vertify_pilot.py" --mode live --local-rights-confirmed --manifest config/pilot_evidence.json --directory "$D/pdfs" --model "$D/models" --output "$D/constrained.jsonl" --constrained
+# 僅下列公開欄位評測讀取 AU_REE_KEY 或 OPENAI_API_KEY
+python "$E/vertify_public_titles.py" --mode live "$D/layers" "$D/public.jsonl"
+python "$E/summarize_pilot.py" "$D/pdfs" "$D/base.jsonl" "$D/constrained.jsonl" "$D/public.jsonl" "$D/review_queue.json" "$D/metrics.json"
+```
+
 ## 發布治理與研究資料補強
 
 - v3.1 W6.5.1–8。原有測試保留，補入依賴方向、路徑命名、CLI、人工核可、空間品質、遷移中斷及效能測試。自動化結果以對應 GitHub 分支的 CI 為準。

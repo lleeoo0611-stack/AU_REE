@@ -4,6 +4,8 @@
 
 [研究規格](PLAN.md) · [開發規則](AGENTS.md) · [研究驗收紀錄](docs/validation.md)
 
+[WA／SA 試點證據清冊](config/pilot_evidence.json)涵蓋 17 案。請搭配[逐案空間觀測](tests/evaluation/pilot_observations.json)與[真實模型實測](tests/evaluation/pilot_metrics.json)使用。研究用結果與正式 GeoPackage 分開，資料限制與重播命令收錄於[研究驗收紀錄](docs/validation.md)。
+
 ## 快速開始
 
 使用 Python 3.11 或 3.12、uv 及支援檔案鎖與硬連結的 POSIX 環境。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
