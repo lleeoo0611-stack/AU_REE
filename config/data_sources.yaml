@@ -1,0 +1,42 @@
+version: "3.1"
+layers:
+  wa:
+    provider: WA DMPE / Data WA (DMIRS-003)
+    catalogue: https://catalogue.data.wa.gov.au/dataset/mining-tenements-dmirs-003
+    url: https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query
+    coverage: WA current and pending mining tenements
+    license: CC BY 4.0
+    epsg: 7844
+    vintage: rolling / extract_da per feature
+  sa:
+    provider: SA Department for Energy and Mining / SARIG
+    catalogue: https://data.sa.gov.au/data/dataset/mineral-exploration-production-tenements
+    url: https://services.sarig.sa.gov.au/vector/mineral_tenements/wfs
+    coverage: SA mineral and opal exploration licences only
+    license: CC BY 4.0
+    epsg: 7844
+    vintage: rolling / WFS timestamp, effective date unknown
+  port:
+    provider: Commonwealth of Australia (Geoscience Australia)
+    catalogue: https://www.arcgis.com/home/item.html?id=8de4fa3964d2442d98d222f9e8c1ca1c
+    url: https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Major_Maritime_Ports_vw/FeatureServer/0/query
+    coverage: Australia / major maritime export ports
+    license: CC BY 4.0
+    epsg: 3857
+    vintage: "2020"
+  rail:
+    provider: Commonwealth of Australia (Geoscience Australia)
+    catalogue: https://www.arcgis.com/home/item.html?id=9dd0b398e56d4306b03b89050433febf
+    url: https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/Railway_Lines_vw/FeatureServer/0/query
+    coverage: Australia / railway lines
+    license: CC BY 4.0
+    epsg: 3857
+    vintage: "2021-06-07"
+  grid:
+    provider: Commonwealth of Australia (Geoscience Australia)
+    catalogue: https://www.arcgis.com/home/item.html?id=70f23e91102a4d6899a776d093fa08ef
+    url: https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/2/query
+    coverage: Australia / power lines at least 66 kV
+    license: CC BY 4.0
+    epsg: 7844
+    vintage: "2026-06-19"

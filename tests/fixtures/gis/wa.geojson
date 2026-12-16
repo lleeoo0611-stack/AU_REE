@@ -1,0 +1,8 @@
+{
+  "type":"FeatureCollection",
+  "crs":{"type":"name","properties":{"name":"EPSG:7844"}},
+  "features":[
+    {"type":"Feature","properties":{"fmt_tenid":"M 09/123","type":"MINING LEASE","tenstatus":"LIVE","startdate":1577836800000,"enddate":1893456000000},
+     "geometry":{"type":"Polygon","coordinates":[[[117,-25],[117,-24],[118,-24],[118,-25],[117,-25]]]}}
+  ]
+}

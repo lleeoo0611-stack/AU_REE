@@ -1,0 +1,60 @@
+{
+  "as_of": "2026-12-16",
+  "development_only": true,
+  "checked": 83,
+  "counts": {
+    "matched": 77,
+    "review_required": 6
+  },
+  "projects_with_claims": 3,
+  "windows": {
+    "WA": {
+      "sha256": "003215f367f4ffa1f192148b31d81fe0381703c16bcb66c6cf03e9c34cc96571",
+      "count": 77,
+      "fetched_at": "2026-12-16T14:43:20.952869Z",
+      "epsg": 7844
+    },
+    "WA_port": {
+      "sha256": "cb53989d11d415bd3455252ba964ca97a63fdd58a6d5fe8961a1be59ed14fe57",
+      "count": 1,
+      "fetched_at": "2026-12-16T14:43:22.087563Z",
+      "epsg": 3857
+    },
+    "WA_rail": {
+      "sha256": "4ad16f4698b3c1d5220d7173d10ce5b38a7d721f773e8d932a06e36b19bdbf73",
+      "count": 8,
+      "fetched_at": "2026-12-16T14:43:22.935246Z",
+      "epsg": 3857
+    },
+    "WA_grid": {
+      "sha256": "62034134bc74c0d3ae568b07d82e630e258e2edeb60e0e7ae871a2b98177854a",
+      "count": 6,
+      "fetched_at": "2026-12-16T14:43:25.415111Z",
+      "epsg": 7844
+    },
+    "SA": {
+      "sha256": "46e04e3f82a5d47f66d9d08dafe625690323e5c09e8038efedc048698b698fea",
+      "count": 6,
+      "fetched_at": "2026-12-16T14:43:26.909558Z",
+      "epsg": 7844
+    },
+    "SA_port": {
+      "sha256": "52e009c4417524c66dff57151731d4091dff3ba02aa46ef1b9d7811330a96a27",
+      "count": 1,
+      "fetched_at": "2026-12-16T14:43:27.564019Z",
+      "epsg": 3857
+    },
+    "SA_rail": {
+      "sha256": "eff548e8993cbbce9658cfde34a8d76113f2992d662568443a80d72193caf2e8",
+      "count": 131,
+      "fetched_at": "2026-12-16T14:43:28.524816Z",
+      "epsg": 3857
+    },
+    "SA_grid": {
+      "sha256": "0f2217e8bbafa4362afcc1fd92e0033f44339bb8dadcdf8a32c950fe3f84f304",
+      "count": 27,
+      "fetched_at": "2026-12-16T14:43:30.269394Z",
+      "epsg": 7844
+    }
+  }
+}

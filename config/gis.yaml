@@ -1,0 +1,7 @@
+version: "3.1"
+# WGS84 windows only for Week 3 controls, never national distance searches.
+windows:
+  WA: "114.55,-28.83,114.67,-28.72"
+  SA: "138.45,-34.86,138.56,-34.75"
+# Verify port coordinates against the same feature's geographic attributes.
+port_tolerance_m: 2

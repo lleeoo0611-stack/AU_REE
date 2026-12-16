@@ -1,0 +1,5 @@
+{
+  "type":"FeatureCollection","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:EPSG::7844"}},
+  "features":[{"type":"Feature","properties":{"tenement_type":"EL","tenement_number":123,"tenement_label":"EL 123","tenement_status":"Active","tenement_start_date":"2020-01-01Z","tenement_expiry_date":"2030-01-01Z"},
+   "geometry":{"type":"MultiPolygon","coordinates":[[[[139,-34],[140,-34],[140,-35],[139,-35],[139,-34]]]]}}]
+}

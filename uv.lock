@@ -267,10 +267,14 @@ dev = [
     { name = "httpx" },
     { name = "jsonschema" },
     { name = "mypy" },
+    { name = "pyproj", version = "3.7.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "pyproj", version = "3.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pytest" },
     { name = "pytest-socket" },
     { name = "ruff" },
+    { name = "shapely" },
     { name = "types-pyyaml" },
+    { name = "types-shapely" },
 ]
 
 [package.metadata]
@@ -293,7 +297,7 @@ requires-dist = [
     { name = "pyproj", marker = "extra == 'gis'", specifier = ">=3.6,<4" },
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "scrapling", extras = ["fetchers"], marker = "extra == 'announcements'", specifier = ">=0.5.4,<0.6" },
-    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.0,<3" },
+    { name = "shapely", marker = "extra == 'gis'", specifier = ">=2.1,<3" },
     { name = "streamlit", marker = "extra == 'dashboard'", specifier = ">=1.40,<2" },
 ]
 provides-extras = ["sources", "announcements", "gis", "documents", "ocr", "llm", "graph", "mcda", "dashboard"]
@@ -303,10 +307,13 @@ dev = [
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "mypy", specifier = ">=1.13,<2" },
+    { name = "pyproj", specifier = ">=3.6,<4" },
     { name = "pytest", specifier = ">=8.3,<10" },
     { name = "pytest-socket", specifier = ">=0.7,<1" },
     { name = "ruff", specifier = ">=0.9,<1" },
+    { name = "shapely", specifier = ">=2.1,<3" },
     { name = "types-pyyaml", specifier = ">=6.0.12" },
+    { name = "types-shapely", specifier = ">=2.0,<3" },
 ]
 
 [[package]]
@@ -4781,6 +4788,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/75/37/06ef2c0a5905260e1017d0190f65305117768eaa5fab9d4f22ede24d329f/types_pyyaml-6.0.12.20261216.tar.gz", hash = "sha256:9dc2c77adbb9268dbb62426a930665ac390cddc3d9934eb4a6a36598beb845e6", size = 19228, upload-time = "2026-12-16T12:56:43.757Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f2/07/38cc5b80b8c259de456f1fef37ecd641a7d8daa5405b7b3699ed3f796eb7/types_pyyaml-6.0.12.20261216-py3-none-any.whl", hash = "sha256:722ce6fa4aa260a83686b8071a4d9e1c89706ce90da1a181eaa2b06ae39fa0e3", size = 21339, upload-time = "2026-12-16T12:56:42.773Z" },
+]
+
+[[package]]
+name = "types-shapely"
+version = "2.2.0.20261204"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a6/71/32bd0c51704af79c76b012fd0d827ba8a01f7e35d7ad551bab717ea12714/types_shapely-2.2.0.20261204.tar.gz", hash = "sha256:9ec75472951c57f6d1abe1b98db642ec693b71829c911820c3fc8da84abc8ae2", size = 28616, upload-time = "2026-12-04T02:38:26.876Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dc/3a/b04296452d18c43234420897d4fb7ed06b411a9802e2b47e3c7adaff84b9/types_shapely-2.2.0.20261204-py3-none-any.whl", hash = "sha256:05f098924ee83cbfd665fed3e79b81c8274afe80c63e6c9633d54ffa17cd7c2a", size = 39450, upload-time = "2026-12-04T02:38:26.078Z" },
 ]
 
 [[package]]
