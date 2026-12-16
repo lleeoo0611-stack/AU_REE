@@ -1,0 +1,106 @@
+{
+  "sha256": "9025dce9611f25fd6d5ac5c7a6005614544adb60f87b489c7fc5bf1e22f50805",
+  "jorc": "JORC 2012",
+  "tables": [
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "deposit_scope": "Yangibana / all deposits",
+      "scenario": "100% project resource",
+      "estimate_label": "October 2022",
+      "table": "Table 2",
+      "page": 10,
+      "cutoff": null,
+      "footnote": "表 2 未列統一邊界品位。含儲量，按原表保留小計，不另加儲量。",
+      "mass_header": "M Tonnes",
+      "grade_unit": "%",
+      "rows": [
+        {
+          "label": "Measured",
+          "tonnes": "4.97",
+          "treo": "0.96",
+          "contained": "47,721",
+          "tonnage_mt": "4.97",
+          "treo_ppm": "9600",
+          "contained_treo_kt": "47.721",
+          "missing_reason": null,
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Indicated",
+          "tonnes": "19.51",
+          "treo": "0.88",
+          "contained": "171,936",
+          "tonnage_mt": "19.51",
+          "treo_ppm": "8800",
+          "contained_treo_kt": "171.936",
+          "missing_reason": null,
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Sub-total",
+          "tonnes": "24.49",
+          "treo": "0.90",
+          "contained": "219,657",
+          "tonnage_mt": "24.49",
+          "treo_ppm": "9000",
+          "contained_treo_kt": "219.657",
+          "missing_reason": null,
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Inferred",
+          "tonnes": "5.45",
+          "treo": "1.05",
+          "contained": "57,298",
+          "tonnage_mt": "5.45",
+          "treo_ppm": "10500",
+          "contained_treo_kt": "57.298",
+          "missing_reason": null,
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "TOTAL",
+          "tonnes": "29.93",
+          "treo": "0.93",
+          "contained": "276,955",
+          "tonnage_mt": "29.93",
+          "treo_ppm": "9300",
+          "contained_treo_kt": "276.955",
+          "missing_reason": null,
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        }
+      ]
+    },
+    {
+      "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "deposit_scope": "Brockman / main resource",
+      "scenario": "inferred total",
+      "estimate_label": "JORC 2012 update",
+      "table": "Table 3",
+      "page": 10,
+      "cutoff": "700 ppm Nb2O5",
+      "footnote": "Inferred 為表頭，原列 TOTAL。700 ppm 為鈮氧化物邊界品位，非 TREO。",
+      "mass_header": "M Tonnes",
+      "grade_unit": "%",
+      "rows": [
+        {
+          "label": "TOTAL",
+          "tonnes": "41.6",
+          "treo": "0.20",
+          "contained": null,
+          "tonnage_mt": "41.6",
+          "treo_ppm": "2000",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        }
+      ]
+    }
+  ]
+}

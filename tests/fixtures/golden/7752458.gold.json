@@ -1,0 +1,68 @@
+{
+  "sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+  "jorc": "JORC 2012",
+  "tables": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "deposit_scope": "Koppamurra / project-wide",
+      "scenario": "global",
+      "estimate_label": "2026",
+      "table": "Koppamurra 2026 Mineral Resource Statement",
+      "page": 19,
+      "cutoff": "325 ppm TREO-CeO2",
+      "footnote": "扣鈰品位與 TREO 並列，MREO 單位為 %TREO，續表 U3O8 和 ThO2 非元素量。",
+      "mass_header": "Material",
+      "grade_unit": "ppm",
+      "rows": [
+        {
+          "label": "Measured",
+          "tonnes": "0.9",
+          "treo": "773",
+          "contained": null,
+          "tonnage_mt": "0.9",
+          "treo_ppm": "773",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": "502",
+          "mreo_pct_of_treo": "25.1"
+        },
+        {
+          "label": "Indicated",
+          "tonnes": "113",
+          "treo": "766",
+          "contained": null,
+          "tonnage_mt": "113",
+          "treo_ppm": "766",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": "502",
+          "mreo_pct_of_treo": "25.3"
+        },
+        {
+          "label": "Inferred",
+          "tonnes": "130",
+          "treo": "737",
+          "contained": null,
+          "tonnage_mt": "130",
+          "treo_ppm": "737",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": "486",
+          "mreo_pct_of_treo": "25.3"
+        },
+        {
+          "label": "Total",
+          "tonnes": "243",
+          "treo": "751",
+          "contained": null,
+          "tonnage_mt": "243",
+          "treo_ppm": "751",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": "493",
+          "mreo_pct_of_treo": "25.3"
+        }
+      ]
+    }
+  ]
+}

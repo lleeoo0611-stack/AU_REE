@@ -1,0 +1,233 @@
+{
+  "documents": [
+    {
+      "key": "6543863",
+      "issuer": "AR3",
+      "project_ids": [
+        "171ffafe-6316-411c-8660-6ad722d5d13c"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2024-09-24T06:53:23Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6543863.pdf",
+      "sha256": "26daaba4d05f0db352a352d122af39469affa7be2620cb2e29e60781f290c8ce",
+      "split": "development",
+      "status": "ANNOTATED",
+      "note": "限本地已授權重播，未授權外部處理與轉載。"
+    },
+    {
+      "key": "7172144",
+      "issuer": "AR3",
+      "project_ids": [
+        "171ffafe-6316-411c-8660-6ad722d5d13c"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2025-09-29T07:25:30Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7172144.pdf",
+      "sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+      "split": "development",
+      "status": "ANNOTATED",
+      "note": "限本地已授權重播，未授權外部處理與轉載。"
+    },
+    {
+      "key": "7752458",
+      "issuer": "AR3",
+      "project_ids": [
+        "171ffafe-6316-411c-8660-6ad722d5d13c"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2026-09-24T09:05:34Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7752458.pdf",
+      "sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+      "split": "development",
+      "status": "ANNOTATED",
+      "note": "限本地已授權重播，未授權外部處理與轉載。"
+    },
+    {
+      "key": "6553272",
+      "issuer": "HAS",
+      "project_ids": [
+        "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "85a84828-706b-4584-8a0a-ce12fd8fd62a"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2024-09-30T00:23:08Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6553272.pdf",
+      "sha256": "9025dce9611f25fd6d5ac5c7a6005614544adb60f87b489c7fc5bf1e22f50805",
+      "split": "development",
+      "status": "ANNOTATED",
+      "note": "限本地已授權重播，未授權外部處理與轉載。"
+    },
+    {
+      "key": "7176761",
+      "issuer": "HAS",
+      "project_ids": [
+        "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "85a84828-706b-4584-8a0a-ce12fd8fd62a"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2025-09-30T08:26:00Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7176761.pdf",
+      "sha256": "a5818af310f48d8d0112ff804f25fc82a353e638436bac9e771aa24321b2589e",
+      "split": "development",
+      "status": "EXCLUDED",
+      "note": "已於 W1 查看，重述，排除以避免跨組污染。"
+    },
+    {
+      "key": "7763164",
+      "issuer": "HAS",
+      "project_ids": [
+        "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "85a84828-706b-4584-8a0a-ce12fd8fd62a"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2026-09-30T09:03:51Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+      "sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+      "split": "development",
+      "status": "ANNOTATED",
+      "note": "限本地已授權重播，未授權外部處理與轉載。"
+    },
+    {
+      "key": "6173995",
+      "issuer": "REE",
+      "project_ids": [
+        "cde736cd-50f5-4fbf-af20-3997e5a8445a"
+      ],
+      "title": "Cummins Range Mineral Resource Estimate Update",
+      "published_at": "2024-01-25T07:01:36Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6173995.pdf",
+      "sha256": null,
+      "split": "validation",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "6534161",
+      "issuer": "REE",
+      "project_ids": [
+        "f07171ea-9bca-4627-ae6a-dbe5aaab925e"
+      ],
+      "title": "RareX review of Mt Mansbridge shows promising HRE potential",
+      "published_at": "2024-09-17T23:41:03Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6534161.pdf",
+      "sha256": null,
+      "split": "validation",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "7745313",
+      "issuer": "ADA",
+      "project_ids": [
+        "2618d4fb-4ea8-4612-a3f7-0541051a32e9"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2026-09-21T08:57:26Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7745313.pdf",
+      "sha256": null,
+      "split": "validation",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "7754612",
+      "issuer": "VTM",
+      "project_ids": [
+        "5c05f7a4-a045-418c-ac59-76fc998d00f1"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2026-09-25T07:04:53Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7754612.pdf",
+      "sha256": null,
+      "split": "validation",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "ILU-2025",
+      "issuer": "ILU",
+      "project_ids": [
+        "96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+        "d1b12432-c9ff-4685-98fd-63513445dbd1"
+      ],
+      "title": "Iluka Annual Report 2025",
+      "published_at": null,
+      "url": "https://www.iluka.com/media/yhwn2hzi/iluka-ar25-final-single-pages-18226.pdf",
+      "sha256": null,
+      "split": "validation",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "7813724",
+      "issuer": "NTU",
+      "project_ids": [
+        "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+        "fdf865f4-6ee4-45d2-a63d-1f65f998f674"
+      ],
+      "title": "Annual Report to shareholders",
+      "published_at": "2026-10-29T21:11:15Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7813724.pdf",
+      "sha256": null,
+      "split": "holdout",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "7740799",
+      "issuer": "DRE",
+      "project_ids": [
+        "ad827842-4ab6-4a4d-b699-75095fb46ad9"
+      ],
+      "title": "Annual Report to Shareholders - 30 June 2026",
+      "published_at": "2026-09-17T08:54:35Z",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7740799.pdf",
+      "sha256": null,
+      "split": "holdout",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "03126303",
+      "issuer": "LYC",
+      "project_ids": [
+        "f98b3f8f-d77c-4f10-a573-339b2ec5614c"
+      ],
+      "title": "Lynas 2026 Annual Report",
+      "published_at": null,
+      "url": "https://wcsecure.weblink.com.au/pdf/LYC/03126303.pdf",
+      "sha256": null,
+      "split": "holdout",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "2924-03169885-2A1714387",
+      "issuer": "PTR",
+      "project_ids": [
+        "72e5f4c3-01ec-4feb-9d1b-bc56b465c49f"
+      ],
+      "title": "PTR Minerals Corporate Presentation",
+      "published_at": "2026-12-01T22:46:28+00:00",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03169885-2A1714387",
+      "sha256": null,
+      "split": "holdout",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    },
+    {
+      "key": "2924-03155539-6A1352541",
+      "issuer": "KTA",
+      "project_ids": [
+        "5ea5d23a-8462-4f0b-95a3-d6550ea7d02e"
+      ],
+      "title": "Quarterly Activities/Appendix 5B Cash Flow Report",
+      "published_at": "2026-10-29T21:04:34+00:00",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03155539-6A1352541",
+      "sha256": null,
+      "split": "holdout",
+      "status": "CANDIDATE",
+      "note": "候選文件，需另核權限、內容、雜湊及跨案重疊。"
+    }
+  ]
+}

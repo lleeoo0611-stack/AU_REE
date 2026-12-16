@@ -1,0 +1,192 @@
+{
+  "checked_on": "2026-12-16",
+  "candidates": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "project_name": "Koppamurra",
+      "state": "SA",
+      "issuer": "AR3",
+      "source_url": "https://ar3.com.au/annual-reports",
+      "scope": "黏土型，清冊按南澳試點，跨州範圍另核，不逕將全案量當作南澳量。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "development"
+    },
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "project_name": "Yangibana",
+      "state": "WA",
+      "issuer": "HAS",
+      "source_url": "https://hastingstechmetals.com/reports",
+      "scope": "全案資源量與權益量分開，不加計儲量。",
+      "development_stage": "UNKNOWN",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "development"
+    },
+    {
+      "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "project_name": "Brockman",
+      "state": "WA",
+      "issuer": "HAS",
+      "source_url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+      "scope": "East Kimberley，稀土與鈮，與 Yangibana 同冊不同礦床。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "development"
+    },
+    {
+      "project_id": "cde736cd-50f5-4fbf-af20-3997e5a8445a",
+      "project_name": "Cummins Range",
+      "state": "WA",
+      "issuer": "REE",
+      "source_url": "https://rarex.com.au/announcements/aGxk32-cummins-range-mineral-resource-estimate-update",
+      "scope": "Kimberley 稀土與磷，2024 年更新。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "validation"
+    },
+    {
+      "project_id": "f07171ea-9bca-4627-ae6a-dbe5aaab925e",
+      "project_name": "Mt Mansbridge",
+      "state": "WA",
+      "issuer": "REE",
+      "source_url": "https://rarex.com.au/announcements/X29mg7-rarex-review-of-mt-mansbridge-shows-promising-hre-potential",
+      "scope": "重稀土探勘，核對歷史持有人與州別礦權。",
+      "development_stage": "EXPLORATION",
+      "rank_exclusion": "未核實可用資源量",
+      "split": "validation"
+    },
+    {
+      "project_id": "2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+      "project_name": "Splinter Rock",
+      "state": "WA",
+      "issuer": "ADA",
+      "source_url": "https://adaven.com.au/splinter-rock-ree",
+      "scope": "Esperance 黏土型，留意歷史代碼 OD6。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "validation"
+    },
+    {
+      "project_id": "5c05f7a4-a045-418c-ac59-76fc998d00f1",
+      "project_name": "North Stanmore",
+      "state": "WA",
+      "issuer": "VTM",
+      "source_url": "https://victorymetalsaustralia.com/",
+      "scope": "Cue 重稀土黏土，吸附機制待核。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "validation"
+    },
+    {
+      "project_id": "96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+      "project_name": "Eneabba",
+      "state": "WA",
+      "issuer": "ILU",
+      "source_url": "https://www.iluka.com/operations-resource-development/resource-development/eneabba/",
+      "scope": "獨居石堆料與加工，與原生礦床分開。",
+      "development_stage": "UNKNOWN",
+      "rank_exclusion": "堆料與原生礦床不可直接比較",
+      "split": "validation"
+    },
+    {
+      "project_id": "d1b12432-c9ff-4685-98fd-63513445dbd1",
+      "project_name": "Jacinth-Ambrosia",
+      "state": "SA",
+      "issuer": "ILU",
+      "source_url": "https://www.iluka.com/operations-resource-development/operations/jacinth-ambrosia/",
+      "scope": "南澳礦砂共伴生稀土，排除外部加工量。",
+      "development_stage": "PRODUCTION",
+      "rank_exclusion": "稀土品位與範圍待核",
+      "split": "validation"
+    },
+    {
+      "project_id": "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+      "project_name": "Browns Range",
+      "state": "WA",
+      "issuer": "NTU",
+      "source_url": "https://northernminerals.com.au/browns-range-hre-project/",
+      "scope": "只納入 WA 範圍，跨 NT 礦權另核。",
+      "development_stage": "UNKNOWN",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "holdout"
+    },
+    {
+      "project_id": "fdf865f4-6ee4-45d2-a63d-1f65f998f674",
+      "project_name": "John Galt",
+      "state": "WA",
+      "issuer": "NTU",
+      "source_url": "https://northernminerals.com.au/exploration/#john-galt",
+      "scope": "East Kimberley 重稀土探勘區。",
+      "development_stage": "EXPLORATION",
+      "rank_exclusion": "未核實可用資源量",
+      "split": "holdout"
+    },
+    {
+      "project_id": "f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+      "project_name": "Mt Weld",
+      "state": "WA",
+      "issuer": "LYC",
+      "source_url": "https://lynasrareearths.com/",
+      "scope": "WA 在產礦山，排除海外分離廠。",
+      "development_stage": "PRODUCTION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "holdout"
+    },
+    {
+      "project_id": "ad827842-4ab6-4a4d-b699-75095fb46ad9",
+      "project_name": "Mangaroon",
+      "state": "WA",
+      "issuer": "DRE",
+      "source_url": "https://dreadnoughtresources.com.au/mangaroon",
+      "scope": "Yin 與 Gifford Creek 成因分列，避開金與鎢估計。",
+      "development_stage": "UNKNOWN",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "holdout"
+    },
+    {
+      "project_id": "5ea5d23a-8462-4f0b-95a3-d6550ea7d02e",
+      "project_name": "Mt Clere",
+      "state": "WA",
+      "issuer": "KTA",
+      "source_url": "https://ktaresources.com/projects/mt-clere/",
+      "scope": "Tower 黏土稀土資源，排除金及其他礦種。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "未完成版本、權利及 GIS 核可",
+      "split": "holdout"
+    },
+    {
+      "project_id": "72e5f4c3-01ec-4feb-9d1b-bc56b465c49f",
+      "project_name": "Comet",
+      "state": "SA",
+      "issuer": "PTR",
+      "source_url": "https://ptrminerals.com.au/comet-rare-earth-project/",
+      "scope": "Meteor 和 Artemis 黏土稀土探勘，非同名金礦。",
+      "development_stage": "EXPLORATION",
+      "rank_exclusion": "未核實可用資源量",
+      "split": "holdout"
+    },
+    {
+      "project_id": "2f1e53d6-15f3-4c62-8ed1-85f816e56eec",
+      "project_name": "Boland",
+      "state": "SA",
+      "issuer": "COBR",
+      "source_url": "https://cobraplc.com/",
+      "scope": "Gawler Craton，LSE 發行人，原位回收及離子吸附說法待核。",
+      "development_stage": "UNKNOWN",
+      "rank_exclusion": "非 ASX 補充清冊，尚無納入文件",
+      "split": "holdout"
+    },
+    {
+      "project_id": "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+      "project_name": "Grass Patch",
+      "state": "WA",
+      "issuer": "MRD",
+      "source_url": "https://mtridleymines.com.au/projects/grass-patch-project/",
+      "scope": "Esperance 的 Mia 稀土資源，需核對歷史名稱與鄰近同名區。",
+      "development_stage": "RESOURCE_DEFINITION",
+      "rank_exclusion": "同名範圍待核，尚無納入文件",
+      "split": "holdout"
+    }
+  ]
+}

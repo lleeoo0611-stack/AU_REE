@@ -1,0 +1,223 @@
+"""Private, append-only intake ledger. No formal GeoPackage writes."""
+
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from hashlib import file_digest, sha256
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Literal, Self, TypeVar
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from pydantic import AwareDatetime, model_validator
+
+from schemas import Document
+from schemas._base import StrictModel, Text
+
+from .local_importer import Rights, read_pdf
+
+T = TypeVar("T")
+
+
+class Publication(StrictModel):
+    provider: Text
+    event_key: Text
+    title: Text
+    published_at: AwareDatetime
+    source_url: Text
+    source_type: Literal["LOCAL_PDF", "LICENSED_PDF", "GOVERNMENT_REPORT"] = "LOCAL_PDF"
+    rights: Rights
+    revision_of: UUID | None = None
+    revision_reason: Text | None = None
+
+    @model_validator(mode="after")
+    def revision_pair(self) -> Self:
+        if (self.revision_of is None) != (self.revision_reason is None):
+            raise ValueError("Specify previous occurrence and reason together")
+        return self
+
+
+class Receipt(StrictModel):
+    occurrence_id: UUID
+    revision: int
+    registered_at: AwareDatetime
+    publication: Publication
+    document: Document
+
+
+def content_id(digest: str) -> UUID:
+    return uuid5(NAMESPACE_URL, "urn:sha256:" + digest)
+
+
+class Registry:
+    def __init__(self, root: Path):
+        self.root = root.resolve()
+        self.raw = self.root / "raw" / "pdf"
+        self.raw.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with self._transaction() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS intake_failures (
+                record_hash TEXT NOT NULL,
+                first_seen TEXT NOT NULL,
+                source_key TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                PRIMARY KEY(record_hash, reason)
+            );
+            CREATE TABLE IF NOT EXISTS documents (
+                sha256 TEXT PRIMARY KEY NOT NULL,
+                document_id TEXT NOT NULL UNIQUE,
+                local_path TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE IF NOT EXISTS document_occurrences (
+                occurrence_id TEXT PRIMARY KEY NOT NULL,
+                provider TEXT NOT NULL,
+                event_key TEXT NOT NULL,
+                sha256 TEXT NOT NULL REFERENCES documents(sha256),
+                revision INTEGER NOT NULL CHECK(revision>0),
+                receipt TEXT NOT NULL CHECK(json_valid(receipt)),
+                UNIQUE(provider,event_key,revision)
+            );
+            """)
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.root / "intake.sqlite")
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def record_failure(self, record_hash: str, source_key: str, reason: str) -> None:
+        """Keep the first rejected manifest entry without copying its payload."""
+        with self._transaction() as db:
+            db.execute(
+                """INSERT INTO intake_failures VALUES (?,?,?,?)
+                    ON CONFLICT(record_hash,reason) DO NOTHING""",
+                (record_hash, datetime.now(UTC).isoformat(), source_key, reason),
+            )
+
+    def _archive(self, data: bytes, digest: str) -> str:
+        path = self.raw / f"{digest}.pdf"
+        if not path.exists():
+            with NamedTemporaryFile(dir=self.raw) as temp:
+                temp.write(data)
+                temp.flush()
+                path.hardlink_to(temp.name)
+        if path.is_symlink():
+            raise ValueError("Unexpected archive link")
+        with path.open("rb") as source:
+            if file_digest(source, "sha256").hexdigest() != digest:
+                raise ValueError("Archive checksum mismatch")
+        return str(path.relative_to(self.root))
+
+    @staticmethod
+    def _history(db: sqlite3.Connection, provider: str, event_key: str) -> list[Receipt]:
+        rows = db.execute(
+            """SELECT receipt FROM document_occurrences
+            WHERE provider=? AND event_key=? ORDER BY revision""",
+            (provider, event_key),
+        )
+        return [Receipt.model_validate_json(row[0]) for row in rows]
+
+    def history(self, provider: str, event_key: str) -> list[Receipt]:
+        with self._transaction() as db:
+            return self._history(db, provider, event_key)
+
+    def get(self, occurrence_id: UUID) -> Receipt:
+        with self._transaction() as db:
+            row = db.execute(
+                "SELECT receipt FROM document_occurrences WHERE occurrence_id=?",
+                (str(occurrence_id),),
+            ).fetchone()
+            if not row:
+                raise KeyError(occurrence_id)
+            return Receipt.model_validate_json(row[0])
+
+    def register(
+        self,
+        directory: Path,
+        filename: str,
+        publication: Publication,
+        *,
+        expected_sha256: str | None = None,
+    ) -> Receipt:
+        data = read_pdf(directory, filename, publication.rights)
+        digest = sha256(data).hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError("Source checksum mismatch")
+        provider, key = publication.provider, publication.event_key
+        with self._transaction() as db:
+            db.execute("BEGIN IMMEDIATE")
+            history = self._history(db, provider, key)
+            for prior in history:
+                if prior.publication == publication and prior.document.sha256 == digest:
+                    self._archive(data, digest)
+                    return prior
+            head = history[-1].occurrence_id if history else None
+            if head != publication.revision_of:
+                raise ValueError("Explicit revision must reference the current occurrence")
+            path = self._archive(data, digest)
+            document = Document(
+                document_id=content_id(digest),
+                sha256=digest,
+                local_path=path,
+                title=publication.title,
+                source_type=publication.source_type,
+                source_url=publication.source_url,
+                published_at=publication.published_at,
+                license_status=publication.rights.license_status,
+                external_llm_allowed=publication.rights.external_llm_allowed,
+            )
+            receipt = Receipt(
+                occurrence_id=uuid5(NAMESPACE_URL, publication.model_dump_json() + digest),
+                revision=len(history) + 1,
+                registered_at=datetime.now(UTC),
+                publication=publication,
+                document=document,
+            )
+            db.execute(
+                """INSERT INTO documents VALUES (?,?,?)
+                          ON CONFLICT(sha256) DO NOTHING""",
+                (digest, str(document.document_id), path),
+            )
+            db.execute(
+                "INSERT INTO document_occurrences VALUES (?,?,?,?,?,?)",
+                (
+                    str(receipt.occurrence_id),
+                    provider,
+                    key,
+                    digest,
+                    receipt.revision,
+                    receipt.model_dump_json(),
+                ),
+            )
+            return receipt
+
+    def as_of(self, provider: str, event_key: str, at: datetime) -> Receipt | None:
+        """Local knowledge time only. Resource selection uses separate effective dates."""
+        if at.utcoffset() is None:
+            raise ValueError("Timezone required")
+        return next(
+            (
+                item
+                for item in reversed(self.history(provider, event_key))
+                if item.registered_at <= at and item.publication.published_at <= at
+            ),
+            None,
+        )
+
+    def process_external(self, occurrence_id: UUID, processor: Callable[[bytes], T]) -> T:
+        receipt = self.get(occurrence_id)
+        pub = receipt.publication
+        if (
+            not pub.rights.external_llm_allowed
+            or self.history(pub.provider, pub.event_key)[-1] != receipt
+        ):
+            raise PermissionError("External processing denied for this publication")
+        data = (self.root / receipt.document.local_path).read_bytes()
+        if sha256(data).hexdigest() != receipt.document.sha256:
+            raise ValueError("Archive checksum mismatch")
+        return processor(data)

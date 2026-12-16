@@ -1,0 +1,68 @@
+{
+  "sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+  "jorc": "JORC (edition not specified on page)",
+  "tables": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "deposit_scope": "Koppamurra / project-wide",
+      "scenario": "global",
+      "estimate_label": "September 2024",
+      "table": "Koppamurra MRE September 2024",
+      "page": 20,
+      "cutoff": "325 ppm TREO-CeO2",
+      "footnote": "末位有捨入差異，325 是扣鈰邊界品位。",
+      "mass_header": "Tonnes",
+      "grade_unit": "ppm",
+      "rows": [
+        {
+          "label": "Measured",
+          "tonnes": "0.8",
+          "treo": "813",
+          "contained": null,
+          "tonnage_mt": "0.8",
+          "treo_ppm": "813",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Indicated",
+          "tonnes": "112",
+          "treo": "750",
+          "contained": null,
+          "tonnage_mt": "112",
+          "treo_ppm": "750",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Inferred",
+          "tonnes": "123",
+          "treo": "747",
+          "contained": null,
+          "tonnage_mt": "123",
+          "treo_ppm": "747",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        },
+        {
+          "label": "Total",
+          "tonnes": "236",
+          "treo": "748",
+          "contained": null,
+          "tonnage_mt": "236",
+          "treo_ppm": "748",
+          "contained_treo_kt": null,
+          "missing_reason": "NOT_REPORTED",
+          "treo_no_ce_ppm": null,
+          "mreo_pct_of_treo": null
+        }
+      ]
+    }
+  ]
+}
