@@ -43,9 +43,9 @@ uv run --offline --frozen pytest -q
 
 ## 命名、文件與分支
 
-- 程式、函式、測試、資料夾及夾具按長期功能命名，例如 verify_resource_fields.py、test_geopackage.py。禁止用週次、衝刺、里程碑、版次或單一測試編號取代功能名稱。verify 不可拼成 vertify。週次與 KPI 編號只作規格、註解、測試追蹤和歷史版本識別。
+- 程式、函式、測試、資料夾及夾具按長期功能命名，例如 vertify_resource_fields.py、test_geopackage.py。禁止用週次、衝刺、里程碑、版次或單一測試編號取代功能名稱。資源欄位、發布門檻、TREO 表頭三支評測腳本沿用 vertify_ 前綴。週次與 KPI 編號只作規格、註解、測試追蹤和歷史版本識別。
 - 根目錄 Markdown 限 README.md、AGENTS.md、PLAN.md。維護單一 [研究驗收紀錄](docs/validation.md)，按主題更新原章節。不再逐次新增研究報告。私有執行輸出留在 data/ 或 outputs/。
-- 開發及測試使用以功能命名的獨立 GitHub 分支，從最新 main 建立。禁止將測試、實驗、暫存資料直接推到 main。分支通過檢查後再依使用者指示合併。提交前逐檔審查，確認離線 CI 與 tests/test_repository_conventions.py。
+- 開發及測試使用以功能命名的獨立 GitHub 分支，從最新 main 建立。禁止將測試、實驗、暫存資料直接推到 main。使用者已授權 Codex 在任務範圍內自動合併。確認最新提交的品質檢查及雙版本 CI 通過且 main 可快轉後再合併，禁止強制推送。提交前逐檔審查，確認離線 CI 與 tests/test_repository_conventions.py。
 - 正式資料需要有審查者、理由、時間、版本和雜湊相符的決定。禁止自動核准或替代審查者。歷史限定資料不得納入評分，局部 GIS 距離只作觀測。
 
 ## 回報

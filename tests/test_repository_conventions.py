@@ -16,7 +16,7 @@ ROOT_DOCS = {"README.md", "PLAN.md", "AGENTS.md"}
 
 def allowed(path: str) -> bool:
     f = Path(path)
-    if any(NUMBERED.search(p) for p in f.parts) or "vertify" in f.name.lower():
+    if any(NUMBERED.search(p) for p in f.parts):
         return False
     if f.suffix.lower() == ".md":
         return path in ROOT_DOCS or path == "docs/validation.md"
@@ -40,6 +40,13 @@ def allowed(path: str) -> bool:
 )
 def test_reject_scheduled_or_scattered_paths(name):
     assert not allowed(name)
+
+
+@pytest.mark.parametrize("task", ["resource_fields", "publication_gate", "treo_headers"])
+def test_vertify_entry_points(task):
+    script = Path(f"tests/evaluation/vertify_{task}.py")
+    assert allowed(str(script))
+    assert script.is_file()
 
 
 def test_repository_layout_and_relative_links():

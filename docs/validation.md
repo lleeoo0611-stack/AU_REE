@@ -355,7 +355,7 @@ opts=(--mode live --assets "$ASSETS" --run "$RUN" --directory data/validation --
 "$DOC_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage layout
 "$OCR_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage ocr
 "$DOC_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage report
-"$DOC_PY" tests/evaluation/verify_treo_headers.py --mode live --assets "$ASSETS" \
+"$DOC_PY" tests/evaluation/vertify_treo_headers.py --mode live --assets "$ASSETS" \
   --directory data/development --rights data/rights.json \
   --gold tests/fixtures/golden/7752458.gold.json
 ```
@@ -445,7 +445,7 @@ uv run --offline --frozen python -m extraction.extract_resource \
 下列獨立評測命令的 `--mode live` 只啟用本地原檔重播。此腳本不建立模型客戶端。PDF、權限清單和 Week 4 解析檔不隨儲存庫發布。
 
 ```bash
-PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_resource_fields.py \
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/vertify_resource_fields.py \
   --mode live --directory data/validation --rights data/rights.json \
   --run data/layout/run-001 --output data/extraction/local_run.json
 uv lock --offline --check
@@ -477,7 +477,7 @@ uv run --offline --frozen pytest -q
 ```bash
 PYTHONPATH=src uv run --offline --frozen python -m storage.pilot --gis-root data/spatial
 QT_QPA_PLATFORM=offscreen /usr/bin/python3 tests/evaluation/verify_qgis.py data/database/ree_master.gpkg
-PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_publication_gate.py \
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/vertify_publication_gate.py \
   --mode live --directory data/dropzone --rights data/rights.json
 ```
 
