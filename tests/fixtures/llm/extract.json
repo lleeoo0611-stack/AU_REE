@@ -1,0 +1,13 @@
+{
+  "project":"Example",
+  "deposit":"Example North",
+  "scenario":"base",
+  "cutoff":null,
+  "table_type":"MINERAL_RESOURCE",
+  "category":"INDICATED",
+  "values":[
+    {"field":"tonnage_mt","header":"Tonnes (kt)","value":"100,000","unit":"kt"},
+    {"field":"treo_ppm","header":"TREO (%)","value":"1.2","unit":"%"},
+    {"field":"contained_treo_kt","header":"Contained TREO (kt)","value":"1200","unit":"kt"}
+  ]
+}

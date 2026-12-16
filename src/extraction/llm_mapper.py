@@ -1,0 +1,322 @@
+"""Ground structured outputs in Week 4 source cells before any arithmetic."""
+
+import re
+from decimal import Decimal
+from typing import Literal
+from unicodedata import normalize
+from uuid import UUID, uuid5
+
+from pydantic import Field, PositiveInt
+
+from ingestion.golden import Digest
+from ingestion.registry import content_id
+from schemas import EstimateSet, Evidence, MineralResource
+from schemas._base import StrictModel, Text
+from schemas.scalars import Basket
+from validation.checks import mass_balance, treo_columns
+from validation.units import UnitNormalizer
+
+from .llm_provider import Candidate, FieldName, RawValue, TableKind
+from .table_parser import Box, Table
+
+
+class Context(StrictModel):
+    """Independent catalogue/analyst constraints. A model cannot assign these IDs or permissions."""
+
+    project: Text
+    deposit: Text
+    estimate: EstimateSet
+    table_type: TableKind
+    oxide_basis: Text
+    mreo_definition: Basket | None = None
+    same_sample_basis: bool = False
+    not_reported: list[FieldName] = Field(default_factory=list)
+
+    @property
+    def cutoff(self) -> str | None:
+        e = self.estimate
+        parts = (e.cutoff_value, e.cutoff_unit, e.cutoff_basis)
+        if all(x is None for x in parts):
+            return None
+        if any(x is None or not str(x).strip() for x in parts):
+            raise ValueError("CUTOFF_MAPPING_ERROR")
+        return " ".join(map(str, parts))
+
+
+class SourceCell(StrictModel):
+    header: Text
+    text: str
+    box: Box | None = None
+    method: Literal["DOCLING", "OCR"] = "DOCLING"
+
+
+class Record(StrictModel):
+    sha256: Digest
+    context: Context
+    page_number: PositiveInt
+    table_id: Text
+    row: int = Field(ge=0)
+    label: Text
+    cells: list[SourceCell]
+    notes: list[str] = Field(default_factory=list)
+
+    @property
+    def record_id(self) -> UUID:
+        # A change of output, model, reviewer or claimed category cannot reset the retry budget.
+        return uuid5(content_id(self.sha256), f"{self.page_number}/{self.table_id}/{self.row}")
+
+    def prompt(self) -> dict[str, object]:
+        return dict(
+            project=self.context.project,
+            deposit=self.context.deposit,
+            scenario=self.context.estimate.scenario_id,
+            cutoff=self.context.cutoff,
+            table_type=self.context.table_type,
+            page=self.page_number,
+            table=self.table_id,
+            row=self.row,
+            label=self.label,
+            cells=[c.model_dump(mode="json") for c in self.cells],
+            notes=self.notes,
+        )
+
+
+def _category(label: str) -> str:
+    name = re.sub(r"\s+", "", label).casefold()
+    aliases = {
+        "measured": "MEASURED",
+        "indicated": "INDICATED",
+        "inferred": "INFERRED",
+        "total": "TOTAL",
+        "m+i": "MEASURED_INDICATED",
+        "measured+indicated": "MEASURED_INDICATED",
+        "measured&indicated": "MEASURED_INDICATED",
+        "measuredandindicated": "MEASURED_INDICATED",
+    }
+    return aliases.get(name, "UNCLASSIFIED")
+
+
+def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
+    """Keep only single-column cells with resolved headers. Row IDs are local to the page."""
+    cells = []
+    labels = []
+    for c in table.cells:
+        if c.header or c.row != row or c.end_col != c.col + 1:
+            continue
+        h = table.headers[c.col]
+        if _category(c.text) != "UNCLASSIFIED":
+            labels.append(c.text)
+        elif h:
+            cells.append(SourceCell(header=h, text=c.text, box=c.box))
+    if len(labels) != 1:
+        raise ValueError("SEMANTIC_AMBIGUITY")
+    return Record(
+        sha256=digest,
+        context=context,
+        page_number=table.page,
+        table_id=table.ref,
+        row=row,
+        label=labels[0],
+        cells=cells,
+        notes=list(table.captions + table.notes),
+    )
+
+
+class Validated(StrictModel):
+    resource: MineralResource
+    evidence: list[Evidence]
+    mass_status: Literal["PASS", "NOT_REPORTED"]
+    missing: dict[str, str]
+
+
+class MappingError(ValueError):
+    def __init__(self, code: str, field: str = "record", pct: Decimal | None = None):
+        super().__init__(code)
+        self.field = field
+        self.pct = pct
+
+
+_UNIT = re.compile(r"(?<![a-zA-Z])(?:ppm|wt%|%|g/t|Mt|kt|t)(?![a-zA-Z])")
+_NAMES: dict[str, FieldName] = {
+    "tonnes": "tonnage_mt",
+    "tonnage": "tonnage_mt",
+    "ore": "tonnage_mt",
+    "material": "tonnage_mt",
+    "mreo": "mreo_ppm",
+    "ndpr": "ndpr_ppm",
+    "u": "u_ppm",
+    "th": "th_ppm",
+    "containedtreo": "contained_treo_kt",
+    "containedmreo": "contained_mreo_kt",
+}
+
+
+def header_field(header: str, basis: str) -> FieldName | None:
+    name = normalize("NFKC", header)
+    compact = re.sub(r"[\s|()%]+", "", _UNIT.sub("", name)).casefold()
+    if compact in _NAMES:
+        return _NAMES[compact]
+    if compact == "treo+y2o3" and re.sub(r"\s", "", basis).casefold() == compact:
+        return "treo_ppm"
+    if "treo" not in compact or "/" in compact:
+        return None
+    if re.fullmatch(r"treo(?:-|−|excluding|ex-?)ce(?:o2)?", compact):
+        return "treo_no_ce_ppm"
+    try:
+        treo_columns([compact])
+    except ValueError:
+        return None
+    return "treo_ppm"
+
+
+def source_number(cell: SourceCell, unit: str) -> str:
+    """Accept one source unit prefix or suffix, never strip units between digits."""
+    text = cell.text.strip()
+    if text.startswith(unit):
+        text = text.removeprefix(unit).strip()
+    elif text.endswith(unit):
+        text = text.removesuffix(unit).strip()
+    if _UNIT.search(text):
+        raise MappingError("INSUFFICIENT_EVIDENCE")
+    return text
+
+
+def _resolve(record: Record, value: RawValue) -> SourceCell:
+    matches = [c for c in record.cells if c.header == value.header]
+    if len(matches) != 1 or not value.value.strip():
+        raise MappingError("INSUFFICIENT_EVIDENCE", value.field)
+    cell = matches[0]
+    if cell.method == "OCR" and not cell.box:
+        raise MappingError("INSUFFICIENT_EVIDENCE", value.field)
+    units = _UNIT.findall(cell.header + " " + cell.text)
+    if set(units) != {value.unit}:
+        raise MappingError("UNIT_ERROR", value.field)
+    if source_number(cell, value.unit) != value.value:
+        raise MappingError("INSUFFICIENT_EVIDENCE", value.field)
+    if header_field(cell.header, record.context.oxide_basis) != value.field:
+        raise MappingError("HEADER_MAPPING_ERROR", value.field)
+    return cell
+
+
+def validate_row(
+    record: Record, item: Candidate, units: UnitNormalizer, *, model: str | None = None
+) -> Validated:
+    context = record.context
+    e = context.estimate
+    if content_id(record.sha256) != e.document_id or not item.values:
+        raise MappingError("INSUFFICIENT_EVIDENCE")
+    resolved = [(v, _resolve(record, v)) for v in item.values]
+    if item.project != context.project or item.deposit != context.deposit:
+        raise MappingError("ESTIMATE_CONFLICT")
+    if (
+        item.scenario != e.scenario_id
+        or item.cutoff != context.cutoff
+        or e.is_primary_scenario is None
+    ):
+        raise MappingError("CUTOFF_MAPPING_ERROR")
+    if context.table_type != "MINERAL_RESOURCE" or item.table_type != context.table_type:
+        raise MappingError("ESTIMATE_CONFLICT")
+    if item.category == "UNCLASSIFIED" or _category(record.label) != item.category:
+        raise MappingError("SEMANTIC_AMBIGUITY", "category")
+    rid = uuid5(e.estimate_set_id, str(record.record_id))
+    proof = []
+    values: dict[str, Decimal] = {}
+    for raw, cell in resolved:
+        field = raw.field
+        if field in values:
+            raise MappingError("HEADER_MAPPING_ERROR", field)
+        kind = (
+            "ore_mass"
+            if field == "tonnage_mt"
+            else "contained_mass"
+            if field.startswith("contained")
+            else "mass_grade"
+        )
+        try:
+            measure = units.convert(
+                kind, raw.value, raw.unit, source_basis=field, target_basis=field
+            )
+        except ValueError as exc:
+            raise MappingError("UNIT_ERROR", field) from exc
+        values[field] = measure.normalized_value
+        box = cell.box
+        proof.append(
+            Evidence(
+                evidence_id=uuid5(rid, raw.model_dump_json()),
+                document_id=e.document_id,
+                page_number=record.page_number,
+                table_id=record.table_id,
+                row_label=record.label,
+                column_header=cell.header,
+                bounding_box=[Decimal(str(n)) for n in (box.left, box.top, box.right, box.bottom)]
+                if box
+                else None,
+                field_name=field,
+                raw_value=raw.value,
+                raw_unit=raw.unit,
+                normalized_value=measure.normalized_value,
+                normalized_unit=measure.normalized_unit,
+                extraction_method=cell.method,
+                extraction_version="W5",
+                model_id=model,
+            )
+        )
+
+    expected = [k for c in record.cells if (k := header_field(c.header, context.oxide_basis))]
+    if len(set(expected)) != len(expected):
+        raise MappingError("HEADER_MAPPING_ERROR")
+    if any(
+        header_field(c.header, context.oxide_basis) in context.not_reported
+        and c.text.strip() not in ("", "-", "—", "N/A")
+        for c in record.cells
+    ):
+        raise MappingError("MISSING_VALUE_CONFLICT")
+    if set(context.not_reported) & values.keys():
+        raise MappingError("MISSING_VALUE_CONFLICT")
+    for needed in ("tonnage_mt", "treo_ppm", *expected, "contained_treo_kt"):
+        if needed not in values and (
+            needed in ("tonnage_mt", "treo_ppm") or needed not in context.not_reported
+        ):
+            raise MappingError("INSUFFICIENT_EVIDENCE", needed)
+    if "mreo_ppm" in values and not (context.mreo_definition and context.same_sample_basis):
+        raise MappingError("NOT_COMPARABLE", "mreo_ppm")
+    check = mass_balance(values["tonnage_mt"], values["treo_ppm"], values.get("contained_treo_kt"))
+    if check.status not in ("PASS", "NOT_REPORTED"):
+        raise MappingError(
+            check.status,
+            "contained_treo_kt",
+            check.relative_error * 100 if check.relative_error is not None else None,
+        )
+    total = item.category == "TOTAL"
+    row_type = (
+        "TOTAL"
+        if total
+        else "COMBINED_CATEGORY"
+        if item.category == "MEASURED_INDICATED"
+        else "DETAIL"
+    )
+    resource = MineralResource.model_validate(
+        dict(
+            resource_id=rid,
+            estimate_set_id=e.estimate_set_id,
+            category=item.category,
+            row_type=row_type,
+            is_total=total,
+            oxide_basis=context.oxide_basis,
+            mreo_definition=context.mreo_definition,
+            evidence_ids=[ev.evidence_id for ev in proof],
+            validation_status="VALIDATED",
+            **values,
+        )
+    )
+    missing = {
+        k: ("NOT_REPORTED" if k in context.not_reported else "UNKNOWN")
+        for k in MineralResource.model_fields
+        if k.endswith(("_ppm", "_kt")) and k not in values
+    }
+    return Validated(
+        resource=resource,
+        evidence=proof,
+        mass_status="PASS" if check.status == "PASS" else "NOT_REPORTED",
+        missing=missing,
+    )

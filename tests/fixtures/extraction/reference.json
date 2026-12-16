@@ -1,0 +1,26 @@
+{
+  "6173995": {
+    "page": 2,
+    "basis": "TREO + Y2O3",
+    "tables": ["#/tables/0", "#/tables/1"],
+    "rows": [
+      ["#/tables/0", "RARE DYKE", "Indicated", "44.4", "5560", null],
+      ["#/tables/0", "RARE DYKE", "Inferred", "363.7", "2960", null],
+      ["#/tables/1", "PHOS DYKE", "Indicated", "33.0", "3430", null],
+      ["#/tables/1", "PHOS DYKE", "Inferred", "83.1", "2390", null]
+    ]
+  },
+  "7745313": {
+    "page": 86,
+    "basis": "TREO",
+    "tables": ["OCR"],
+    "rows": [
+      ["OCR", "Inside Centre", "Indicated", "119", "1632", "366"],
+      ["OCR", "Centre", "Inferred", "276", "1342", "310"],
+      ["OCR", "Centre NW", "Inferred", "21", "1255", "309"],
+      ["OCR", "Scrum", "Inferred", "126", "1228", "285"],
+      ["OCR", "Prop", "Inferred", "94", "1160", "259"],
+      ["OCR", "Flanker", "Inferred", "45", "1250", "290"]
+    ]
+  }
+}
