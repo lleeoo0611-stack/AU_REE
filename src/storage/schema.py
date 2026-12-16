@@ -22,8 +22,10 @@ CREATE TABLE gpkg_geometry_columns (
 
 # Supplemental tables keep list references relational and preserve the publication grain.
 EXTRA = {
+    "schema_migrations": "version INTEGER NOT NULL UNIQUE",
+    "review_decisions": """decision_id TEXT NOT NULL UNIQUE,estimate_set_id TEXT NOT NULL UNIQUE REFERENCES estimate_sets(estimate_set_id),payload TEXT NOT NULL""",
     "snapshot_metadata": """snapshot_id TEXT NOT NULL UNIQUE,as_of TEXT NOT NULL,source_hash TEXT NOT NULL,
- sources TEXT NOT NULL,overlays TEXT NOT NULL,content_hash TEXT NOT NULL""",
+ coverage TEXT NOT NULL,historical_only TEXT NOT NULL,sources TEXT NOT NULL,overlays TEXT NOT NULL,content_hash TEXT NOT NULL""",
     "publication_events": """occurrence_id TEXT NOT NULL UNIQUE,document_id TEXT NOT NULL REFERENCES documents(document_id),
  registered_at TEXT NOT NULL, revision INTEGER NOT NULL,publication TEXT NOT NULL""",
     "version_periods": """estimate_set_id TEXT NOT NULL UNIQUE REFERENCES estimate_sets(estimate_set_id),
@@ -123,7 +125,13 @@ def initialize(db: sqlite3.Connection, snapshot: Snapshot) -> None:
                     decl += " REFERENCES snapshot_metadata(snapshot_id)"
                 cols.append(decl)
         if relation.table == "infrastructure_distances":
-            cols.append("origin_id TEXT NOT NULL")
+            cols.extend(
+                [
+                    "origin_id TEXT NOT NULL",
+                    "coverage_status TEXT NOT NULL",
+                    "eligible_for_mcda INTEGER NOT NULL CHECK(eligible_for_mcda IN (0,1))",
+                ]
+            )
         if "valid_from" in relation.fields:
             keys.append("valid_from")
         cols.append(f"UNIQUE({','.join(keys)})")

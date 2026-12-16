@@ -1,4 +1,4 @@
-"""Week 3 intake, normalization and review. Writes private artifacts only."""
+"""Pilot GIS intake, normalization and review. Writes private artifacts only."""
 
 import argparse
 import json
@@ -22,7 +22,8 @@ from schemas.entities import State
 from schemas.loader import _load
 
 from .crs import distance_km
-from .layers import facility, tenement, title
+from .layers import facility, title
+from .providers import provider
 
 
 class Controls(Versioned):
@@ -51,10 +52,10 @@ def inputs(path: Path) -> list[Claim]:
 def scopes(claims: list[Claim], controls: Controls) -> dict[str, tuple[Layer, dict[str, str]]]:
     jobs: dict[str, tuple[Layer, dict[str, str]]] = {}
     for state, window in controls.windows.items():
-        state_layer: Layer = "wa" if state == "WA" else "sa"
+        adapter = provider(state)
         numbers = [title(c.state, c.number) for c in claims if c.state == state]
         if numbers:
-            jobs[state] = (state_layer, query(state_layer, titles=numbers))
+            jobs[state] = (adapter.layer, adapter.request(numbers))
         infra: list[Layer] = ["port", "rail", "grid"]
         for layer in infra:
             jobs[state + "_" + layer] = (layer, query(layer, bbox=window))
@@ -98,7 +99,7 @@ def run(
             raise ValueError("Snapshot scope or source mismatch")
         for row in replay(snap, raw):
             if layer in ("wa", "sa"):
-                leases.append(tenement("WA" if layer == "wa" else "SA", row, snap.sha256))
+                leases.append(provider(key).normalize(row, snap.sha256))
             else:
                 item = facility(layer, snap.source, row, snap.sha256)
                 if item.geometry.type == "Point":
@@ -150,13 +151,13 @@ def run(
     return report
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--as-of", type=date.fromisoformat)
     parser.add_argument("--schedules", type=Path, default=Path("tests/fixtures/gis/schedules.json"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     pilot = Pilot.model_validate_json(Path("config/pilot.json").read_bytes())
     claims = inputs(args.schedules)
     report = run(pilot, claims, args.root, live=args.live, as_of=args.as_of)

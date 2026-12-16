@@ -1,4 +1,4 @@
-"""Single-source Week 4 replay. No database promotion, external mode only by explicit CLI opt-in."""
+"""Single-source layout replay. No database promotion, external mode only by explicit CLI opt-in."""
 
 import argparse
 import json
@@ -157,7 +157,7 @@ def run_job(
     return runner.process(receipt, record, "\n".join([page.text, *(w.text for w in words)]))
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     for arg in ("registry", "run", "output"):
         parser.add_argument("--" + arg, type=Path, required=True)
@@ -168,7 +168,7 @@ def main() -> None:
     parser.add_argument("--correction", type=Path)
     parser.add_argument("--fixtures", type=Path)
     parser.add_argument("--escalation-model")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.mode == "live" and (args.fixtures or args.correction):
         parser.error("Fixtures and corrections run locally")
     if args.output.exists():

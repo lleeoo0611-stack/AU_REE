@@ -105,7 +105,7 @@ def main():
             name: metrics(d[name] for d in docs.values()) for name in ("baseline", "hybrid")
         }
         save(
-            args.run / "week4_run.json",
+            args.run / "page_recall_metrics.json",
             dict(split="validation", asset_manifest_sha256=asset_hash, documents=docs, **aggregate),
         )
         print(json.dumps(aggregate))

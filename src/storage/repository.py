@@ -4,7 +4,8 @@ import fcntl
 import json
 import os
 import sqlite3
-from contextlib import closing, suppress
+from collections.abc import Iterator
+from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -15,11 +16,14 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import ValidationError
 
+from gis.coverage import verified
 from graph.networkx_store import NetworkXStore
 from graph.queries import ProjectHit, screen
 from validation.review_queue import Review, ReviewQueue
 
 from . import geopackage as gpkg
+from .approval import Choice, ReviewDecision, approved_copy, decisions, record, verify_decisions
+from .migrations import CURRENT, revision
 from .schema import initialize
 from .snapshot import Snapshot, validate
 
@@ -61,9 +65,14 @@ def _project(s: Snapshot, spatial: gpkg.Tables) -> NetworkXStore:
     for p, row in zip(s.projects, spatial["project_features"], strict=True):
         if str(p.project_id) != row["project_id"]:
             raise ValueError("Feature mapping mismatch")
-        if p.state == "WA" and row["dist_port_km"] is not None:
+        if row["dist_port_km"] is not None:
             deps = {h.deposit_id for h in s.hosts if h.project_id == p.project_id}
-            versions = [v for v in s.versions if v.estimate.deposit_id in deps]
+            versions = [
+                v
+                for v in s.versions
+                if v.estimate.deposit_id in deps
+                and v.estimate.estimate_set_id not in s.historical_only
+            ]
             hit = screen(
                 p.project_id,
                 sid,
@@ -75,7 +84,12 @@ def _project(s: Snapshot, spatial: gpkg.Tables) -> NetworkXStore:
             )
             if hit:
                 expected.append(hit)
-    if store.query_projects(u_limit=test_limit, th_limit=test_limit) != expected:
+    if (
+        store.query_projects(
+            states=frozenset(p.state for p in s.projects), u_limit=test_limit, th_limit=test_limit
+        )
+        != expected
+    ):
         raise ValueError("Graph query mismatch")
     return store
 
@@ -94,7 +108,11 @@ class Repository:
             if archived.exists():
                 path = archived
         s, _ = _read(path)
-        if snapshot_id and s.snapshot_id != snapshot_id:
+        if (
+            snapshot_id
+            and s.snapshot_id != snapshot_id
+            and snapshot_id != uuid5(NAMESPACE_URL, "ree:v3.1:" + s.legacy_digest)
+        ):
             raise ValueError("Snapshot ID mismatch")
         return s
 
@@ -117,9 +135,14 @@ class Repository:
         return _project(s, spatial)
 
     def query_projects(
-        self, *, u_limit: Decimal, th_limit: Decimal, as_of: datetime | None = None
+        self,
+        *,
+        states: frozenset[str] = frozenset({"WA"}),
+        u_limit: Decimal,
+        th_limit: Decimal,
+        as_of: datetime | None = None,
     ) -> list[ProjectHit]:
-        return self.rebuild(as_of).query_projects(u_limit=u_limit, th_limit=th_limit)
+        return self.rebuild(as_of).query_projects(states=states, u_limit=u_limit, th_limit=th_limit)
 
     def audit(self, known_failures: frozenset[UUID] = frozenset()) -> Audit:
         with closing(_connect(self.path)) as db:
@@ -137,7 +160,56 @@ class Repository:
                 len(records), len(linked), len(records & known_failures) if known_failures else None
             )
 
+    @contextmanager
+    def _lock(self) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.with_suffix(".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    def migrate(self) -> bool:
+        """Rebuild a legacy edition using the same checked publication path."""
+        with self._lock():
+            with closing(_connect(self.path)) as db:
+                old_version = revision(db)
+            s = self.load()
+            if old_version == CURRENT:
+                return False
+            validate(s, self.root)
+            self._publish(s, migrating=True)
+            return True
+
+    def decide(
+        self,
+        candidate: Snapshot,
+        *,
+        expected_hash: str,
+        reviewer: str,
+        reason: str,
+        decision: Choice,
+        estimate_ids: set[UUID] | None = None,
+    ) -> list[ReviewDecision]:
+        with self._lock():
+            if expected_hash != candidate.digest:
+                raise ValueError("STALE_CANDIDATE")
+            s = approved_copy(candidate)
+            if decision == "APPROVED":
+                validate(s, self.root)
+                verified(s)
+            targets = (
+                {v.estimate.estimate_set_id for v in s.versions}
+                if estimate_ids is None
+                else estimate_ids
+            )
+            return record(self.root, s, reviewer, reason, decision, targets)
+
+    def publish_reviewed(self, candidate: Snapshot | bytes) -> NetworkXStore:
+        return self._accept(candidate, reviewed=True)
+
     def publish(self, candidate: Snapshot | str | bytes) -> NetworkXStore:
+        return self._accept(candidate, reviewed=False)
+
+    def _accept(self, candidate: Snapshot | str | bytes, *, reviewed: bool) -> NetworkXStore:
         raw = (
             candidate.model_dump_json().encode()
             if isinstance(candidate, Snapshot)
@@ -150,9 +222,11 @@ class Repository:
         s = None
         try:
             s = Snapshot.model_validate_json(raw)
+            if reviewed:
+                s = approved_copy(s)
             validate(s, self.root)
-            with self.path.with_suffix(".lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
+            verified(s)
+            with self._lock():
                 return self._publish(s)
         except (
             ValueError,
@@ -190,19 +264,22 @@ class Repository:
                 )
             raise
 
-    def _publish(self, s: Snapshot) -> NetworkXStore:
+    def _publish(self, s: Snapshot, *, migrating: bool = False) -> NetworkXStore:
         old = self.load() if self.path.exists() else None
         if old:
             s.preserves(old)
-            if s.digest == old.digest:
-                return self.rebuild()
+        reviews = verify_decisions(s, decisions(self.root), current=True)
+        if old and s.digest == old.digest and not migrating:
+            with closing(_connect(self.path)) as db:
+                if revision(db) == CURRENT:
+                    return self.rebuild()
         with TemporaryDirectory(dir=self.path.parent) as folder:
             path = Path(folder) / self.path.name
             with closing(_connect(path, create=True)) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 db.execute("PRAGMA defer_foreign_keys=ON")
                 initialize(db, s)
-                expected = gpkg.write(db, s)
+                expected = gpkg.write(db, s, reviews)
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise sqlite3.IntegrityError("Unresolved reference")
             stored, spatial = _read(path)
@@ -211,10 +288,14 @@ class Repository:
             store = _project(stored, spatial)
             if old:
                 self.archive.mkdir(exist_ok=True)
-                history = self.archive / f"{old.snapshot_id}.gpkg"
+                with closing(_connect(self.path)) as previous:
+                    old_id = UUID(
+                        previous.execute("SELECT snapshot_id FROM snapshot_metadata").fetchone()[0]
+                    )
+                history = self.archive / f"{old_id}.gpkg"
                 if not history.exists():
                     os.link(self.path, history)
-                elif self.load(old.snapshot_id) != old:
+                elif _read(history)[0] != old:
                     raise ValueError("Archive conflict")
             os.replace(path, self.path)
             return store

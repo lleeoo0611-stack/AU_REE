@@ -19,6 +19,22 @@ from ingestion.registry import Publication, Registry
 from storage.repository import Repository
 from storage.snapshot import Snapshot
 
+
+def authorize_fixture(repo, sample):
+    from gis.coverage import attest
+
+    sample.coverage = [
+        attest(sample, sample.projects[0].project_id, "PORT", "fixture", "complete synthetic layer")
+    ]
+    repo.decide(
+        sample,
+        expected_hash=sample.digest,
+        reviewer="fixture",
+        reason="synthetic review",
+        decision="APPROVED",
+    )
+
+
 AT = datetime.fromisoformat("2025-05-01T07:00:00+00:00")
 LIMITS = dict(u_limit=D(10), th_limit=D(20))
 FIELDS = {
@@ -100,7 +116,7 @@ def sample(tmp_path):
         infrastructure_id=str(uuid4()),
         geometry=dict(type="Point", coordinates=[lon, lat]),
     )
-    return Snapshot.model_validate_json(
+    snapshot = Snapshot.model_validate_json(
         json.dumps(
             dict(
                 as_of=AT.isoformat(),
@@ -132,6 +148,13 @@ def sample(tmp_path):
         )
     )
 
+    from gis.coverage import attest
+
+    snapshot.coverage = [
+        attest(snapshot, snapshot.projects[0].project_id, "PORT", "fixture", "synthetic")
+    ]
+    return snapshot
+
 
 @pytest.fixture
 def repo(tmp_path):
@@ -139,6 +162,7 @@ def repo(tmp_path):
 
 
 def test_round_trip_kpi06_t18(repo, sample):
+    authorize_fixture(repo, sample)
     store = repo.publish(sample)
     assert repo.audit().coverage == 1
     assert repo.audit().resources == 1
@@ -276,11 +300,13 @@ def test_t17_t18_strict(repo, sample, change):
         sample.projects[0].state = sample.tenements[0].jurisdiction = "SA"
     if change.endswith("_limit"):
         limits[change] -= 1
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     assert not repo.query_projects(**limits)
 
 
 def test_t23(repo, sample, monkeypatch):
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     old = repo.path.read_bytes()
 
@@ -290,6 +316,7 @@ def test_t23(repo, sample, monkeypatch):
     monkeypatch.setattr(NetworkXStore, "rebuild", fail)
     sample.as_of += timedelta(days=1)
     with pytest.raises(RuntimeError, match="interrupted"):
+        authorize_fixture(repo, sample)
         repo.publish(sample)
     assert repo.path.read_bytes() == old
     assert repo.load().as_of == AT
@@ -369,11 +396,13 @@ def test_t12_t13_t14_snapshots(repo, sample):
     for e in (sample.evidence[0], sample.evidence[5]):
         e.raw_value = "80"
         e.normalized_value = D(80)
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     saved = sample.model_copy(deep=True)
     sample.as_of += timedelta(days=10)
     new = add_revision(repo, sample, old, "100")
     add_revision(repo, sample, new, "60", primary=False, replace=False)
+    authorize_fixture(repo, sample)
     graph = repo.publish(sample)
     assert repo.load(saved.snapshot_id) == saved
     assert graph.neighbors(new.estimate.estimate_set_id, "SUPERSEDES") == [
@@ -413,12 +442,14 @@ def test_t15(repo, sample):
             e.normalized_value = D(600)
     v.rows.append(row)
     sample.versions.pop()
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     assert resource_metrics(repo.load().versions[0].rows).mreo_ratio == D(".24")
     assert repo.query_projects(**LIMITS) == []
 
 
 def test_t11_tamper_and_history(repo, sample):
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     sample.evidence[0].column_header = "Material"
     with pytest.raises(ValueError, match="HISTORY_CONFLICT"):
@@ -441,6 +472,7 @@ def test_not_reported_and_snapshot_overlap(repo, sample):
     sample.overlays["application"] = Overlay(
         source_version="fixture", areas=[sample.tenements[0].geometry]
     )
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     assert repo.load() == sample
     with closing(sqlite3.connect(repo.path)) as db:
@@ -453,14 +485,17 @@ def test_not_reported_and_snapshot_overlap(repo, sample):
 def test_fk_rollback_and_fresh_replay(repo, sample):
     sample.deposits[0].evidence_ids = [uuid4()]
     with pytest.raises(sqlite3.IntegrityError):
+        authorize_fixture(repo, sample)
         repo.publish(sample)
     assert not repo.path.exists()
     sample.deposits[0].evidence_ids = sample.hosts[0].evidence_ids
+    authorize_fixture(repo, sample)
     repo.publish(sample.model_dump_json())
     assert repo.load() == sample
 
 
 def test_audit_rechecks_registered_source_and_counts_failures(repo, sample):
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     rid = sample.versions[0].rows[0].resource_id
     assert repo.audit(frozenset({rid})).admitted_failures == 1
@@ -474,6 +509,7 @@ def test_audit_rechecks_registered_source_and_counts_failures(repo, sample):
 def test_missing_order_and_immutable_graph(repo, sample):
     row = sample.versions[0].rows[0]
     sample.missing[row.resource_id] = {"treo_no_ce_ppm": "UNKNOWN", "ndpr_ppm": "NOT_REPORTED"}
+    authorize_fixture(repo, sample)
     graph = repo.publish(sample)
     graph.get_node(row.resource_id).tonnage_mt = D(1)
     assert graph.query_projects(**LIMITS)[0].tonnage_mt == 100
@@ -482,6 +518,7 @@ def test_missing_order_and_immutable_graph(repo, sample):
 
 def test_spatial_snapshot_declares_shape_even_without_points(repo, sample):
     sample.projects[0].geometry = None
+    authorize_fixture(repo, sample)
     repo.publish(sample)
     with closing(sqlite3.connect(repo.path)) as db:
         assert db.execute(
@@ -495,6 +532,7 @@ def test_spatial_snapshot_declares_shape_even_without_points(repo, sample):
 def test_ambiguous_covers_fail_closed(repo, sample):
     sample.covers.append(sample.covers[0].model_copy())
     with pytest.raises((ValueError, sqlite3.IntegrityError)):
+        authorize_fixture(repo, sample)
         repo.publish(sample)
     assert not repo.path.exists()
 
@@ -526,6 +564,7 @@ def test_conflicting_evidence_in_same_table(repo, sample):
 def test_bad_graph_origin_does_not_replace_valid_projection(repo, sample):
     from storage.geopackage import read
 
+    authorize_fixture(repo, sample)
     graph = repo.publish(sample)
     with closing(sqlite3.connect(repo.path)) as db:
         db.row_factory = sqlite3.Row

@@ -5,23 +5,13 @@ from importlib import import_module
 from pathlib import Path
 from typing import Any, Literal
 
+from domain.headers import FieldName as FieldName
 from ingestion.registry import Receipt, content_id
 from schemas._base import StrictModel
 from schemas.policies import Escalation, LLMSettings, Model
 
 from .mock_provider import Stage, replay
 
-FieldName = Literal[
-    "tonnage_mt",
-    "treo_ppm",
-    "treo_no_ce_ppm",
-    "mreo_ppm",
-    "ndpr_ppm",
-    "u_ppm",
-    "th_ppm",
-    "contained_treo_kt",
-    "contained_mreo_kt",
-]
 TableKind = Literal["MINERAL_RESOURCE", "ORE_RESERVE", "UNKNOWN"]
 
 

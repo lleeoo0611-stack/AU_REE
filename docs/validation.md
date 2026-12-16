@@ -1,0 +1,557 @@
+# 研究驗收紀錄
+
+[操作與架構](../README.md) · [研究規格](../PLAN.md)
+
+本頁集中保留各功能的證據、樣本界線與重播方式。歷次數字按當時樣本與版本解讀，示例路徑已改成功能名稱。下方為歷史紀錄，正式操作以 README 為準。
+
+## 發布治理與研究資料補強
+
+- v3.1 W6.5.1–8。原有測試保留，補入依賴方向、路徑命名、CLI、人工核可、空間品質、遷移中斷及效能測試。自動化結果以對應 GitHub 分支的 CI 為準。
+- KPI-06 在一批人工核可的歷史研究資料上回查原檔及正式庫。5/5 列均有證據，涵蓋 15 個數值欄位。含小計和總計，聚合只取三列明細。原始資料與核可內容僅留在本機。這項結果不代表完整試點抽取準確率。
+- KPI-07 重播五份授權開發報告，在獨立暫存庫測試 24 列未核可輸入，誤入庫 0 列。這與核可後的正式快照分開評估。
+- 空間庫有 17 個專案、83 筆礦權與 174 個設施。3 案共 9 筆距離僅在試驗視窗內測得，均標為 PARTIAL，正式距離特徵為空。舊庫已封存，遷移後以 QGIS 3.40.6 讀取 4 個 EPSG:7844 圖層。
+- 本機合成效能基準以三次中位數呈現。每案一個簡單礦權及一個港口，17 案發布與重建約 0.025／0.006 秒，100 案約 0.154／0.037 秒。只測儲存及空間圖譜，未包含 OCR、真實大型線網與大量證據。數字隨硬體及快取而變化。
+
+## 歷史紀錄索引
+
+- [本體與文件來源](#本體與文件來源)
+- [文件註冊與黃金集](#文件註冊與黃金集)
+- [空間來源與礦權配對](#空間來源與礦權配對)
+- [版面解析與 OCR](#版面解析與-ocr)
+- [結構化抽取與驗算](#結構化抽取與驗算)
+- [正式庫與圖譜](#正式庫與圖譜)
+
+## 本體與文件來源
+
+原始驗收階段為 Week 1。
+
+W1.2–W1.4 提供九個正式 Pydantic v2 型別、可重生 JSON Schema、單位正規化和純函式檢核。W1.5 使用獨立命令核對已獲准的本機年報。正式入庫、跨公告截止日選版、人工覆核佇列持久化、OCR、LLM 與 MCDA 仍屬後續里程碑。失敗的模型驗證會拋出例外或傳回待審狀態，本套件不寫入 GeoPackage。
+
+### 離線開發
+
+以下皆從 repo 根目錄執行。準備環境時先用 `uv sync --locked --python 3.12`，亦支援 3.11。核心依賴就緒後可斷網。
+
+```bash
+export PYTHONPATH=src
+uv run --offline --frozen python -m schemas.export
+git diff --exit-code -- schemas
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+```
+
+九份 Draft 2020-12 文件置於 [schemas/](../schemas/)。固定點 Decimal 在 JSON 使用字串，日期用 ISO 8601，時間需附時區，UUID 用字串，座標採 [經度, 緯度]。Python 端可使用 Decimal、UUID、date 及帶時區的 datetime。透過 `model_validate_json` 讀取 JSON，再用 `model_dump_json` 輸出。JSON Schema 檢查結構與欄位限制，跨欄位數學、幾何環閉合及授權一致性須再經 Pydantic 與領域函式。證據 UUID 所指的真實紀錄存在性須在整合層另查。
+
+```python
+from pathlib import Path
+import json
+from schemas import MineralResource, load_config
+from validation.units import UnitNormalizer
+from validation.checks import mass_balance
+
+samples = json.loads(Path("tests/fixtures/domain/examples.json").read_text())
+row = MineralResource.model_validate_json(json.dumps(samples["MineralResource"]))
+units = UnitNormalizer(load_config().domain)
+grade = units.convert("mass_grade", "0.12", "%", source_basis="TREO", target_basis="TREO")
+assert grade.normalized_value == row.treo_ppm
+result = mass_balance(row.tonnage_mt, row.treo_ppm, row.contained_treo_kt)
+assert result.status == "NOT_REPORTED"  # 試算值不能當作原文證據
+```
+
+- `treo_columns` 使用已保留層級的表頭文字。遇歧義或同義重複欄，轉人工判定。扣鈰差異只在有揭露精度證據時給 `check_cerium` 明確 epsilon。正式模型採保守的零容差。
+- `mass_balance` 要求獨立的原文含量。只有確認未揭露才用預設 NOT_REPORTED，抽取失敗明確傳入 missing_reason。超過 2% 必須送審，即使可用 report_increment_kt 解釋。
+- `resource_metrics` 預設僅接受單一 EstimateSet 的已核可互斥列。跨域須傳入 selected_sets，由上游先確定同一專案與截止日、主情境、估計適用範圍及非重疊性。缺 MREO 或定義不全時報涵蓋率並保留缺值。除非可證明各域分類完整，勿設 complete_partition=True。
+
+### 獨立下載工具
+
+預設 pytest 用 MockTransport 與仿真工作階段，無外部服務。僅在來源許可下載、保存並用於研究時，才可在獨立連線環境執行以下命令。先核對[使用條件](https://www.asx.com.au/legals/terms-of-use)。--authorized 表示呼叫端已確認用途，並不授予權利。勿將 PDF、下載清單或 Cookie 放入公開 repo。
+
+```bash
+uv sync --locked --extra announcements
+export PYTHONPATH=src
+uv run --frozen --extra announcements python -m ingestion.markit AR3 HAS --authorized --list-only --output ../private-docs
+uv run --frozen --extra announcements python -m ingestion.markit AR3 HAS --authorized --scrapling --match 'JORC|Mineral Resource|Annual Report' --output ../private-docs
+```
+
+可省略 --scrapling 改用 httpx 直接取得清單。使用 Scrapling 時需預備相容的 Chromium，例如在已安裝 Chromium 的 Linux 環境設定 `SCRAPLING_EXECUTABLE_PATH=/usr/bin/chromium`。每家公司使用新的匿名 StealthySession，僅將本次有效的同主機 Cookie 按路徑及期限在記憶體交給 httpx。禁止登入、匯入個人瀏覽器狀態、解挑戰或自動接受條款。未取得 Cookie 時，公開檔案仍可下載。各公司結束後隨機等待 2–5 秒，失敗亦等待。
+
+工具依 data.symbol 比對公司，從 data.items 讀 documentKey，保留原始鍵及公告日期。僅查 API 當次回傳清單，服務可能只給五筆，即使要求 20 筆。未命中不能推論歷史無此公告。以固定 HTTPS 來源 /file/{documentKey} 串流，拒絕重新導向、非 PDF、截斷或超過 100 MiB 的回應。初步檢查 MIME、檔頭、結尾，完成才發布檔案，輸出 SHA-256。並非完整的 PDF 安全或簽章驗證。HTTP 拒絕或同意頁會停止該公司本輪下載、標記 REVIEW_REQUIRED，不自動重試。尚未建立 Week 2 文件註冊表。
+
+實測 AR3 公告鍵 `2924-03170788-2A1714796` 來自 API 清單。其 SAEMC 簡報下載結果為 25 頁、7,437,043 bytes，SHA-256 為 `6a3fb93ab219f92807a8c93eeb31eef86d44971db58969e2d0dd407f85d588db`。該檔只作下載驗證，與下列六份文件獨立。公開回應未要求登入或同意，未測試受限下載。
+
+### W1.5 開發報告欄位核對
+
+人工查閱 [AR3 年報入口](https://ar3.com.au/annual-reports) 及 [Hastings 年報入口](https://hastingstechmetals.com/reports) 所連結的 2024–2026 年年報。選擇 JORC 資源量揭露中的 Indicated 列，於 [來源清單](../tests/evaluation/jorc_sources.json) 保存頁碼、雜湊、網址與少量核對數值。PDF 頁碼從 1 起算。這是開發文件的欄位對照，不是獨立的六份新估計、完整 Table 1 稽核或模型準確率測量。
+
+|專案與年報|PDF 頁|噸位 Mt|TREO ppm|含量核對|
+|---|---:|---:|---:|---|
+|AR3 Koppamurra 2024|21|98|716|該列未列出含量|
+|AR3 Koppamurra 2025|20|112|750|該列未列出含量|
+|AR3 Koppamurra 2026|19|113|766|該列未列出含量，扣鈰值 502 ppm|
+|HAS Yangibana 2024|10|19.51|8800|171.936 kt，誤差 0.1442%|
+|HAS Yangibana 2025|17|19.51|8800|同一組數值重述|
+|HAS Yangibana 2026|14|19.51|8800|同一組數值重述|
+
+AR3 的 325 ppm TREO-CeO₂ 是邊界品位，2026 年的 25.3 是 MREO 佔 TREO 百分比，均不可當成 TREO 或 MREO 的 ppm。HAS 的 0.88% 轉成 8,800 ppm，171,936 t 轉成 171.936 kt。表內小計、儲量及其他分析物另列。不同年報的估計日期與版本仍須另核，不能疊加這些列。僅兩個專案，全部視為開發資料，後續須與獨立測試集隔離。
+
+將有權使用的六份原檔依 URL 的檔名置於私有目錄，預備 Poppler 的 pdftotext 後執行：
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_jorc.py ../private-reports
+```
+
+程式核對檔案雜湊、指定頁與人工標註數值是否同列，再建立暫時的 Evidence 與 MineralResource、驗證兩份 JSON Schema 並回報驗算結果。未建立正式專案 ID 或核可版本，未持久化原文。版面或檔案變更必須重新查閱來源，不可直接更換雜湊。
+
+
+## 文件註冊與黃金集
+
+原始驗收階段為 Week 2。
+
+研究紀錄日期為 2026-12-16。對照 [PLAN](../PLAN.md) 第 1、3、7 節。Week 2 的 SQLite 只作私有收件簿。未建立正式 GeoPackage、估計選版、OCR 或 LLM 管線。
+
+### W2.1–W2.3 匯入、去重與歷史
+
+先用 `uv sync --locked --python 3.12` 準備核心套件。pypdf 檢查頁樹與頁框，不要求能抽出文字。只接受受信任目錄內的一般 PDF，限制 100 MiB。拒絕連結、路徑跳脫、截斷、加密及不可讀文件。此檢查不保證所有頁面可渲染，也不提供惡意檔案隔離。
+
+本機匯入清單為 JSON 陣列。以下為合成範例。檔案放在 data/dropzone，清單存為 data/local.json。僅在確認授權依據後才填入取得與保存許可，可在 filename 同層加入預期 sha256。
+
+```json
+[
+  {
+    "filename": "sample.pdf",
+    "publication": {
+      "provider": "Example",
+      "event_key": "annual-2025",
+      "title": "Example Annual Report",
+      "published_at": "2025-09-01T08:00:00+08:00",
+      "source_url": "https://example.org/sample.pdf",
+      "rights": {
+        "basis": "Synthetic local test document",
+        "license_status": "RESTRICTED",
+        "acquire": true,
+        "retain": true,
+        "external_llm_allowed": false,
+        "redistribute": false
+      }
+    }
+  }
+]
+```
+
+```bash
+export PYTHONPATH=src
+uv run --offline --frozen python -m ingestion.intake data/local.json
+```
+
+- 以 SHA-256 命名 data/raw/pdf 下的內容，透過同檔案系統硬連結發布。每次重用都重驗。data/intake.sqlite 的 documents 一份內容一列。Document UUID 由內容雜湊產生。document_occurrences 依 provider、event_key、revision 分開保存事件、來源、權限與 Document 快照。不同公告即使內容相同，仍給不同 event_key。相同內容和事件重播會回傳原收據。
+- 同一事件如更換內容或修正權限，在 publication 加上 revision_of（現行 occurrence_id）與 revision_reason。保留原始檔與舊收據。過時父節點、無理由修訂和無聲覆寫都會失敗。不同年度年報使用不同事件。Registry.history 查同一事件的版本，Registry.as_of 使用含時區的本機登錄及公告時間。礦床估計的適用日期、部分取代和撤回需另作 INV-06 判定。
+- 逐項交易。收據以 JSON Lines 輸出。CLI 有失敗時結束碼為 1，仍處理後續有效項目。intake_failures 依清單列指紋和原因保留首次失敗，與後續資源列 review_queue 分開。若檔案發布後、交易提交前中斷，可能留下無索引的雜湊檔，重匯會核對後重用。
+- 權限以每次發布為準。UNKNOWN、無取得或保存權均拒絕。外部處理和再發布預設關閉，啟用時須 VERIFIED 與明確授權。Registry.process_external 只接受最新且有外部處理權的事件，傳送前再驗內容。本週只測試替身回呼。收件簿、授權及原檔均留在私有目錄，限制該目錄的作業系統存取權。
+
+#### 沿用 MarkitDigital 與 Scrapling
+
+依 [本體與文件來源](#本體與文件來源) 預備 Chromium 及 announcements extra。以下範例僅供已獲來源許可時執行。連線下載與離線登錄分開。保留下載清單及授權檔，不提交原檔、Cookie 或私人清單。
+
+```bash
+export PYTHONPATH=src
+mkdir -p data/dropzone
+uv run --frozen --extra announcements python -m ingestion.markit AR3 HAS \
+  --authorized --scrapling --output data/dropzone > data/markit.json
+uv run --offline --frozen --extra announcements python -m ingestion.intake \
+  data/markit.json --markit-rights data/rights.json
+```
+
+rights.json 是物件，鍵為「公司代碼/documentKey」，值為前述 rights 物件。只處理 DOWNLOADED，核對同名 PDF 的完整雜湊。LISTED 及 EMPTY_LIST 不產生文件。拒收回應不啟動重試。保留原工具每公司 2–5 秒隨機等待與同站暫存 Cookie 限制。原工具按鍵重用既有下載，若來源原鍵換檔，需使用新的私有下載目錄，核實後以本機修訂流程登錄。
+
+本輪透過 --scrapling --list-only 查 NTU、MRD、PTR、KTA，各取得 5 筆，僅代表服務當次回傳。另以 Week 1 已取得的 AR3 簡報測試拒收，加密檔未登錄。成功串流至註冊的完整流程用合成 PDF 及 MockTransport 覆蓋。真實年報由先前的發行人來源取得。
+
+### W2.4–W2.5 清冊與黃金集
+
+[候選清冊](../config/pilot.json) 有 WA 13 案、SA 4 案。按發行人及專案隔離，專案數分為開發 3、驗證 6、保留 8。已釘選 UUID，名稱與代碼變更不重建 ID。階段、成因描述和範圍為初篩線索。清冊涵蓋礦山、黏土、礦砂共伴生、探勘及堆料對照。Boland 與 Grass Patch 僅列清冊。尚無完成版本及 GIS 審核的可排名專案。
+
+[文件分割](../tests/fixtures/golden/split.json) 保留開發 5、驗證候選 5、獨立保留候選 5。另記 HAS 2025 為已查看的開發排除件。後兩組只有書目或公告指標，不使用其內容調參。尚需逐件核實授權、完整雜湊、相關表格、掃描品質、日期和轉載。PTR 簡報及 KTA 季報僅由公告清單選入，若不含目標表格須記錄流失並在凍結前補樣。未填的候選雜湊及日期為尚未查證。來源可查 [RareX](https://rarex.com.au/cummins-range-engineering)、[Adaven](https://adaven.com.au/financial-reports)、[Victory](https://investors.victorymetalsaustralia.com/reports)、[Iluka](https://www.iluka.com/investors-media/financial-results/)、[Northern Minerals](https://invest.northernminerals.com.au/financial-reports)、[Lynas](https://lynasrareearths.com/) 和 [Dreadnought](https://dreadnoughtresources.com.au/company-reports)。
+
+|發行人與年份|PDF 頁次（從 1 起）|標註範圍|列數|
+|---|---:|---|---:|
+|[AR3](https://ar3.com.au/annual-reports) 2024|21|Koppamurra 表 1，2023 年 9 月|4|
+|AR3 2025|20|Koppamurra，2024 年 9 月|4|
+|AR3 2026|19|Koppamurra 全球資源表，含扣鈰與 MREO 占比|4|
+|[HAS](https://hastingstechmetals.com/reports) 2024|10|Yangibana 表 2、Brockman 表 3|6|
+|HAS 2026|14|Yangibana 表 2、Brockman 表 4|6|
+
+逐表整理後另以原檔 SHA-256 與 Poppler 版面文字複核。本輪由 Codex 依表格整理與分次核對，尚未經人類獨立複標或仲裁。範圍限指定欄位，未全面標註報告所有頁或 Table 1。24 列共 66 個 Evidence，涵蓋噸位和 TREO 各 24、含量 10、扣鈰 4、MREO 占比 4。占比正規化為比例，不推算 MREO ppm。10 列揭露含量的資料符合 2% 容差，其他 14 列標 NOT_REPORTED。7 列總計與 2 列小計不參加累加。HAS 2026 第 14 頁表 2 標為 2023 年 10 月，第 15 頁內文另引 2022-10-11，保留衝突待覆核。所有資源列均為 PENDING。
+
+#### 離線驗收與獨立重播
+
+```bash
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+PYTHONPATH=src uv run --offline --frozen python -m schemas.export
+git diff --exit-code -- schemas
+```
+
+Python 3.11.18、3.12.14 分別通過 229 項，零失敗、零跳過，pytest-socket 禁網，未呼叫真實 LLM。T01、T22 見 [註冊測試](../tests/unit/test_registry.py)。[清冊](../tests/unit/test_pilot.py) 與 [黃金契約](../tests/unit/test_golden.py) 檢查樣本數、洩漏、INV-01、03–05、10、11 的相關欄位。此處不估算抽取 Precision、Recall 或 F1。
+
+獨立重播需備妥有權保存的五份原檔、Poppler 的 pdftotext，以及依 split.json 中 key 對應的 rights 物件字典。每份 PDF 命名為 key 加 .pdf，私有檔案均在 data 下。程式只開啟 ANNOTATED 檔案。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_golden.py \
+  data/dropzone --root data --rights data/gold-rights.json
+```
+
+兩個 Python 版本均可由指定頁面唯一匹配 24 列。解析器有字重和交叉參照表警告，未影響本次頁碼與數值核對。重播後仍為 5 份內容及 5 個事件。SQLite 完整性及外鍵檢查通過。
+
+
+## 空間來源與礦權配對
+
+原始驗收階段為 Week 3。
+
+2026-12-16 於 Australia/Perth 日期範圍內擷取。程式與開發樣本驗收完成。**17 案中有 3 案取得具頁碼的礦權表**。只核對已揭露的專案與礦權識別關係，未認定持有比例、權利延續、可採範圍或完整礦區位置。
+
+### 配對結果
+
+[開發案例](../tests/fixtures/gis/schedules.json) 取自 [AR3 2026 年報](https://ar3.com.au/annual-reports) PDF 第 33 頁，以及 [HAS 2026 年報](https://hastingstechmetals.com/reports) 第 99–101 頁。頁碼從 1 起算，礦權表基準日為 2026-06-30。原檔雜湊與公告日期見 [Week 2 分割](../tests/fixtures/golden/split.json)。排除 VIC 與非目標專案。同一專案可有多個礦權，代碼改變時沿用專案 UUID。
+
+|專案|州別|年報列數|政府編號命中|自動配對|待覆核|
+|---|---|---:|---:|---:|---:|
+|Koppamurra|SA|6|6|6|0|
+|Yangibana|WA|70|70|67|3|
+|Brockman|WA|7|7|4|3|
+|合計| |83|83|77|6|
+
+- 自動配對率 77/83（92.77%），未決率及送覆核率各 6/83（7.23%）。人工裁決 0/6。未決 6 筆都沒有綁定 ID。
+- Yangibana 的 E09/2084、E09/2086、E09/2095 回傳 LIVE，但前兩筆 enddate 為 2026-10-30，第三筆為 2026-11-17。標記 OUTSIDE_PERIOD，保留原狀態，不推論已失效或續期。
+- Brockman 的 E80/5248、E80/5977、E80/5978 仍為 PENDING，標記 NOT_GRANTED。西澳 2999-12-31 的開放期限保留原檔，在領域欄位轉為 null。
+- 南澳 6 筆 WFS 起日比年報的授予日期早一天。保留來源日期，不自行校正。兩組日期均早於表列基準日，差異不影響本輪編號比對。涉及授予日當天的查詢須另查原始登記。
+- 清冊涵蓋 3/17（17.65%），其餘 14 案標記 SOURCE_UNAVAILABLE / NO_SCHEDULE。沒有查閱獨立保留報告來調整門檻。缺資料不表示沒有礦權。
+
+### 驗收範圍
+
+|ID|本次證據|結論|
+|---|---|---|
+|T02、T03|更換發行人代碼保持 UUID，一案三張有效礦權，另測多案共用、別名、日期與位置衝突|通過|
+|KPI-09|開發樣本未發現錯誤自動綁定，6 個未決案例均未綁定|開發集 0 件|
+|KPI-10|已自動配對列對回 PDF 專案名稱、州別、編號、狀態，再對原始政府資料及版本|開發集 77/77，無獨立人工確認分母|
+|KPI-11|待覆核 6/6 具原因及佇列證據，缺清冊表的 14 案另計|通過本次檢查|
+|KPI-12|8/8 份快照具 SHA-256、擷取時間、來源 CRS，257/257 筆正規化資料連結版本|通過本次檢查|
+
+[原檔交叉核對](../tests/evaluation/verify_gis.py) 以另一段程式比對相同發行人及政府來源。核對的是已整理的礦權清單，未測量從任意 PDF 自動抽取的召回率。KPI-09、10 尚未經獨立人工複標與保留集驗收。全案不得據此宣稱正式 100% 正確。
+
+### 圖層與控制點
+
+[來源契約](../config/data_sources.yaml) 記載服務 URL、來源目錄、涵蓋、授權及版本資訊。[試點設定](../config/gis.yaml) 限定 Geraldton 及 Port Adelaide 測試窗。[本次重播摘要](../tests/evaluation/gis_match_metrics.json) 保存快照指紋、筆數、原始 CRS 及 UTC 取得時間。下表資料均依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，程式進行區域篩選、欄位映射及投影轉換。
+
+|來源與提供者|原始 EPSG|WA|SA|
+|---|---:|---:|---:|
+|[Data WA / DMPE 礦權 DMIRS-003](https://catalogue.data.wa.gov.au/dataset/mining-tenements-dmirs-003)|7844|77|—|
+|[SA DEM / SARIG 礦產與蛋白石探勘許可](https://data.sa.gov.au/data/dataset/mineral-exploration-production-tenements)|7844|—|6|
+|[Geoscience Australia 主要出口港](https://www.arcgis.com/home/item.html?id=8de4fa3964d2442d98d222f9e8c1ca1c)|3857|1|1|
+|[Geoscience Australia 鐵路](https://www.arcgis.com/home/item.html?id=9dd0b398e56d4306b03b89050433febf)|3857|8|131|
+|[Geoscience Australia 66 kV 以上輸電線](https://www.arcgis.com/home/item.html?id=70f23e91102a4d6899a776d093fa08ef)|7844|6|27|
+
+WA 依 extract_da、SA 依 WFS 回應時間保留來源資訊。未提供圖層生效日的服務不得以下載日期代填。基設目錄更新年代不同，並非同日營運證明。礦權查詢限指定號碼，支援 WA 的 E、G、L、M、P 及 SA 的 EL。每州每次最多 100 筆編號，過大、空白、截斷、缺 CRS 或來源與範圍不一致的批次會中止。請縮小區域後另建快照。當前服務無法回推歷史，重播只接受取得日。
+
+INV-09 以經緯順序儲存 EPSG:7844，EPSG:9473 計算單一礦權面積，GRS80 測地線檢查點距。使用獨立的 Web Mercator 公式與 MGA 50、54 分帶中央經線測試。兩個港口轉換結果與同圖層經緯欄位差距均小於 0.001 m，通過 2 m 開發檢查。這僅反映欄位一致性，不能推論實際測量精度。行政區使用粗略範圍檢查，專案幾何存在時附加相交檢查。開發清冊尚無獨立專案界線。模糊名稱相似度 0.8 僅產生候選。全域最近設施、線段內最近點、礦權聯集及正式 GeoPackage 留待 Week 6。不得將本次局部樣本直接用於排名。
+
+### 操作與重播
+
+在 repo 根目錄執行。安裝階段使用 `uv sync --locked --python 3.12 --extra gis --extra sources`。預設 dev 也包含離線測試所需的 Shapely、pyproj、型別套件及 httpx。投影使用 Shapely 2.1 以上與 pyproj，無需啟動桌面 GIS。
+
+```bash
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+PYTHONPATH=src uv run --offline --frozen python -m schemas.export
+git diff --exit-code -- schemas
+```
+
+Python 3.11.18、3.12.14 分別執行 282 項測試。pytest-socket 禁網，使用合成幾何及 MockTransport。以下取樣與核對流程獨立於 pytest。確認來源許可及授權後才執行第一行，每次連線需選新目錄。第二行完全離線，不會在快照遺失時自動連線。
+
+```bash
+PYTHONPATH=src uv run --frozen python -m gis.pilot --root data/spatial --live
+PYTHONPATH=src uv run --offline --frozen python -m gis.pilot --root data/spatial
+```
+
+私有根目錄包含 raw/gis 下的原始 GeoJSON、snapshots/gis.json、parsed/gis 下的 tenements.json、infrastructure.json、report.json，以及 review/review_queue.json。收件與覆核採單寫入者批次，重播保留歷史裁決。不同快照使用獨立根目錄。公開 repo 僅保存合成幾何、來源索引、少量識別事實與驗證摘要。
+
+使用 Week 2 私有年報、逐文件授權與 Poppler 執行以下核對。文件 key 為 7752458、7763164。原檔可能出現交叉參照表起始索引警告，本次 83 列均可唯一定位。只有相同原始快照應產生相同摘要，新抓資料要重新查核。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_gis.py \
+  data/dropzone --root data/spatial --rights data/gold-rights.json
+```
+
+
+## 版面解析與 OCR
+
+原始驗收階段為 Week 4。
+
+本週只產生候選頁和原文證據。未做 LLM 抽取、單位換算或資源量核可，沒有寫入 GeoPackage。下游仍須跑完整 INV-01～11。原文、模型輸出與權限檔只放私有目錄。
+
+### 實作與證據
+
+- [docling_parser.py](../src/extraction/docling_parser.py) 只接收本地 PDF 位元組。Docling 以 CPU、TableFormer ACCURATE 和 cell matching 執行，關閉內建 OCR，避免混入基線。拒收部分成功和有錯誤的轉換。兩個引擎都先核對 [資產清單](../config/extraction_assets.json) 的檔案 SHA-256，pytest 不會初始化模型。
+- [table_parser.py](../src/extraction/table_parser.py) 以頁碼、物件參照、原文與框定位。PDF 頁碼從 1 起算，框以左上角為原點、單位為 PDF point。列欄從 0 起算，終點不含。保留原始 Docling JSON，含合併格、單位、註腳與圖塊。未明確連到表格的註腳留在頁上，避免自行指定所屬表。
+- 跨頁先比較上一頁最後一表和次頁第一表的標題、分節、位置、表頭路徑與欄數。重複表頭允許換序。明確續表可承接表頭。JORC Table 1 無表頭時，須同節、上一表具完整三種欄名，且每欄左界誤差不超過表寬 3%。欄數破損或頁碼不明不強接。每段保有自己的列欄與表頭來源。
+- INV-02 與 T04 透過既有 `treo_columns` 按階層表頭解析相鄰欄位，拒絕歧義。遇下一組氧化物表頭停止沿用前段標籤。原格中單位和數字黏合時仍保留原格。INV-11 所需的最終 Evidence 與單位解讀留給後續核可程序。
+- [ocr_router.py](../src/extraction/ocr_router.py) 對疑似掃描、亂碼、預期表格缺失、具資源線索的圖片與數字欄缺漏做頁級分流。另讀 PDF 影像物件，以涵蓋 Docling 判為空表的內嵌點陣圖。PaddleOCR 以兩倍比例渲染，回傳辨識框、文字和信心，不覆蓋基線格位。空結果保留並列報，引擎異常會中止。OCR 框尚未等同核可的表格格位。
+- [pipeline.py](../src/extraction/pipeline.py) 沿用 Week 2 的本地授權檢查，核對原檔完整 SHA-256、Docling 來源短雜湊和連續頁碼。每次使用新的執行目錄，按完整 SHA-256 分資料夾。保留 `layout.json`、`links.json`、`source.json`、`ocr.json`。來源或版面及資產清單雜湊衝突時拒絕重播。寫入一律使用新檔。
+- [evaluation.py](../src/extraction/evaluation.py) 以資源量或儲量、分級、噸位、品位、邊界品位、估算章節等文字線索篩頁。兩組共用規則。混合組額外納入信心 ≥ 0.60 的 OCR 文字。選頁器不讀標準答案。漏跑任何一頁或任一預定 OCR 路由都不能出總分。
+
+### 標註口徑與限制
+
+[Week 2 書目及原始連結](../tests/fixtures/golden/split.json) 的 validation 五件全部納入。[Week 4 頁級標註](../tests/fixtures/layout/validation.json) 另鎖完整雜湊、頁數及關鍵頁，未改寫 Week 2 快照。先以原始 PDF 的文字和版面判讀，之後間隔核對。沒有獨立雙人仲裁。未開啟 holdout。文件包括資源量更新、探勘公告及年報，部分為重礦砂或儲量揭露，不能視為五份獨立稀土 MRE。
+
+按實體 PDF 頁計，納入報告主體的定量資源量或儲量、分級與估算邊界品位、噸位品位曲線、年度存量與變動，以及 JORC Table 1 第 3、4 節和續頁。重複披露在不同頁各計一次。單純引述、同業類比、預期里程碑、探勘截距、方法與採樣章節、會計準備金、沒有列入正式估算的物料描述均不列入。頁面屬性不代表該專案已通過評分資格。
+
+|文件鍵|判讀依據|關鍵頁|
+|---|---|---|
+|6173995|Cummins Range 更新、分級與 Table 1 第 3 節|1、2、5、6、12、33–41|
+|6534161|Mt Mansbridge 探勘，其他礦床僅為類比|無，保留誤報|
+|7745313|Splinter Rock 年報，含嵌圖|4、14、86|
+|7754612|North Stanmore 資源量與儲量，包括重複披露|5、9、41|
+|ILU-2025|Iluka 礦砂年度存量、變動及 JORC 分類|165、167–170|
+
+KPI-01 按文件與頁碼配對，合併計算 TP / (TP + FN)，門檻為 99%。同步報告 TP / (TP + FP)。分母 0 記為無法評估。單一文件可能提供多個相關頁，頁面召回率不能解讀為新專案的成功率。Week 5 才檢驗欄位 Precision 和 Recall。
+
+RQ1 另以 [14 個人工位置探針](../tests/fixtures/layout/probes.json) 檢視 Splinter Rock 第 86 頁 7 列噸位及 TREO。以原圖辨識地點和數值，框中心須在目標水平 ±10、垂直 ±6 點內，字串須逐字相同（含千分位）。這是單頁診斷，選取時已知該頁有嵌圖。不能推論其他表格的欄位準確率。
+
+### 離線重播
+
+專案根目錄執行。一般檢查不需 PDF、帳密、引擎或權重。
+
+```bash
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+```
+
+模型整合另備 Linux CPU 的兩個 Python 3.12 環境，避免 OpenCV 套件相互覆蓋。安裝時可用 `uv export --frozen --no-dev --extra documents --no-emit-project` 及 `--extra ocr` 分別取得鎖定清單。Docling 環境採 2.159.1、docling-core 2.110.0、docling-parse 7.29.1、docling-ibm-models 4.0.6、PyTorch CPU 2.15.0 和 torchvision CPU 0.29.2。OCR 環境另備 PaddlePaddle 3.2.2、PaddleOCR 與 PaddleX 3.8.0、pypdfium2 5.15.2、opencv-contrib-python 4.10.0.84。本次 CPU 環境的 PaddlePaddle 3.3.1 搭配 oneDNN 產生 PIR 屬性錯誤，採已驗證的 3.2.2。平台後端不改專案核心依賴。
+
+權重僅在安裝階段按清單預先取得。各檔上游路徑為 `https://huggingface.co/{repo}/resolve/{revision}/{file}`。存到 `$ASSETS/{repo 內斜線換成兩個連字號}/{file}`。目錄包括 Docling Heron、TableFormer accurate、PP-OCRv5 mobile detection 和英文 mobile recognition。執行階段不下載。以下變數指向已準備的環境、資產與本地檔案。
+
+```bash
+export PYTHONPATH="$PWD/src"
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export DOC_PY="$PWD/data/docling/bin/python" OCR_PY="$PWD/data/paddle/bin/python"
+export ASSETS="$PWD/data/weights" RUN="$PWD/data/layout/run-001"
+"$DOC_PY" tests/evaluation/verify_offline.py --assets "$ASSETS" --stage layout --run "$RUN/smoke"
+"$OCR_PY" tests/evaluation/verify_offline.py --assets "$ASSETS" --stage ocr --run "$RUN/smoke"
+```
+
+整合測試使用程式產生的文字與點陣 PDF，透過 Python audit hook 禁用 DNS、connect 及 sendto。它檢查原生頁、掃描分流、資源頁辨識和數值復原。真實文件僅在取得本地使用與保存權限後執行，`--mode live` 只啟用本地真實評測。以 Week 2 的 key 命名 PDF，`rights.json` 依 key 提供 `ingestion.local_importer.Rights`，無權限即停止。每次重跑請換新 RUN。
+
+```bash
+opts=(--mode live --assets "$ASSETS" --run "$RUN" --directory data/validation --rights data/rights.json)
+"$DOC_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage layout
+"$OCR_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage ocr
+"$DOC_PY" tests/evaluation/verify_layout.py "${opts[@]}" --stage report
+"$DOC_PY" tests/evaluation/verify_treo_headers.py --mode live --assets "$ASSETS" \
+  --directory data/development --rights data/rights.json \
+  --gold tests/fixtures/golden/7752458.gold.json
+```
+
+前兩階段可加 `--key` 逐件執行，報告階段固定查完整五件。T04 使用開發集的相鄰欄位做受控重排，交換的是解析後的邏輯欄位，原始 PDF 和物理框不變。
+
+### 2026-12-16 實測紀錄
+
+完整驗證集共 372 頁。兩組的預測頁集合相同。下表的命中與誤報數適用兩組。[頁級評測明細](../tests/fixtures/layout/page_recall_metrics.json) 列出兩組逐件 TP、FP、FN、OCR 路由及跨頁分組，可由離線測試重新計算分數。只有在上述模型環境和授權資料齊全時才能重跑推論。
+
+|文件鍵|頁數|OCR 頁數|命中／標註|誤報|頁面精確率|
+|---|---:|---:|---:|---:|---:|
+|6173995|41|13|14／14|12|53.85%|
+|6534161|13|3|0／0，召回率無法評估|2|0%|
+|7745313|88|10|3／3|7|30%|
+|7754612|54|1|3／3|3|50%|
+|ILU-2025|176|14|5／5|3|62.50%|
+|合計|372|41|25／25|27|48.08%|
+
+- **KPI-01 通過。** 兩組各選出 52 頁，召回率 100%，漏頁 0。樣本只有 25 個正例，其中 14 頁來自同一份文件。寬鬆規則也會選入方法、探勘及其他提及資源量的段落，仍需逐頁核實。不能外推長期召回率達 99%。
+- **RQ1 的局部效果。** 第 86 頁有可搜尋的資源量標題，但 Docling 的表格沒有格文。混合組在相同位置由 0／14 提升至 14／14。頁面命中沒有提高。41 頁 OCR 都有回傳，並非全部內容已驗對。Iluka 第 71–73、77–82、93 頁因 U+F0B7 項目符號觸發亂碼規則，增加 10 頁處理量，本次保留原規則與成本。
+- **版面與追溯。** 共 308 個表格區塊，17 組跨頁連結，59 個註腳區塊。抽查 Cummins Range 第 2 頁的資源量註腳、第 16–19 與 19–21 頁兩組不同表格、第 33–35 頁 Table 1 第 3 節。第 36–37 頁欄數變化，未推定表頭，第 37 頁空格文觸發 OCR。Docling 對部分密集表回報未配對的文字格，不能把區塊數解讀成完整抽取的表數。原始來源與頁框可供追查。
+- **T04 部分驗收。** 合成雙層表頭換序測試通過。開發集 Koppamurra 2026 第 19 頁兩欄四列，原文對照 8／8，邏輯欄序對調後 8／8。五份驗證報告沒有可核對的 TREO 與扣鈰相鄰欄組，驗證集 T04 無法評估，仍缺含此表型的獨立樣本。未挪用保留集。
+- **重播條件。** 本次先以相同 Docling 設定產生本機 JSON，再核對來源並由正式管線載入。6173995、6534161、7745313 使用 3 個 CPU 執行緒，其餘使用 1 個。OCR 使用 1 個執行緒，依文件分批執行。原始文件取得與安裝曾連網，解析和 OCR 均在本機執行，未傳送文件至外部模型。未提交原始文件、完整解析結果、權限檔或權重。
+
+
+## 結構化抽取與驗算
+
+原始驗收階段為 Week 5。
+
+**2026-12-16 工程回歸通過，研究驗收部分完成。** 本週只產出具來源的候選、失敗歷史和當時可用的資源列選擇結果。沒有自動核可或寫入 GeoPackage。
+
+### 交付範圍
+
+|模組|行為|
+|---|---|
+|[模型介面](../src/extraction/llm_provider.py)、[固定回放](../src/extraction/mock_provider.py)|預設 mock。先查註冊發布事件及文件兩層權限。明確選擇 live 才能建立 SDK 客戶端，關閉 SDK 自動重試，要求嚴格 JSON Schema。模型只回傳頁面分類或候選原值。|
+|[來源列](../src/extraction/source_rows.py)、[映射](../src/extraction/llm_mapper.py)|讀 Week 4 的原始表頭、列標籤、圖片框與註腳。逐欄比對原格、原值、原單位，按名稱解析 TREO 與扣鈰欄。比對獨立提供的專案、礦床、估計情境和邊界品位。產生 MineralResource 與 Evidence，狀態最高為 VALIDATED。|
+|[流程](../src/extraction/workflow.py)、[覆核紀錄](../src/validation/review_queue.py)|依設定只讓可修正錯誤升級一次。首次失敗、升級預約及第二次回應分開保存，人工修正附理由和 UTC 時間。由來源 SHA-256、頁、表及列決定重試範圍。程序鎖、暫存檔、fsync、原子替換保障歷史。|
+|[版本選取](../src/validation/selection.py)|要求含時區的截止時間，檢查生效日與發布時刻，按礦床、範圍、主情境及明確取代關係重播。去除儲量、替代情境、總計、小計、未核可和重複列。衝突用 select_or_review 整批隔離。|
+|[欄位評測](../src/validation/field_scores.py)|以專案、文件版本、範圍、情境、頁表、分類、欄名、數值、單位做多重集合比對。錯配同時計 FP 和 FN，拒答保留分母，空分母為 null。|
+
+#### 重要界線
+
+- INV-01～04、10、11 沿用 Week 1 Decimal 正規化、2% 含量守恆及本體模型。來源未揭露含量須由獨立資料確認，列入 `context.not_reported`，狀態保留 NOT_REPORTED。有原始數值時不能用缺值理由隱藏。MREO 需可比較的氧化物定義與相同取樣基準，MREO/TREO 比例欄不能當成 ppm，U3O8 不能當成 U。
+- INV-05～08 只在同一估計、完整互斥分類都有核可列時對照總噸位。若有原報告精度，透過 `Version.tonnage_increments_mt` 逐列提供顯示增量，按半個增量計入容差。無已知增量的列不增加容差。由上游提供 `coverage` 的互斥區塊 ID，部分取代須先分成可獨立追蹤的小範圍。撤回以具時間的獨立事件指向原版，保留當時的歷史快照。未連結的競爭版本送審。已選資料可交給 `resource_metrics`，沿用含量加權與高可信度比例規則。
+- 來源上下文、邊界品位、礦床與版本關係須有獨立來源。此版不自動認定未知範圍，也不會從頁面標題產生正式主情境。OCR 備援只處理單一明確分類欄、單位帶和格位關係的簡單表。跨欄歧義與損壞的表格需要重解析或覆核。
+- 預設 `config/llm.yaml` 的升級模型為 null。無第二模型、相同模型、無證據、無授權或超過次數都不會升級。中斷後已預約的升級次數仍視為已消耗。覆核重匯只修改候選，不改原格，不會呼叫模型。覆核檔含原始回應，須限本機私有使用。檔案鎖使用 Linux 的 fcntl。
+
+### 執行方式
+
+從專案根目錄操作。輸入為 Week 2 Registry 所在目錄及 Week 4 含各 SHA-256 子目錄的執行資料夾。使用 `occurrence_id` 選定發布事件。權限不能從另一筆同檔事件繼承。
+
+```bash
+export PYTHONPATH="$PWD/src"
+uv run --offline --frozen python -m extraction.extract_resource --help
+uv run --offline --frozen python -m extraction.extract_resource \
+  --registry data/intake --run data/layout/run-001 --route-document "$OCCURRENCE_ID" \
+  --output data/extraction/routes.json
+uv run --offline --frozen python -m extraction.extract_resource \
+  --registry data/intake --run data/layout/run-001 --job data/extraction/job.json \
+  --fixtures data/extraction/mock-case --output data/extraction/attempt-01.json
+uv run --offline --frozen python -m extraction.extract_resource \
+  --registry data/intake --run data/layout/run-001 --job data/extraction/job.json \
+  --correction data/extraction/correction.json --output data/extraction/review-01.json
+```
+
+- 每次使用新輸出檔。`--route-document` 做整份文件分類。低信心、未知分類或分類 JSON 格式異常保留頁面。單列命令獨立執行分流與驗算，先前已經覆核或保留重試紀錄時從歷史重新驗證。
+- `Job` 使用 occurrence_id、page_number（從 1 起）、table_id（Docling 參照或 OCR）、row（從 0 起的當頁表格列，OCR 時為分類文字框在原始 words 的索引）和 context。context 要有 project、deposit、estimate（既有 EstimateSet 契約）、table_type 及 oxide_basis，另可提供 mreo_definition、same_sample_basis、not_reported。邊界品位以數字、單位、基準三者組成，缺一送審。
+- 固定回放目錄需要 `route.json`、`extract.json`，啟用升級時另備 `escalate.json`。參考[合成範例](../tests/fixtures/llm/)。預設範例僅供合成案例，不能拿它的輸出估計真實模型表現。人工重匯檔包含非空 `reason` 和符合 [Candidate](../src/extraction/llm_provider.py) 的 `candidate`。保持原 job、來源及發布事件不變。
+- 外部推論須另備 llm extra、有效模型及服務授權，明確使用 `--mode live`。全文件分流可能逐頁發出請求。只有 VERIFIED 且允許外部處理的文件才能送出。選配 `--escalation-model` 只適用獨立評測，不變更儲存庫預設值。這次未核實模型服務可用性，也未使用外部推論。
+
+### 實測與限制
+
+方法採用[欄位對照](../tests/fixtures/extraction/reference.json)與[逐文件結果](../tests/fixtures/extraction/local_run.json)。五份文件共 372 頁均核對本地權限、PDF SHA-256 及 Week 4 的版面與 OCR 來源。兩份文件的指定頁另做欄位抽查。兩次重播結果相同。人工指定頁、表、專案及氧化物基準，使用原生格位及 OCR 框依表頭讀取。沒有雙人仲裁，選樣及規則開發看過原文。未使用獨立保留集。
+
+|文件|抽查分母|結果|
+|---|---|---|
+|Cummins Range 第 2 頁|Rare、Phos 兩區的 Indicated 和 Inferred，噸位及 TREO + Y2O3|8／8 一致，排除 Combined 和總計|
+|Splinter Rock 第 86 頁|6 列圖片表的噸位、TREO、MREO|18／18 一致，僅核對原值與單位，未驗證氧化物籃子的跨案可比性|
+|Mt Mansbridge、North Stanmore、Iluka|未建立同型欄位標準答案|排除探勘對照、橫向年度比較／儲量及重礦砂報表，沒有計成成功|
+
+- KPI-02～04 僅有局部、已定位表格的本機結果，TP 26、FP 0、FN 0。這不衡量完整選頁、版本和情境識別或外部 LLM。授權只涵蓋本機，沒有實際人工修正後的獨立成績，故後測為 null。
+- KPI-05 抽查 10 個 Mt、16 個 ppm，未見單位錯誤。百分比和 kt 換算另由 T05、T06 合成測試覆蓋。KPI-06、07 的正式入庫分母尚不存在，KPI-08 只驗證合成版本與分區案例。未將這些工程測試標成整體研究驗收通過。
+- KPI-15、16 及 T05～T15、T21、T22 的工程測試已通過。Python 3.11、3.12 各 369 項通過，0 失敗、0 跳過。Ruff、mypy、鎖檔與 JSON Schema 重產比對均通過。pytest 禁止網路，測試外部介面使用注入的本機替身。沒有外部模型或 GIS 呼叫。
+
+下列獨立評測命令的 `--mode live` 只啟用本地原檔重播。此腳本不建立模型客戶端。PDF、權限清單和 Week 4 解析檔不隨儲存庫發布。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_resource_fields.py \
+  --mode live --directory data/validation --rights data/rights.json \
+  --run data/layout/run-001 --output data/extraction/local_run.json
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+```
+
+
+## 正式庫與圖譜
+
+原始驗收階段為 Week 6。
+
+本週依 [PLAN.md](../PLAN.md) §5、§7 實作。正式庫是私有的 `data/database/ree_master.gpkg`。公開版本包含程式、合成測試及重播方法。請勿提交正式庫、PDF、權限、覆核佇列或本機快照。
+
+### 發布與回復
+
+- `storage.snapshot.Snapshot` 接受完整快照，包含有時區的截止時間、來源版本、Week 2 Receipt、Week 3 實體及連結、Week 5 Version、Evidence、缺值原因與選用疊圖。提交新版本時帶齊舊發布、估計及證據。以新 UUID 和 supersedes_id 修訂估計。GIS 試點命令只適合建立或重播 GIS 版，不能用來清空已有資源的正式庫。
+- `Repository(root).publish(snapshot)` 是唯一正式入口，也可傳入 JSON 字串或位元組。root 預設為 data，與 Registry 共用。先重驗模型、來源權限、註冊回條、PDF 位元組與頁數，再核對每個已揭露數值的文件、頁碼、格位或座標框、原值、單位與換算結果。可識別的同表列標籤必須一致。未報含量須顯式提供 NOT_REPORTED。這些驗證無法取代對 PDF 版面的人工核可。
+- 只接收 APPROVED 的估計與資源。抽取或黃金集的 PENDING、VALIDATED 均不會自動升格。失敗批次送入 `review/review_queue.json`，以候選摘要與錯誤追蹤，修正後整批重新驗證。無法解析出文件時使用由批次雜湊生成的覆核識別碼。
+- POSIX 單寫入鎖、逐連線外鍵、同檔案系統建立候選包與 SQLite 交易。寫入九類實體、關係、發布事件、版本期間、缺值原因、空間特徵與快照。Decimal 儲存為十進位文字，幾何儲存為 GDA2020 GeoPackage binary。先查外鍵、完整性、摘要與回讀一致性，再重建圖、核對端點與查詢。通過後保留舊版於 `database/snapshots/<UUID>.gpkg`，用原子替換更新正式路徑。相同快照重播沿用原檔。請勿直接從 QGIS 編輯或長時間持有寫入連線。
+- `Repository.load(snapshot_id)` 讀取指定版本。`rebuild(as_of)` 選取截止時已存在的最新完整資料快照，禁止使用未來空間圖層。沒有當時快照會報錯。圖譜只在記憶體重建，無第二套持久化圖資料。NetworkXStore 提供 get_node、neighbors、get_subgraph、query_projects。
+
+### 操作
+
+在已備妥 uv 預設 dev 群組的 repo 根目錄執行。以下第一條命令需要 [空間來源與礦權配對](#空間來源與礦權配對) 私有 GIS 原檔和 manifest，會離線重算該目錄的解析產物與配對紀錄。PyQGIS 需另備系統環境。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python -m storage.pilot --gis-root data/spatial
+QT_QPA_PLATFORM=offscreen /usr/bin/python3 tests/evaluation/verify_qgis.py data/database/ree_master.gpkg
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/verify_publication_gate.py \
+  --mode live --directory data/dropzone --rights data/rights.json
+```
+
+最後一條命令僅使用授權的本機開發集，按 Week 2 公告 key 命名 PDF，rights.json 為 key 至 Rights 的對照表。在暫存目錄驗證人工標註、實際來源與拒收結果，結束後清除。不修改正式庫，未使用保留集。
+
+以下示範查詢需設定 PYTHONPATH=src。U、Th 門檻為範例，由呼叫者指定，分別使用噸位加權平均濃度。未設定法定或投資判斷標準。
+
+```python
+from datetime import datetime
+from decimal import Decimal
+from storage.repository import Repository
+
+repo = Repository()
+hits = repo.query_projects(
+    as_of=datetime.fromisoformat("2026-12-16T23:59:59.999999+08:00"),
+    u_limit=Decimal("10"),
+    th_limit=Decimal("20"),
+)
+print(repo.audit(), hits)
+```
+
+WA 專案按 INV-05～08 選定不重疊的主情境資源，排除替代情境、儲量、小計、總計。僅保留同基準、完整涵蓋且 Σ(T × MREO) ÷ Σ(T × TREO) > 0.25、距港口 ≤ 200 km、U 與 Th 分別嚴格低於門檻者。任一必要濃度缺值即不入選。結果帶快照和資源 UUID，可沿 SUPPORTED_BY、LOCATED_IN 追溯。
+
+### 實測範圍
+
+|項目|結果|
+|---|---|
+|KPI-06 正式列證據覆蓋率|合成正式庫歷史案例 3/3（100%）。實際試點核可資源量 0 筆，分母為零，coverage 為 null，研究 KPI 待核可後再測|
+|KPI-07 已知失敗誤入庫|23 類合成異常均未改動正式檔。5 份真實開發報告共 24 筆 PENDING，隔離重播誤入庫 0/24。未測全部歷史失敗母體|
+|T11～T15|缺證據、錯誤來源、單位與驗算失敗會拒收。80 → 100 Mt，替代 60 Mt 不影響主情境，儲量 40 Mt 拒收。90 與 10 Mt 案例為 24%|
+|T16～T18、T23|重疊聯集 70%，缺 U／Th 不通過，25% 排除、25.01% 可入選，200 km 包含、200.01 km 排除。中斷圖重建保留舊庫|
+|離線 GIS 重播|2026-12-16 澳洲西部時間，WA 13、SA 4 個專案，83 礦權、174 設施，77 條配對、9 條距離，NetworkX 274 節點、86 邊。兩次重播正式檔 SHA-256 相同|
+|QGIS 3.40.6|四個圖層均可讀且為 EPSG:7844。83 筆礦權與 174 筆設施的幾何有效。17 筆專案沒有獨立座標，礦床圖層為空|
+
+`audit(known_failures=frozenset(...))` 以失敗資源 UUID 集合與正式列求交集。沒有提供失敗樣本時不報零。證據覆蓋率依不同 resource_id 計算，先回查註冊檔、連結與數值，完整性破壞直接報錯。
+
+空間距離優先從礦床位置起算，缺位置改用已配對的有效礦權邊界。用局部等距投影與加密線段近似找最近點，再以 GRS80 測地量距。面積逐筆轉 EPSG:9473 再聯集。Native Title 申請、裁定、協議分欄。只有 3 個專案可計算港口、鐵路、電網距離，另 14 個保留缺值。結果只代表 Week 3 擷取範圍內最近設施，無法推論運能、用水權或採礦許可。水源、保護區和 Native Title 的真實圖資尚未匯入。
+
+### 離線品質檢查
+
+Python 3.11、3.12 各 416 項通過，含 Week 6 新增 47 項。INV-01～11 沿用既有契約及本週入庫檢核。pytest 禁用 socket，無外部模型、GIS 或下載。
+
+```bash
+uv lock --offline --check
+PYTHONPATH=src uv run --offline --frozen python -m schemas.export
+git diff --exit-code -- schemas
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+```
+
+
+## 專案初始契約任務存檔
+
+下列為專案建立時的歷史提示，現行工作依 [AGENTS.md](../AGENTS.md) 執行。
+
+```text
+請在 AU_REE 執行 v3.1 的 W1.1「本體與設定契約」。先讀根目錄 AGENTS.md、PLAN.md、pyproject.toml、config/ontology.yaml、config/domain_invariants.yaml、config/llm.yaml，檢查工作區現況，然後直接完成這一個切片。
+
+本次僅在 src/schemas/ 實作可離線執行的 v3.1 設定讀取與結構驗證，在 tests/unit/ 和必要的 tests/fixtures/ 增加測試。沿用現有鎖檔。勿覆蓋啟動設定或他人變更。若已有實作，先驗證再補缺口。
+
+1. 使用 Python 3.11 相容語法、pathlib、PyYAML 安全載入及 Pydantic v2。拒絕重複 YAML 鍵、未知型別、無效版本及缺少必要區段。錯誤訊息包含檔名和欄位路徑。匯入模組時不得讀網路、下載模型或執行外部 API。
+2. 載入九類實體、十一種關係、欄位型別與 Enum。驗證唯一的實體表名、穩定 UUID 主鍵、nullable／default、Decimal 界限、list 元素型別、enum 引用、Entity.field 外鍵引用、關係端點及 derived_from。可用同一套描述模型驗證關係屬性。避免複製整份 YAML 到 Python。
+3. 驗證三份設定版本一致，INV-01 至 INV-11 齊全。測試 2% 含邊界、未核可資料禁止寫入、預設 mock、缺夾具不切 live、外部處理需要授權、高階升級至多一次、未指定高階模型轉覆核。此處驗設定，勿聲稱數學或儲存管線已實作。
+4. 對實際三份設定做正向測試，另以記憶體副本或 tmp_path 製造錯誤版本、重複鍵、未知 Enum、無效外鍵、錯誤端點、缺規則及不安全設定等負例。測試不得改寫正式檔案。所有 pytest 禁網，不讀取 API Key。
+5. 在 repo 根目錄逐項執行並修正本任務造成的問題：
+uv lock --offline --check
+uv run --offline --frozen ruff format --check .
+uv run --offline --frozen ruff check .
+uv run --offline --frozen mypy src
+uv run --offline --frozen pytest -q
+
+本次不實作 W1.2 九類正式領域模型、W1.3 換算、W1.4 數學驗證或後續週次。禁止接外部服務、建立正式資料庫或偽造研究樣本。完成後依 AGENTS.md 用繁體中文報告實際檔案、命令、測試統計、真實 API 呼叫與限制，停在 W1.1。
+```
+
+W1.1 通過後再分別開啟 W1.2、W1.3、W1.4。五份已獲准開發報告的人工對照是 Week 1 另項驗收，合成測試無法替代。

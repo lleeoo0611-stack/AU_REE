@@ -13,8 +13,9 @@ from shapely.geometry import Point
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 
-from storage.snapshot import Snapshot
+from contracts.snapshot import Snapshot
 
+from .coverage import verified
 from .crs import STORAGE, albers, distance_km, normalize
 
 
@@ -89,6 +90,7 @@ def features(s: Snapshot) -> dict[str, list[dict[str, Any]]]:
     def geom(obj: Any) -> BaseGeometry:
         return normalize(obj.model_dump(mode="json"), STORAGE)
 
+    trusted = verified(s)
     at = s.as_of.date()
     leases = {
         t.tenement_id: geom(t.geometry)
@@ -160,11 +162,15 @@ def features(s: Snapshot) -> dict[str, list[dict[str, Any]]]:
             record[field] = None
             if best:
                 dist, fid, oid, version = best
-                record[field] = str(dist)
+                eligible = (pid, kind) in trusted
+                if eligible:
+                    record[field] = str(dist)
                 distances.append(
                     dict(
                         project_id=str(pid),
                         infrastructure_id=str(fid),
+                        coverage_status="VERIFIED" if eligible else "PARTIAL",
+                        eligible_for_mcda=int(eligible),
                         origin=origin,
                         origin_id=str(oid),
                         method="GEODESIC",

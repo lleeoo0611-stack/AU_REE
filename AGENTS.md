@@ -1,6 +1,6 @@
 # AU_REE｜Codex 執行規範
 
-適用本儲存庫。開始時先讀 [PLAN.md](PLAN.md) 與當次任務涉及的設定，檢查分支、既有變更與測試。以 v3.1 WA／SA MVP 為基線。若是首次開發，見 [CODEX_INIT_PROMPT.md](CODEX_INIT_PROMPT.md)。
+適用本儲存庫。開始時先讀 [PLAN.md](PLAN.md) 與當次任務涉及的設定，檢查分支、既有變更與測試。以 v3.1 WA／SA MVP 為基線。首次開發請閱讀 [操作及架構](README.md)。
 
 ## 五條鐵律
 
@@ -41,8 +41,13 @@ uv run --offline --frozen pytest -q
 
 只有設定與文件的初始提交尚無 src 或 tests。此時檢查鎖檔、TOML、YAML 與對照關係，明示尚未執行專案測試。pytest 未收集案例不算通過。
 
-## 任務順序與回報
+## 命名、文件與分支
 
-W1.1 設定讀取、本體與 Enum 契約測試 → W1.2 九實體及 JSON Schema → W1.3 單位正規化 → W1.4 質量、表頭與含量加權。每次只做使用者指定的一項。進度由實際程式碼、測試與五份開發報告對照決定。
+- 程式、函式、測試、資料夾及夾具按長期功能命名，例如 verify_resource_fields.py、test_geopackage.py。禁止用週次、衝刺、里程碑、版次或單一測試編號取代功能名稱。verify 不可拼成 vertify。週次與 KPI 編號只作規格、註解、測試追蹤和歷史版本識別。
+- 根目錄 Markdown 限 README.md、AGENTS.md、PLAN.md。維護單一 [研究驗收紀錄](docs/validation.md)，按主題更新原章節。不再逐次新增研究報告。私有執行輸出留在 data/ 或 outputs/。
+- 開發及測試使用以功能命名的獨立 GitHub 分支，從最新 main 建立。禁止將測試、實驗、暫存資料直接推到 main。分支通過檢查後再依使用者指示合併。提交前逐檔審查，確認離線 CI 與 tests/test_repository_conventions.py。
+- 正式資料需要有審查者、理由、時間、版本和雜湊相符的決定。禁止自動核准或替代審查者。歷史限定資料不得納入評分，局部 GIS 距離只作觀測。
+
+## 回報
 
 以繁體中文回報任務 ID、PASS／PARTIAL／BLOCKED、變更檔案、規則與測試 ID、執行命令及通過／失敗／跳過數、網路與真實模型呼叫情形、未完成事項與已知限制。區分安裝、離線測試及真實評測。未實測的研究 KPI 不得標為通過。

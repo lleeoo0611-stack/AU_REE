@@ -145,7 +145,7 @@ def test_unreported_requires_confirmation(record):
     assert validated.resource.contained_treo_kt is None
 
 
-def test_w4_mapped_by_header_with_coordinates(record):
+def test_layout_mapped_by_header_with_coordinates(record):
     b = Box(1, 2, 3, 4)
     cells = (
         Cell(1, 2, 0, 1, "1.2", False, b),
@@ -372,13 +372,13 @@ def test_structured_request_no_external_io(receipt, record, tmp_path):
     assert req["text"]["format"]["schema"]["additionalProperties"] is False
 
 
-def test_end_to_end_w4_job_uses_registered_publication_only(tmp_path, receipt, record):
+def test_end_to_end_layout_job_uses_registered_publication_only(tmp_path, receipt, record):
     from hashlib import sha256
 
     from pypdf import PdfWriter
 
+    from extraction.extract_resource import Job, run_job
     from extraction.pipeline import store_layout, store_ocr
-    from extraction.run_week5 import Job, run_job
     from extraction.workflow import Workflow
     from ingestion.registry import Registry
     from validation.review_queue import ReviewQueue
@@ -482,8 +482,8 @@ def test_literal_unit_preserves_spacing_no_digit_merges():
 
 
 def test_routing_whole_document_with_ocr_and_no_external_access(receipt, tmp_path, monkeypatch):
+    from extraction.extract_resource import route_pages
     from extraction.ocr_router import Word
-    from extraction.run_week5 import route_pages
     from extraction.table_parser import Page
 
     pages = (Page(1, 600, 700, (), (), (), None), Page(2, 600, 700, (), (), (), None))

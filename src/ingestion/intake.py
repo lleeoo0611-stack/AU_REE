@@ -60,7 +60,7 @@ def read_json(path: Path) -> object:
     return json.loads(path.read_bytes(), object_pairs_hook=unique)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--root", type=Path, default=Path("data"))
@@ -68,7 +68,7 @@ def main() -> None:
     parser.add_argument(
         "--markit-rights", type=Path, help="Enable MarkitDigital format with per-key rights JSON"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     registry = Registry(args.root)
     directory = args.directory or args.root / "dropzone"
     rights = (

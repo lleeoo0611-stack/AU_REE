@@ -7,11 +7,12 @@ from uuid import UUID
 
 import networkx as nx  # type: ignore[import-untyped]
 
+from contracts.snapshot import Snapshot, config, validate
+from contracts.tables import Tables
+from gis.coverage import verified
 from schemas import Infrastructure
 from schemas._base import StrictModel
 from schemas.ontology import ENDPOINTS
-from storage.geopackage import Tables
-from storage.snapshot import Snapshot, config, validate
 
 from .base import GraphStore
 from .queries import ProjectHit, screen
@@ -73,7 +74,15 @@ class NetworkXStore(GraphStore):
             if c.active(s.as_of.date())
         )
         versions = {site.infrastructure_id: site.source_version for site in s.infrastructure}
+        trusted = verified(s)
+        types = {site.infrastructure_id: site.infrastructure_type for site in s.infrastructure}
         for row in spatial["infrastructure_distances"]:
+            site_kind = types.get(UUID(row["infrastructure_id"]))
+            eligible = site_kind is not None and (UUID(row["project_id"]), site_kind) in trusted
+            if row.get("eligible_for_mcda") != int(eligible) or row.get("coverage_status") != (
+                "VERIFIED" if eligible else "PARTIAL"
+            ):
+                raise ValueError("Graph coverage mismatch")
             if (UUID(row["project_id"]), UUID(row["origin_id"]), row["origin"]) not in origins:
                 raise ValueError("Graph origin mismatch")
             if (
@@ -132,13 +141,15 @@ class NetworkXStore(GraphStore):
             for a in selected
         }
 
-    def query_projects(self, *, u_limit: Decimal, th_limit: Decimal) -> list[ProjectHit]:
+    def query_projects(
+        self, *, states: frozenset[str] = frozenset({"WA"}), u_limit: Decimal, th_limit: Decimal
+    ) -> list[ProjectHit]:
         if any(not x.is_finite() or x < 0 for x in (u_limit, th_limit)):
             raise ValueError("Invalid ppm threshold")
         s: Snapshot = self._g.graph["snapshot"]
         results = []
         for p in s.projects:
-            if p.state != "WA":
+            if p.state not in states:
                 continue
             pid = p.project_id
             ids = {
@@ -146,10 +157,15 @@ class NetworkXStore(GraphStore):
                 for dep in self.neighbors(pid, "HOSTS")
                 for eid in self.neighbors(dep, "HAS_ESTIMATE")
             }
-            versions = [v for v in s.versions if v.estimate.estimate_set_id in ids]
+            versions = [
+                v
+                for v in s.versions
+                if v.estimate.estimate_set_id in ids
+                and v.estimate.estimate_set_id not in s.historical_only
+            ]
             port = None
             for _, key, props in self._g.out_edges(pid, data=True):
-                if props["relation"] == "NEAR_INFRA":
+                if props["relation"] == "NEAR_INFRA" and props.get("eligible_for_mcda"):
                     site = self.get_node(key)
                     if isinstance(site, Infrastructure) and site.infrastructure_type == "PORT":
                         port = Decimal(props["distance_km"])

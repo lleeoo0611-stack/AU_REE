@@ -55,7 +55,7 @@ def test_probe_must_match_value_and_location():
     assert probe_hits(p, (Word("1,330", 0.99, box),), [target]) == 0
 
 
-def test_validation_manifest_matches_w2_without_development_or_holdout():
+def test_validation_manifest_matches_split_without_development_or_holdout():
     from pathlib import Path
 
     from pydantic import TypeAdapter
@@ -92,7 +92,7 @@ def test_published_summary_uses_all_locked_pages_and_recomputes_offline():
     from ingestion.intake import read_json
 
     tests = Path(__file__).parent
-    report = read_json(tests / "fixtures/layout/week4_run.json")
+    report = read_json(tests / "fixtures/layout/page_recall_metrics.json")
     refs = read_json(tests / "fixtures/layout/validation.json")
     assert report["asset_manifest_sha256"] == sha256(ASSETS.read_bytes()).hexdigest()
     assert set(report["documents"]) == set(refs)

@@ -85,7 +85,7 @@ def area_km2(geom: BaseGeometry) -> float:
 
 
 def distance_km(a: Point, b: Point) -> float:
-    """GRS80 point controls. Nearest facility selection belongs to Week 6."""
+    """GRS80 point controls. Nearest facility selection lives in spatial_analyzer."""
     _valid(a)
     _valid(b)
     _geographic(a)

@@ -1,0 +1,39 @@
+name: Offline quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+          python-version: ${{ matrix.python }}
+      - name: Prepare locked dependencies
+        run: uv sync --locked --python "${{ matrix.python }}"
+      - name: Offline checks
+        env:
+          UV_OFFLINE: "1"
+          HF_HUB_OFFLINE: "1"
+          PROJ_NETWORK: "OFF"
+        run: |
+          uv lock --offline --check
+          uv run --offline --frozen ruff format --check .
+          uv run --offline --frozen ruff check .
+          uv run --offline --frozen mypy src
+          PYTHONPATH=src uv run --offline --frozen python -m schemas.export
+          git diff --exit-code -- schemas
+          uv run --offline --frozen pytest -q
+          ./au-ree --help

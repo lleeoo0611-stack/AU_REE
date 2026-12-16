@@ -5,18 +5,20 @@ import sqlite3
 import struct
 from collections import defaultdict
 from hashlib import sha256
-from typing import Any
+from uuid import NAMESPACE_URL, uuid5
 
 from shapely import from_wkb, to_wkb
 from shapely.geometry import mapping
 
+from contracts.tables import Row
+from contracts.tables import Tables as Tables
 from gis.crs import STORAGE, normalize
-from gis.spatial_analyzer import features
+from gis.spatial_analyzer import DISTANCES, features
 
+from .approval import ReviewDecision, verify_decisions
+from .migrations import CURRENT, revision
 from .snapshot import NUMERIC, Snapshot, config
 
-Row = dict[str, Any]
-Tables = dict[str, list[Row]]
 HEADER = b"GP\x00\x01" + struct.pack("<i", STORAGE)
 BINDINGS = {"owns": "company_projects", "hosts": "project_deposits", "covers": "project_tenements"}
 SPATIAL = ("infrastructure_distances", "spatial_features", "project_features")
@@ -52,7 +54,18 @@ def checksum(db: sqlite3.Connection) -> str:
     return h.hexdigest()
 
 
-def write(db: sqlite3.Connection, s: Snapshot) -> Tables:
+def write(db: sqlite3.Connection, s: Snapshot, reviews: list[ReviewDecision]) -> Tables:
+    insert(db, "schema_migrations", dict(version=CURRENT))
+    for item in reviews:
+        insert(
+            db,
+            "review_decisions",
+            dict(
+                decision_id=str(item.decision_id),
+                estimate_set_id=str(item.estimate_set_id),
+                payload=item.model_dump_json(),
+            ),
+        )
     data = s.model_dump(mode="json")
     insert(
         db,
@@ -61,6 +74,8 @@ def write(db: sqlite3.Connection, s: Snapshot) -> Tables:
             snapshot_id=str(s.snapshot_id),
             as_of=data["as_of"],
             source_hash=s.digest,
+            coverage=data["coverage"],
+            historical_only=data["historical_only"],
             sources=data["sources"],
             overlays=data["overlays"],
             content_hash="",
@@ -119,6 +134,14 @@ def write(db: sqlite3.Connection, s: Snapshot) -> Tables:
                         ),
                     )
     spatial = features(s)
+    facility_fields = {
+        str(i.infrastructure_id): DISTANCES[i.infrastructure_type] for i in s.infrastructure
+    }
+    partial = {
+        (d["project_id"], facility_fields[d["infrastructure_id"]])
+        for d in spatial["infrastructure_distances"]
+        if not d["eligible_for_mcda"]
+    }
     for table, records in spatial.items():
         for row in records:
             insert(db, table, row)
@@ -131,7 +154,9 @@ def write(db: sqlite3.Connection, s: Snapshot) -> Tables:
                             dict(
                                 project_id=row["project_id"],
                                 field_name=field,
-                                reason="SOURCE_UNAVAILABLE",
+                                reason="NOT_COMPARABLE"
+                                if (row["project_id"], field) in partial
+                                else "SOURCE_UNAVAILABLE",
                                 explicit=True,
                             ),
                         )
@@ -145,6 +170,7 @@ def read(db: sqlite3.Connection) -> tuple[Snapshot, Tables]:
         or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
     ):
         raise ValueError("Database integrity failure")
+    version = revision(db)
     (meta,) = rows(db, "snapshot_metadata")
     if checksum(db) != meta["content_hash"]:
         raise ValueError("Snapshot checksum mismatch")
@@ -157,6 +183,8 @@ def read(db: sqlite3.Connection) -> tuple[Snapshot, Tables]:
 
     data: Row = dict(
         as_of=meta["as_of"],
+        coverage=json.loads(meta.get("coverage", "[]")),
+        historical_only=json.loads(meta.get("historical_only", "[]")),
         sources=json.loads(meta["sources"]),
         overlays=json.loads(meta["overlays"]),
     )
@@ -222,6 +250,26 @@ def read(db: sqlite3.Connection) -> tuple[Snapshot, Tables]:
             )
         )
     s = Snapshot.model_validate_json(json.dumps(data))
-    if s.digest != meta["source_hash"] or str(s.snapshot_id) != meta["snapshot_id"]:
+    digest = s.legacy_digest if version == 1 else s.digest
+    if (
+        digest != meta["source_hash"]
+        or str(uuid5(NAMESPACE_URL, "ree:v3.1:" + digest)) != meta["snapshot_id"]
+    ):
         raise ValueError("Source replay mismatch")
-    return s, {table: records(table) for table in SPATIAL}
+    spatial = {table: records(table) for table in SPATIAL}
+    if version == 1:
+        for row in spatial["infrastructure_distances"]:
+            row.update(coverage_status="PARTIAL", eligible_for_mcda=0)
+        for row in spatial["project_features"]:
+            for k in row:
+                if k.startswith("dist_"):
+                    row[k] = None
+    else:
+        verify_decisions(
+            s,
+            [
+                ReviewDecision.model_validate_json(row["payload"])
+                for row in records("review_decisions")
+            ],
+        )
+    return s, spatial

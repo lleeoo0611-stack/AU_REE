@@ -3,7 +3,7 @@
 **v3.1 Final MVP · WA／SA · 八週 · 15–20 個專案**
 研究題目為「結合領域約束大型語言模型、空間知識圖譜與多準則決策分析之澳洲稀土礦業專案評估研究」。
 
-本文件是凍結的開發與驗收規格。啟動套件只提供規格、設定與依賴鎖檔。下列里程碑、測試與 KPI 均待實作和實測。先讀 [AGENTS.md](AGENTS.md)，以 [Codex Cloud 初始化 Prompt](CODEX_INIT_PROMPT.md) 啟動 W1.1。
+本文件保留 v3.1 開發與驗收規格。現行操作、架構與執行結果請見 [README](README.md)、[開發規則](AGENTS.md) 及[研究驗收紀錄](docs/validation.md)。
 
 ## 1. 研究目的與樣本
 

@@ -12,7 +12,7 @@ from uuid import UUID, uuid5
 from pydantic import Field
 from shapely.geometry import shape
 
-from gis.layers import title
+from domain.titles import title
 from ingestion.registry import content_id
 from schemas import Project, Tenement
 from schemas._base import StrictModel, Text

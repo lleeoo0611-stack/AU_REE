@@ -1,7 +1,6 @@
 """Adapters for the two state title systems and three Digital Atlas layers."""
 
 import json
-import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -10,6 +9,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import RootModel
 from shapely.geometry import mapping
 
+from domain.titles import title as title
 from ingestion.gis_client import Layer, Source
 from schemas import Infrastructure, Tenement
 from schemas.entities import State
@@ -32,19 +32,6 @@ class _Parcel(RootModel[Area]):
 
 class _Shape(RootModel[Geometry]):
     pass
-
-
-def title(state: State, raw: str) -> str:
-    value = raw.upper().strip()
-    if state == "WA":
-        wa = re.fullmatch(r"([EMGPL])\s*([0-9]{1,2})\s*/\s*([0-9]+)", value)
-        if wa and int(wa[2]) and int(wa[3]):
-            return f"{wa[1]} {int(wa[2]):02}/{int(wa[3])}"
-    if state == "SA":
-        sa = re.fullmatch(r"EL\s*([0-9]+)", value)
-        if sa and int(sa[1]):
-            return f"EL {int(sa[1])}"
-    raise ValueError("Unsupported title for jurisdiction")
 
 
 def _wa_date(value: int | None) -> date | None:

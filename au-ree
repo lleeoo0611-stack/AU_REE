@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export PYTHONPATH=src
+exec uv run --offline --frozen python -m au_ree.cli "$@"

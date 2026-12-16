@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, model_validator
 
-from validation.checks import check_cerium, mass_balance
+from domain.checks import check_cerium, mass_balance
 
 from ._base import StrictModel, Text
 from .scalars import Basket, EvidenceIDs, Grade, Nonnegative, Positive
