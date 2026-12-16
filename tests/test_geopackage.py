@@ -591,3 +591,16 @@ def test_bad_graph_origin_does_not_replace_valid_projection(repo, sample):
     with pytest.raises(ValueError, match="origin"):
         graph.rebuild(sample, spatial)
     assert graph.query_projects(**LIMITS) == repo.query_projects(**LIMITS)
+
+
+@pytest.mark.parametrize("exclude_new", [True, False])
+def test_history_filter_follows_revision_selection(repo, sample, exclude_new):
+    old = sample.versions[0]
+    sample.as_of += timedelta(days=2)
+    new = add_revision(repo, sample, old, "120")
+    sample.historical_only = [(new if exclude_new else old).estimate.estimate_set_id]
+    authorize_fixture(repo, sample)
+    graph = repo.publish(sample)
+    hits = repo.rebuild().query_projects(**LIMITS)
+    assert hits == graph.query_projects(**LIMITS)
+    assert [hit.tonnage_mt for hit in hits] == ([] if exclude_new else [120])

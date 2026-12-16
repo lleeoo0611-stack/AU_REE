@@ -5,17 +5,24 @@ from ingestion.registry import Receipt
 
 from .extract_resource import Job
 from .llm_mapper import Context, from_table
+from .native_scope import NativeIndex
 from .ocr_router import Word
 from .source_rows import ocr_rows
 from .table_parser import Page, rebuild
 
 
 def discover(
-    receipt: Receipt, context: Context, pages: tuple[Page, ...], words: dict[int, tuple[Word, ...]]
+    receipt: Receipt,
+    context: Context,
+    pages: tuple[Page, ...],
+    words: dict[int, tuple[Word, ...]],
+    *,
+    native_index: NativeIndex | None = None,
 ) -> list[Job]:
     groups: list[list[Job]] = []
     native: set[int] = set()
-    for group in rebuild(pages):
+    rebuilt = rebuild(pages)
+    for group in rebuilt:
         jobs = []
         for table in group:
             fields = [header_field(h, context.oxide_basis) for h in table.headers]
@@ -55,6 +62,14 @@ def discover(
                     for r in rows
                 ]
             )
+    if native_index and groups:
+        chosen = native_index.choose(groups, context)
+        native_index.check(
+            chosen,
+            {(t.page, t.ref): t for group in rebuilt for t in group},
+            receipt.document.sha256,
+        )
+        return chosen
     if len(groups) != 1:
         raise ValueError("AMBIGUOUS_RESOURCE_TABLE" if groups else "NO_RESOURCE_TABLE")
     return groups[0]

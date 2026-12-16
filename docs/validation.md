@@ -4,6 +4,30 @@
 
 本頁集中保留各功能的證據、樣本界線與重播方式。歷次數字按當時樣本與版本解讀，示例路徑已改成功能名稱。下方為歷史紀錄，正式操作以 README 為準。
 
+## 正式發布整合與跨專案驗證（2026-12-17）
+
+**工程通過，研究驗收未達標。** [新樣本](../tests/evaluation/jorc_holdout.json)由 8 份可取得的年報中選出 5 份具可核對資源表及 TREO 口徑的 2024 年報，每案一列、兩個欄位。樣本含澳洲 NT、NSW、TAS，以及馬拉威、巴西。與既有清冊、試點、金標與跨年資料按專案 UUID、名稱與已知別名、發行人、文件 SHA-256 檢查重疊。這是便利取樣，無法代表 WA／SA，亦未經第二位標註者複核。
+
+| [逐案紀錄](../tests/evaluation/holdout_metrics.json) | 整列正確 | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 凍結的全文選列與模型流程 | 0/5 | 0 | 0 | 10 | 無預測 | 0% | 0% |
+| 事後探索的表頭及目標列提示 | 4/5 | 8 | 0 | 2 | 100% | 80% | 88.89% |
+
+先固定原表頁碼、行號、欄位及逐字答案雜湊，使用 b08a828 的全文流程。推論只取得文件、目標描述與欄位名稱。五案均為 NO_RESOURCE_TABLE，沒有模型呼叫。多行表頭、特殊單位及註腳是待改善項目。之後改以分類與表名尋找唯一候選列，連同標頭送入本機 Qwen2.5-7B-Instruct Q4_K_M，執行四次，ABX 未能唯一定位。後者已看過失敗案例，只作探索。兩次都計入漏失，不把數字一致當作含量、單位或權屬驗證。這組文件下次只能用於回歸。
+
+- 正式索引使用 pypdf，另於本機核對 SHA-256 後重播 18 份資源報告共 1,566 頁。9 份 WA／SA 主樣本見 81 個原生候選，4 份跨年見 48 個，5 份新樣本見 0 個。候選數不代表找到正確的目標列。使用 Poppler 的既有主樣本與跨年診斷重播結果和下節完全相同。GIS 觀測重播也與既有紀錄相同，無新增權屬推斷。
+- 正向發布採合成 PDF、版面快取與離線模型替身，涵蓋選表、完整列、雜湊重驗、GeoPackage 及 NetworkX。真實開發集 5 份文件 24 筆 PENDING 經暫存庫拒收，誤入 0 筆。正式庫 17 案，5/5 筆資源量證據可回查，全部限歷史研究。圖譜 298 節點、125 邊。未將真實文件送至外部模型，新增正式資源量 0 筆。尚無真實文件整套自動發布成功案例。
+- 私有目錄須有允許本機處理的 PDF、模型與按專案 UUID 儲存的 holdout_references.json。真實推論須另備 llama-cpp-python 和 pdftotext。命令須在新的輸出目錄執行，保留每次原始結果及隔離紀錄。score 僅讀取已凍結的預測與答案並重播比對。公開庫不散布原件、回應或答案。
+
+```bash
+export PYTHONPATH=src:tests
+D=data/research
+python tests/evaluation/vertify_jorc_retrieval.py --mode live --local-rights-confirmed \
+  --manifest tests/evaluation/jorc_holdout.json --directory "$D/pdfs" --model "$D/models" --output "$D/holdout"
+python tests/evaluation/vertify_holdout.py "$D" --local-rights-confirmed --mode live
+python tests/evaluation/vertify_holdout.py "$D" --local-rights-confirmed --mode score
+```
+
 ## JORC 全文抽取與可信度驗證（2026-12-17）
 
 [逐案結果](../tests/evaluation/jorc_metrics.json)以資源量為評測單位。主樣本 17 案共用 14 份 PDF，其中 10 案已有資源量抽取要求。其餘 3 案是礦權，4 案是背景，不把它們計為資源量成功案例。另用 [4 份跨年回歸文件](../tests/evaluation/jorc_regression.json)檢查同專案改版，不併入主樣本。

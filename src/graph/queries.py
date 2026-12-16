@@ -1,5 +1,6 @@
 """WA screen. Select the disjoint resource grain before joining to project attributes."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -29,10 +30,14 @@ def screen(
     port: Decimal | None,
     u_limit: Decimal,
     th_limit: Decimal,
+    historical_only: Collection[UUID] = (),
 ) -> ProjectHit | None:
     if port is None or port > 200:
         return None
     cohort = select_as_of(versions, at)
+    # Preserve ancestors for lineage checks, then discard research-only winners.
+    cohort.rows = [r for r in cohort.rows if r.estimate_set_id not in historical_only]
+    cohort.estimates = [e for e in cohort.estimates if e.estimate_set_id not in historical_only]
     if not cohort.rows:
         return None
     stats = resource_metrics(cohort.rows, selected_sets=cohort.estimates)

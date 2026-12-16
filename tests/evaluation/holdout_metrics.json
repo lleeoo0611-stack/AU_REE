@@ -1,0 +1,159 @@
+{
+  "use": "RESEARCH_ONLY",
+  "published": 0,
+  "baseline": "6fd4c15d9481a33828a6e0391d8b58e2bb501550e8eb6b644ce0a2e4f8d6424c",
+  "frozen": {
+    "run": {
+      "documents": 5,
+      "initial_model": "c91951d9b5cdf86d6ece9742cb0310c0e687a779f37bae4541e53defffb4227f",
+      "retry_model": "d24aa120edf9704a54eb791229d3a1ee5e38887288a8e7de15e61852f7edd4f3",
+      "manifest": "6fd4c15d9481a33828a6e0391d8b58e2bb501550e8eb6b644ce0a2e4f8d6424c",
+      "attempts": "fd478b1b467c43001b71eb75ef3b7a19ea5be1bdaf7dfc676a52b2a8b183cc92"
+    },
+    "summary": {
+      "tasks": 5,
+      "located": 0,
+      "exact": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 10,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "results": [
+      {
+        "project_id": "094a6c5a-c4ac-5475-bf76-cc50605f8799",
+        "document_sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92",
+        "status": "NO_RESOURCE_TABLE",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "555e5339-6847-5bb9-bf50-3ae5671c622c",
+        "document_sha256": "8f897b234fb6422933d4888d01d3d1cc5042188cce1703290804d08a47b5f450",
+        "status": "NO_RESOURCE_TABLE",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "937eb26a-03e5-5531-bc3b-78d9c0251fd8",
+        "document_sha256": "21885369bd4836f16f62d51c0b3901798a84131288add0a3861dd80df0afc624",
+        "status": "NO_RESOURCE_TABLE",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "c31a4d3c-138d-5588-953b-b5d4084b8c72",
+        "document_sha256": "c15ea904dc3293afa92b1e09af5b38d7fc46338079b4d0f7ffb9fb6c1af89f3d",
+        "status": "NO_RESOURCE_TABLE",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "d7bf90c0-7bc8-5fd4-85e5-ae06dba64524",
+        "document_sha256": "1246204dbd18fa71167dd96fbb2019ec44e35a748c4833dd72e234b892019681",
+        "status": "NO_RESOURCE_TABLE",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      }
+    ]
+  },
+  "exploratory": {
+    "model": "d24aa120edf9704a54eb791229d3a1ee5e38887288a8e7de15e61852f7edd4f3",
+    "predictions": "03d2939d8c4815661943a16600d606f70e526275d35ce4a104edb1adbe0346a0",
+    "summary": {
+      "tasks": 5,
+      "located": 4,
+      "exact": 4,
+      "tp": 8,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8888888888888888
+    },
+    "results": [
+      {
+        "project_id": "094a6c5a-c4ac-5475-bf76-cc50605f8799",
+        "document_sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92",
+        "located": true,
+        "attempts": 1,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "555e5339-6847-5bb9-bf50-3ae5671c622c",
+        "document_sha256": "8f897b234fb6422933d4888d01d3d1cc5042188cce1703290804d08a47b5f450",
+        "located": true,
+        "attempts": 1,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "937eb26a-03e5-5531-bc3b-78d9c0251fd8",
+        "document_sha256": "21885369bd4836f16f62d51c0b3901798a84131288add0a3861dd80df0afc624",
+        "located": false,
+        "attempts": 0,
+        "expected": 2,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "c31a4d3c-138d-5588-953b-b5d4084b8c72",
+        "document_sha256": "c15ea904dc3293afa92b1e09af5b38d7fc46338079b4d0f7ffb9fb6c1af89f3d",
+        "located": true,
+        "attempts": 1,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "d7bf90c0-7bc8-5fd4-85e5-ae06dba64524",
+        "document_sha256": "1246204dbd18fa71167dd96fbb2019ec44e35a748c4833dd72e234b892019681",
+        "located": true,
+        "attempts": 1,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      }
+    ]
+  }
+}

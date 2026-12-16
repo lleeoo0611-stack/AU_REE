@@ -50,6 +50,11 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
             or e.is_primary_scenario is False
         ):
             continue
+        cutoff = (e.cutoff_value, e.cutoff_unit, e.cutoff_basis)
+        if any(x is not None for x in cutoff) and not all(
+            x is not None and str(x).strip() for x in cutoff
+        ):
+            raise ValueError("CUTOFF_MAPPING_ERROR")
         if e.is_primary_scenario is None:
             raise ValueError("CUTOFF_MAPPING_ERROR")
         if visible.setdefault(e.estimate_set_id, version) != version:
@@ -65,6 +70,17 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
             not parent
             or prior in replaced
             or parent.estimate.published_at >= e.published_at
+            or parent.estimate.effective_date > e.effective_date
+            or (
+                parent.estimate.effective_date == e.effective_date
+                and e.estimate_status != "WITHDRAWN"
+                and (
+                    parent.estimate.cutoff_value,
+                    parent.estimate.cutoff_unit,
+                    parent.estimate.cutoff_basis,
+                )
+                != (e.cutoff_value, e.cutoff_unit, e.cutoff_basis)
+            )
             or parent.estimate.deposit_id != e.deposit_id
             or parent.estimate.resource_domain_id != e.resource_domain_id
             or set(parent.coverage) != set(version.coverage)
