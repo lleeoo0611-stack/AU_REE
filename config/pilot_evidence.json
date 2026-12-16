@@ -1,0 +1,775 @@
+{
+  "use": "RESEARCH_ONLY",
+  "as_of": "2026-12-16",
+  "projects": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "project": "Koppamurra",
+      "jurisdiction": "SA",
+      "issuer": "AR3",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7752458.pdf",
+      "document_sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+      "page": 19,
+      "lines": [
+        13,
+        16
+      ],
+      "target": "Indicated category. Use full TREO, exclude the lower cerium-free grade.",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm",
+        "treo_no_ce_ppm"
+      ],
+      "reference": "a3ed49163baa32c791ab982aa87be6b30d0f87ca9f9c5bb29bcd48fba6a4e28b",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "EL6509",
+          "EL6613",
+          "EL6690",
+          "EL6691",
+          "EL6943",
+          "EL6942"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          33
+        ]
+      },
+      "legacy_split": "development",
+      "independent_holdout": false,
+      "exclusion": "SA_SCOPE_CROSS_BORDER"
+    },
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "project": "Yangibana",
+      "jurisdiction": "WA",
+      "issuer": "HAS",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+      "document_sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+      "page": 14,
+      "lines": [
+        28,
+        36
+      ],
+      "target": "Yangibana Table 2 Indicated. Columns: Mt, TREO %, NdPr %, contained TREO tonnes.",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_t"
+      ],
+      "reference": "2809500180d8ff660a4281665b32fffad821e2143d1b323cd7b816e11ef700a9",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "E09/1700",
+          "E09/1703",
+          "E09/1705",
+          "E09/1706",
+          "E09/1943",
+          "E09/1944",
+          "E09/1989",
+          "E09/2007",
+          "E09/2018",
+          "E09/2084",
+          "E09/2086",
+          "E09/2095",
+          "E09/2129",
+          "E09/2137",
+          "E09/2296",
+          "E09/2333",
+          "E09/2334",
+          "E09/2364",
+          "E09/2403",
+          "G09/10",
+          "G09/11",
+          "G09/13",
+          "G09/14",
+          "G09/17",
+          "G09/18",
+          "G09/20",
+          "G09/21",
+          "G09/22",
+          "G09/23",
+          "G09/24",
+          "G09/25",
+          "G09/26",
+          "G09/27",
+          "G09/28",
+          "G09/29",
+          "L09/66",
+          "L09/67",
+          "L09/68",
+          "L09/69",
+          "L09/70",
+          "L09/71",
+          "L09/72",
+          "L09/74",
+          "L09/75",
+          "L09/80",
+          "L09/81",
+          "L09/82",
+          "L09/83",
+          "L09/85",
+          "L09/86",
+          "L09/87",
+          "L09/89",
+          "L09/91",
+          "L09/93",
+          "L09/95",
+          "L09/96",
+          "L09/97",
+          "M09/157",
+          "M09/158",
+          "M09/159",
+          "M09/160",
+          "M09/161",
+          "M09/162",
+          "M09/163",
+          "M09/164",
+          "M09/165",
+          "M09/176",
+          "M09/177",
+          "M09/178",
+          "M09/179"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          99,
+          100,
+          101
+        ]
+      },
+      "legacy_split": "development",
+      "independent_holdout": false,
+      "exclusion": "HISTORICAL_ONLY"
+    },
+    {
+      "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "project": "Brockman",
+      "jurisdiction": "WA",
+      "issuer": "HAS",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+      "document_sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+      "page": 14,
+      "lines": [
+        47,
+        52
+      ],
+      "target": "Brockman total, the first two numeric fields.",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct"
+      ],
+      "reference": "5717242498690b40dd6f0d05165493befa64f8ce6b384e3e44167a6af788e86b",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "P80/1626",
+          "P80/1628",
+          "P80/1629",
+          "P80/1630",
+          "E80/5248",
+          "E80/5977",
+          "E80/5978"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          101
+        ]
+      },
+      "legacy_split": "development",
+      "independent_holdout": false,
+      "exclusion": "MULTI_COMMODITY"
+    },
+    {
+      "project_id": "cde736cd-50f5-4fbf-af20-3997e5a8445a",
+      "project": "Cummins Range",
+      "jurisdiction": "WA",
+      "issuer": "REE",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6173995.pdf",
+      "document_sha256": "eb91c060ee92ce7e2b6a94111fa970828a478eae56a23283e9ac230ee691a0a4",
+      "page": 2,
+      "lines": [
+        2,
+        6
+      ],
+      "target": "Rare Dyke Indicated. Columns: Mt, P2O5, TREO plus Y2O3 ppm, HREO etc.",
+      "fields": [
+        "tonnage_mt",
+        "treo_y_ppm"
+      ],
+      "reference": "08c665d060b2d1b1cd7a4c5ca51f243a1677c71e25babe119e30850faaf139f1",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "E80/5092",
+          "M80/648"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          29
+        ]
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "COMBINED_OXIDE_BASIS"
+    },
+    {
+      "project_id": "f07171ea-9bca-4627-ae6a-dbe5aaab925e",
+      "project": "Mt Mansbridge",
+      "jurisdiction": "WA",
+      "issuer": "REE",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6534161.pdf",
+      "document_sha256": "ac3aa0fec2a595dd9437b80476e5d83e157e96148b8bf58fc247f5706892b8bc",
+      "page": 2,
+      "lines": [
+        8,
+        13
+      ],
+      "target": "Copy just the granted exploration tenement ID with a grant date.",
+      "fields": [
+        "tenement"
+      ],
+      "reference": "68f1aac0c2c9180f1c073310d8d8df9609a247f7303029e454e7b5893f11c9c0",
+      "scope": "TENURE_WINDOW",
+      "claim": {
+        "ids": [
+          "E80/5942",
+          "E80/5973",
+          "E80/5430"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          2
+        ]
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "EXPLORATION_ONLY"
+    },
+    {
+      "project_id": "2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+      "project": "Splinter Rock",
+      "jurisdiction": "WA",
+      "issuer": "ADA",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7745313.pdf",
+      "document_sha256": "225a2d91c716af4c79c9a2299aa5f01b739aa10311642c3b399afb7241f88501",
+      "page": 14,
+      "lines": [
+        35,
+        38
+      ],
+      "target": "Select the smaller Indicated resource only. Million tonnes and TREO ppm.",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "reference": "a36a28b4159f951f517386e00e992b14d3ad38f8975451702301a6bf4a5195c8",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "E69/3893",
+          "E69/3894",
+          "E69/3904",
+          "E69/3907"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          87
+        ]
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "SUBDOMAIN_ONLY"
+    },
+    {
+      "project_id": "5c05f7a4-a045-418c-ac59-76fc998d00f1",
+      "project": "North Stanmore",
+      "jurisdiction": "WA",
+      "issuer": "VTM",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7754612.pdf",
+      "document_sha256": "0dab8d32864b19124cf599a0f1c398646497a7e82f1f562b11d0f89322cd0471",
+      "page": 5,
+      "lines": [
+        47,
+        49
+      ],
+      "target": "Global MRE. Use the August 2026 column (second estimate) only.",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "reference": "37573ada4a692b9a810da6395addfac165c25f8ba46f9961f82a8831346288ea",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "M20/564"
+        ],
+        "basis": "MINEDEX_SITE_PROXY",
+        "pages": [
+          53
+        ],
+        "site": "S0240894"
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "SPATIAL_PROXY"
+    },
+    {
+      "project_id": "96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+      "project": "Eneabba",
+      "jurisdiction": "WA",
+      "issuer": "ILU",
+      "url": "https://www.iluka.com/media/yhwn2hzi/iluka-ar25-final-single-pages-18226.pdf",
+      "document_sha256": "f78d0cf142412be89ec65a6726f898a6128cd4cf2a9f1d1a18a29500c0a11ba3",
+      "page": 23,
+      "lines": [
+        8,
+        12
+      ],
+      "target": "Name the town in Western Australia in the middle column. Town name only.",
+      "fields": [
+        "location"
+      ],
+      "reference": "4b3906f40179436c0d1e530402884da3793c4da7e046c440e1638c6978a7fb27",
+      "scope": "CONTEXT_ONLY",
+      "claim": {
+        "ids": [
+          "M267SA"
+        ],
+        "basis": "MINEDEX_SITE_PROXY",
+        "pages": [
+          23
+        ],
+        "site": "S0239065"
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "REFINERY_NOT_DEPOSIT",
+      "regional_only_pages": [
+        169
+      ]
+    },
+    {
+      "project_id": "d1b12432-c9ff-4685-98fd-63513445dbd1",
+      "project": "Jacinth-Ambrosia",
+      "jurisdiction": "SA",
+      "issuer": "ILU",
+      "url": "https://www.iluka.com/media/yhwn2hzi/iluka-ar25-final-single-pages-18226.pdf",
+      "document_sha256": "f78d0cf142412be89ec65a6726f898a6128cd4cf2a9f1d1a18a29500c0a11ba3",
+      "page": 4,
+      "lines": [
+        21,
+        26
+      ],
+      "target": "Name the South Australia mining site with a hyphen. Name only.",
+      "fields": [
+        "location"
+      ],
+      "reference": "95ca4c8fe28121fd92410e9bfbf4b0c18d93d70bc4e55d555c360906d8e4f280",
+      "scope": "CONTEXT_ONLY",
+      "claim": {
+        "ids": [
+          "ML6315"
+        ],
+        "basis": "SARIG_OPERATION",
+        "pages": [
+          4
+        ],
+        "operation": "Jacinth-Ambrosia Mineral Sands Project"
+      },
+      "legacy_split": "validation",
+      "independent_holdout": false,
+      "exclusion": "REGIONAL_HM_NOT_PROJECT_TREO",
+      "regional_only_pages": [
+        169
+      ]
+    },
+    {
+      "project_id": "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+      "project": "Browns Range",
+      "jurisdiction": "WA",
+      "issuer": "NTU",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7813724.pdf",
+      "document_sha256": "77d5617d94ed0142fa35032306add4285f993b6d9f202990086aefedbca104e3",
+      "page": 53,
+      "lines": [
+        9,
+        14
+      ],
+      "target": "FY26 Indicated, Mt then TREO % then contained TREO in tonnes.",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_t"
+      ],
+      "reference": "d292e11d61b847d4e67bf5badf3d20b8d56069ae0b7c310d7bc05007e70f155e",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "E80/4479",
+          "E80/4782",
+          "E80/5040",
+          "E80/5041",
+          "M80/650",
+          "L80/76",
+          "L80/77",
+          "L80/78",
+          "L80/79",
+          "L80/107",
+          "L80/109",
+          "L80/110",
+          "L80/111",
+          "L80/113",
+          "L80/120",
+          "E80/5260",
+          "E80/5261",
+          "E80/5367",
+          "E80/5368",
+          "E80/5369",
+          "E80/5370",
+          "E80/5418",
+          "E80/6190"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          56
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "WA_ONLY"
+    },
+    {
+      "project_id": "fdf865f4-6ee4-45d2-a63d-1f65f998f674",
+      "project": "John Galt",
+      "jurisdiction": "WA",
+      "issuer": "NTU",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7813724.pdf",
+      "document_sha256": "77d5617d94ed0142fa35032306add4285f993b6d9f202990086aefedbca104e3",
+      "page": 57,
+      "lines": [
+        2,
+        6
+      ],
+      "target": "First granted tenement ID of John Galt.",
+      "fields": [
+        "tenement"
+      ],
+      "reference": "9e090d4de53e364b16ca6a5e39c8cca52240c10babf2444108d659123a82b661",
+      "scope": "TENURE_WINDOW",
+      "claim": {
+        "ids": [
+          "E80/4298",
+          "E80/4967",
+          "E80/5230",
+          "E80/6079"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          57
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "TENURE_ONLY"
+    },
+    {
+      "project_id": "f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+      "project": "Mt Weld",
+      "jurisdiction": "WA",
+      "issuer": "LYC",
+      "url": "https://wcsecure.weblink.com.au/pdf/LYC/03126303.pdf",
+      "document_sha256": "82f9b0ffff029d0581231badaeb5dad662036b4d3987b35fbc965b0e1646303c",
+      "page": 136,
+      "lines": [
+        27,
+        32
+      ],
+      "target": "Total Mineral Resources row. Million tonnes, TREO percent and contained REO in thousands of tonnes.",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_kt"
+      ],
+      "reference": "5e2c3eedd906c07749fa45360864336d30f94fc309d889c107d00c5ee5c9ebeb",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "M38/58",
+          "M38/59",
+          "M38/326",
+          "M38/327",
+          "G38/36",
+          "G38/37",
+          "G38/40",
+          "L38/98",
+          "L38/224",
+          "L38/327",
+          "L38/361",
+          "L38/362",
+          "L38/363",
+          "L38/378",
+          "E38/2224"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          140
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "TOTAL_ONLY"
+    },
+    {
+      "project_id": "ad827842-4ab6-4a4d-b699-75095fb46ad9",
+      "project": "Mangaroon",
+      "jurisdiction": "WA",
+      "issuer": "DRE",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7740799.pdf",
+      "document_sha256": "90e2a0a8c11bd285c8d27bc662c78f10e310cddb7f6df143c746dfbfa3a500a7",
+      "page": 53,
+      "lines": [
+        25,
+        32
+      ],
+      "target": "Yin Total row, Total group only. Copy the last four numbers except the final ratio. Mt, TREO percent, contained kt.",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_kt"
+      ],
+      "reference": "f23a932c43ec704f42df54535b2fe497e34a14af1c08b72ee4556658f66e2c83",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "M09/63",
+          "M09/91",
+          "M09/146",
+          "M09/147",
+          "M09/174",
+          "M09/175",
+          "E08/3178",
+          "E08/3229",
+          "E08/3274",
+          "E08/3275",
+          "E08/3539",
+          "E08/3740",
+          "E08/3871",
+          "E08/3878",
+          "E09/2195",
+          "E09/2290",
+          "E09/2359",
+          "E09/2370",
+          "E09/2383",
+          "E09/2384",
+          "E09/2405",
+          "E09/2422",
+          "E09/2433",
+          "E09/2449",
+          "E09/2467",
+          "E09/2473",
+          "E09/2478",
+          "E09/2479",
+          "E09/2937",
+          "E09/2982",
+          "E09/2994",
+          "E09/2999",
+          "G09/30",
+          "L09/27",
+          "L09/104",
+          "L09/115",
+          "L09/116",
+          "E09/2242",
+          "E09/2320",
+          "E09/2349",
+          "E09/2481",
+          "E09/2494",
+          "E09/2495",
+          "E09/2523",
+          "E09/2653",
+          "E09/2654",
+          "E09/2655",
+          "E09/2660",
+          "E09/2661"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          51
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "UNIT_AND_GRADE_CONFLICT",
+      "conflict_pages": [
+        4,
+        53
+      ]
+    },
+    {
+      "project_id": "5ea5d23a-8462-4f0b-95a3-d6550ea7d02e",
+      "project": "Mt Clere",
+      "jurisdiction": "WA",
+      "issuer": "KTA",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03155539-6A1352541",
+      "document_sha256": "da3fd636766201a869ffd80793546b6ab52fc680d08001af30a3d49eb1c0b79d",
+      "page": 13,
+      "lines": [
+        9,
+        16
+      ],
+      "target": "First listed Mt Clere exploration tenement ID.",
+      "fields": [
+        "tenement"
+      ],
+      "reference": "d7d8416769452011a217aee21c6d2306d1ab8687652f64f68e445d78a38505ba",
+      "scope": "TENURE_WINDOW",
+      "claim": {
+        "ids": [
+          "E09/2357",
+          "E52/3730",
+          "E52/3731",
+          "E52/3836",
+          "E52/3876",
+          "E52/3962",
+          "E52/4448",
+          "E52/4498"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          13
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "DISCLOSURE_CONFLICT",
+      "support": [
+        {
+          "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/k/ASX_KTA_2023.pdf",
+          "sha256": "538ec394235740edc6eda6d137c09b1204c201dee213bbff079b0239fc5f940c",
+          "page": 6,
+          "note": "Tower Table 1, separate TREO and TREO minus CeO2. Exclude exploration target."
+        },
+        {
+          "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/k/ASX_KTA_2024.pdf",
+          "sha256": "03f7be329d51a9bdae291ed875bfc25d2fef0ea739630249c680ebb2e93e8d3a",
+          "page": 5,
+          "note": "Tower headline grade differs from prior table. No silent replacement."
+        }
+      ]
+    },
+    {
+      "project_id": "72e5f4c3-01ec-4feb-9d1b-bc56b465c49f",
+      "project": "Comet",
+      "jurisdiction": "SA",
+      "issuer": "PTR",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03169885-2A1714387",
+      "document_sha256": "86e45365f1db318f29346b2687bbae295c14a52c6a93ed0a8906ff6c7f20bf00",
+      "page": 6,
+      "lines": [
+        33,
+        36
+      ],
+      "target": "First word of the Rare Earths Project name only.",
+      "fields": [
+        "location"
+      ],
+      "reference": "28269850e188a32d5f845511fb162d1c0ea6b9aaa39d9ebde60061d326b98d28",
+      "scope": "CONTEXT_ONLY",
+      "claim": {
+        "ids": [
+          "EL6443"
+        ],
+        "basis": "REPORT_SCHEDULE",
+        "pages": [
+          53
+        ],
+        "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/p/ASX_PTR_2024.pdf",
+        "sha256": "c1bc3238ee7c03060883104afe5a22a4ae5ae1fd6a443c431dfb3a059544b0d5"
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "EXPLORATION_ONLY"
+    },
+    {
+      "project_id": "2f1e53d6-15f3-4c62-8ed1-85f816e56eec",
+      "project": "Boland",
+      "jurisdiction": "SA",
+      "issuer": "COBR",
+      "url": "https://res.cloudinary.com/investorhub/image/upload/v1777540828/leaf-prod/234/documents/2025_Annual_Report_FINAL_WEBSITE_hnpjjp.pdf",
+      "document_sha256": "1507c41c9d61455c2c26f057140db9b63f42871dec502e90543ccc7a4bd92a94",
+      "page": 5,
+      "lines": [
+        19,
+        22
+      ],
+      "target": "Single word naming the ISR project from the heading, uppercase.",
+      "fields": [
+        "location"
+      ],
+      "reference": "54cb579d167d44c13277f427d0c96f931e43078394090a6853876d65fd5cd4fe",
+      "scope": "CONTEXT_ONLY",
+      "claim": {
+        "ids": [
+          "EL7074"
+        ],
+        "basis": "MAP_PROXY",
+        "pages": [],
+        "url": "https://cobraplc.com/wp-content/uploads/2024/06/For-Boland-Project-page-Maps-Sections-section-2.jpg",
+        "sha256": "3bc62e7b58c7c26f8d4b1fa79562090ad5d1ead7c1859968fb09611d0fd7614c",
+        "epsg": 28353,
+        "approximate_xy": [
+          534600,
+          6365500
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "MAIDEN_ESTIMATE_IN_PROGRESS",
+      "support": [
+        {
+          "url": "https://res.cloudinary.com/investorhub/image/upload/v1791968593/leaf-prod/234/documents/2026_Half_Year_Report_fijojo.pdf",
+          "sha256": "9ec8c4ca290278f6a948bc3e0b005322cbc06df98c41b67acb9ebbfeaf0ad341",
+          "page": 2,
+          "note": "Wudinna maiden estimate still in preparation at this reporting date."
+        }
+      ]
+    },
+    {
+      "project_id": "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+      "project": "Grass Patch",
+      "jurisdiction": "WA",
+      "issuer": "MRD",
+      "url": "https://mtridleymines.com.au/wp-content/uploads/2025/12/03027675.pdf",
+      "document_sha256": "73a5805561d058c30e9d0ab6ffff1563e349e9946e3f07cc765d0ac5231a03ab",
+      "page": 5,
+      "lines": [
+        28,
+        30
+      ],
+      "target": "Mia mass in tonnes and TREO in ppm (before MagREO).",
+      "fields": [
+        "tonnage_t",
+        "treo_ppm"
+      ],
+      "reference": "a74b7764e9775d954f58727710ce5a668c1e4f15352b67f7a530f4529173f4a8",
+      "scope": "RESOURCE_WINDOW",
+      "claim": {
+        "ids": [
+          "E63/1547",
+          "E63/1564",
+          "E63/2111",
+          "E63/2112"
+        ],
+        "basis": "MIA_ALIAS_CANDIDATE",
+        "pages": [
+          14
+        ]
+      },
+      "legacy_split": "holdout",
+      "independent_holdout": false,
+      "exclusion": "ALIAS_UNRESOLVED"
+    }
+  ]
+}
