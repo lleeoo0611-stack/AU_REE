@@ -67,12 +67,7 @@ def _project(s: Snapshot, spatial: gpkg.Tables) -> NetworkXStore:
             raise ValueError("Feature mapping mismatch")
         if row["dist_port_km"] is not None:
             deps = {h.deposit_id for h in s.hosts if h.project_id == p.project_id}
-            versions = [
-                v
-                for v in s.versions
-                if v.estimate.deposit_id in deps
-                and v.estimate.estimate_set_id not in s.historical_only
-            ]
+            versions = [v for v in s.versions if v.estimate.deposit_id in deps]
             hit = screen(
                 p.project_id,
                 sid,
@@ -81,6 +76,7 @@ def _project(s: Snapshot, spatial: gpkg.Tables) -> NetworkXStore:
                 Decimal(row["dist_port_km"]),
                 test_limit,
                 test_limit,
+                historical_only=s.historical_only,
             )
             if hit:
                 expected.append(hit)

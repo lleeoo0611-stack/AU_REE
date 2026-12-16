@@ -122,3 +122,24 @@ def test_review_preserves_first_decision(tmp_path):
     path.write_text(json.dumps(reviewed))
     queue_reviews(path, results)
     assert json.loads(path.read_text()) == reviewed
+
+
+def test_only_complete_unambiguous_tenure_can_displace_history():
+    project = PROJECT.model_copy(update={"aliases": ["North–River"]})
+    c = claim(label="North-River Project")
+    old = lease().model_copy(
+        update={
+            "valid_from": date(2000, 1, 1),
+            "valid_to": date(2002, 1, 1),
+            "source_layer_version": "older",
+        }
+    )
+    match = resolve([project], [c], [old, lease()], DATE)[0]
+    assert match.status == "MATCHED" and match.source_versions == ["older", "v1"]
+    for end in (None, DATE, date(2026, 8, 1)):
+        previous = old.model_copy(update={"valid_to": end})
+        assert resolve([project], [c], [previous, lease()], DATE)[0].reason == "AMBIGUOUS"
+    assert (
+        resolve([project], [claim(label="North River")], [lease()], DATE)[0].reason
+        == "NAME_CONFLICT"
+    )

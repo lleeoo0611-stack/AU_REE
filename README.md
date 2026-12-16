@@ -6,7 +6,7 @@
 
 [WA／SA 試點證據清冊](config/pilot_evidence.json)涵蓋 17 案。請搭配[逐案空間觀測](tests/evaluation/pilot_observations.json)與[真實模型實測](tests/evaluation/pilot_metrics.json)使用。研究用結果與正式 GeoPackage 分開，資料限制與重播命令收錄於[研究驗收紀錄](docs/validation.md)。
 
-[JORC 全文抽取診斷](tests/evaluation/jorc_metrics.json)另列 10 個資源量任務與 4 份跨年回歸的欄位評分。評測工具只產生候選與隔離紀錄，正式批次仍使用 Docling、OCR 和發布驗證流程。
+[JORC 全文抽取診斷](tests/evaluation/jorc_metrics.json)另列 10 個資源量任務與 4 份跨年回歸的欄位評分。[跨專案留出評測](tests/evaluation/holdout_metrics.json)另列凍結結果與事後探索。評測工具不具寫入權限。正式批次在 Docling／OCR 版面之外，另以原生全文核對來源。
 
 ## 快速開始
 
@@ -79,7 +79,7 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 ```
 
 - entry 可附 sha256。資料有邊界品位時，提供 cutoff_value、cutoff_unit、cutoff_basis。MREO 需要 mreo_definition 和 same_sample_basis。版本替代以 supersedes_id 明訂，coverage 預設為單一 resource_domain_id。限定歷史研究者設定 historical_only。
-- 系統先檢查權利與日期，核對公司到礦床的關係，再自動識別單一資源表群，依每頁格位產生 Recipe 和逐列 Job。多張候選表、非主情境或範圍不明時隔離該件。每批按清單順序處理，先列被取代的版本。
+- 系統先檢查權利與日期，核對公司到礦床的關係，再自動識別單一資源表群，依每頁格位產生 Recipe 和逐列 Job。live 允許跨頁面分列不同年度或邊界品位，須由原文唯一匹配基準日與主情境。只支援明示的 cut-off、% 或 ppm 和 TREO、TREO-CeO2 或 TREO+Y2O3。日期不唯一、同頁多情境、非主情境、掃描頁無原生文字或未解決的其他候選一律隔離。mock 維持單一表群回放，不能驗收發布。每批按清單順序處理，先列被取代的版本。
 - 透過 `--gis-root` 和 `--schedules` 一起指定先前 gis sync 的快照及礦權清單。離線重播時按 UUID、州別、名稱及相同截止時間核對。GIS 隨成功發布的文件更新。未提供時沿用基礎快照。快照變更後不沿用距離涵蓋證明，局部觀測不作正式特徵。
 - 缺少本機版面快取時傳入 `--assets` 指向已校驗的解析資產。執行環境須備妥對應 extras 和後端。離線回放使用 `--fixtures` 下的各 PDF SHA-256 子目錄，內含 route.json 及 extract.json。預設 mock 絕不發布。可參考[合成文件整合測試](tests/test_batch_pipeline.py)。
 
@@ -100,10 +100,12 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 
 ### 自動發布與稽核
 
-live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。機器判定存於 review_decisions，識別為 system:pdf-layout-v1。舊決定供歷史重播，不提供人工放行指令。
+live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。機器判定存於 review_decisions，識別為 system:pdf-layout-v2。舊決定供歷史重播，不提供人工放行指令。
 
+- 在呼叫模型前及正式發布時各從已註冊的 PDF 重建全文索引，核對分類列的逐字內容與出現次數。原生欄位解析器若能辨識該頁，也須與格位解析的欄位、單位和原值一致。未辨識出結構化候選時，仍要求逐列原文、表頭及全部發布規則通過。
+- 同一基準日的修訂不可變更邊界品位，修訂基準日不可倒退。先解析完整版本鏈，再排除 historical_only，防止已被取代的舊值重新出現在查詢中。礦權有多個版本時，只排除起訖完整、與公告所報日期至查詢日完全不相交的版本，部分重疊或日期不明時保留衝突。
 - 純掃描頁、無法對照原始文字、未報含量、來源衝突或不完整資料不自動發布。這種保守策略會犧牲召回率。驗證僅保證通過已列明的檢查，無法保證發行人原始揭露正確。
-- 每個輸出目錄的 results.json 列出 PUBLISHED、VALIDATED、DUPLICATE 或 QUARANTINED，並在有結果時列出 Recipe 路徑與雜湊。失敗寫入 review/review_queue.json，批次繼續，結束時若有隔離則回傳 1。已發布的相同輸入重跑不呼叫模型。舊快照及 historical_only 限制保留。
+- 每個輸出目錄的 results.json 列出 PUBLISHED、VALIDATED、DUPLICATE 或 QUARANTINED，並在有結果時列出 Recipe 路徑與雜湊。native_pages、native_candidates 記錄掃描頁數與原生候選列數。graph_counts 記錄正式發布時重建的節點與邊數。失敗寫入 review/review_queue.json，批次繼續，結束時若有隔離則回傳 1。已發布的相同輸入重跑不呼叫模型。舊快照及 historical_only 限制保留。
 - `validate` 與 `review` 只作檢視。若在產生候選後中斷，可執行 `./au-ree publish --candidate PATH --run data/layout`。會核對本機 live 執行紀錄與完整候選雜湊，重新通過同一套規則。資料均保留在存取受限的私有目錄。
 
 ### 既有庫與 GIS 限制

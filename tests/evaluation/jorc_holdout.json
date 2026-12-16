@@ -1,0 +1,106 @@
+{
+  "use": "RESEARCH_ONLY",
+  "baseline": "b08a8289dc257471782b08eb797a0075855ea635",
+  "projects": [
+    {
+      "project_id": "094a6c5a-c4ac-5475-bf76-cc50605f8799",
+      "project": "Nolans",
+      "issuer": "ARU",
+      "jurisdiction": "NT",
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ARU_2024.pdf",
+      "document_sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct"
+      ],
+      "target": "Indicated",
+      "scope": "RESOURCE_WINDOW",
+      "page": 15,
+      "lines": [
+        23,
+        23
+      ],
+      "reference": "536cdc6d803dce0da760f9c798a75cacb09a4a7407335b7f843285019d834dcf"
+    },
+    {
+      "project_id": "555e5339-6847-5bb9-bf50-3ae5671c622c",
+      "project": "Dubbo",
+      "issuer": "ASM",
+      "jurisdiction": "NSW",
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ASM_2024.pdf",
+      "document_sha256": "8f897b234fb6422933d4888d01d3d1cc5042188cce1703290804d08a47b5f450",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct"
+      ],
+      "target": "Measured",
+      "scope": "RESOURCE_WINDOW",
+      "page": 21,
+      "lines": [
+        8,
+        8
+      ],
+      "reference": "549a5b8f995994e05ab35b588f37c06dabedcd6450e7a7bdb157fe4f7183114c"
+    },
+    {
+      "project_id": "937eb26a-03e5-5531-bc3b-78d9c0251fd8",
+      "project": "Deep Leads – Rubble Mound – Wind Break",
+      "issuer": "ABX",
+      "jurisdiction": "TAS",
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ABX_2024.pdf",
+      "document_sha256": "21885369bd4836f16f62d51c0b3901798a84131288add0a3861dd80df0afc624",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "target": "Table 1 Indicated",
+      "scope": "RESOURCE_WINDOW",
+      "page": 6,
+      "lines": [
+        33,
+        33
+      ],
+      "reference": "ed26408ab09567f2d3868b2a5b3829730e0c711caf750c5b18d1c9e8637dd886"
+    },
+    {
+      "project_id": "c31a4d3c-138d-5588-953b-b5d4084b8c72",
+      "project": "Kangankunde",
+      "issuer": "LIN",
+      "jurisdiction": "Malawi",
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/l/ASX_LIN_2024.pdf",
+      "document_sha256": "c15ea904dc3293afa92b1e09af5b38d7fc46338079b4d0f7ffb9fb6c1af89f3d",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct"
+      ],
+      "target": "Table 1 Indicated",
+      "scope": "RESOURCE_WINDOW",
+      "page": 12,
+      "lines": [
+        42,
+        42
+      ],
+      "reference": "7f4de9ae2f898ffb8288dba3d8986dccd36f93de0c232370245712db5857184c"
+    },
+    {
+      "project_id": "d7bf90c0-7bc8-5fd4-85e5-ae06dba64524",
+      "project": "Caldeira",
+      "issuer": "MEI",
+      "jurisdiction": "Brazil",
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/ASX_MEI_2024.pdf",
+      "document_sha256": "1246204dbd18fa71167dd96fbb2019ec44e35a748c4833dd72e234b892019681",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "target": "Table 1 Total",
+      "scope": "RESOURCE_WINDOW",
+      "page": 10,
+      "lines": [
+        44,
+        44
+      ],
+      "reference": "38bc83ecac664521486041e767dfcfc8e119fa929e6b1d739b4a2f84954685b5"
+    }
+  ]
+}

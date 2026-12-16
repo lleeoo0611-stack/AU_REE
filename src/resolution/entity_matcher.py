@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Literal
+from unicodedata import normalize
 from uuid import UUID, uuid5
 
 from pydantic import Field
@@ -44,6 +45,7 @@ class Decision(StrictModel):
 
 
 def _name(label: str) -> str:
+    label = re.sub("[‐‑–—]", "-", normalize("NFC", label))
     return re.sub(r"\s+project$", "", " ".join(label.casefold().split()))
 
 
@@ -80,6 +82,20 @@ def _decide(projects: list[Project], c: Claim, leases: list[Tenement], at: date)
         t for t in leases if t.jurisdiction == c.state and t.official_tenement_number == number
     ]
     versions = [t.source_layer_version for t in candidates]
+    if len(candidates) > 1:
+        # Discard only fully dated versions wholly outside the reporting interval.
+        # An overlapping or undated title cannot be resolved by taking the latest.
+        possible = [
+            t
+            for t in candidates
+            if t.valid_from is None
+            or t.valid_to is None
+            or t.valid_from > t.valid_to
+            or not (t.valid_to < c.reported_on or t.valid_from > at)
+        ]
+        if len(possible) != 1:
+            return review("AMBIGUOUS")
+        candidates = possible
     if len(candidates) != 1:
         return review("AMBIGUOUS" if candidates else "NOT_FOUND")
     t = candidates[0]

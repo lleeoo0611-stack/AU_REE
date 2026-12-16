@@ -157,12 +157,7 @@ class NetworkXStore(GraphStore):
                 for dep in self.neighbors(pid, "HOSTS")
                 for eid in self.neighbors(dep, "HAS_ESTIMATE")
             }
-            versions = [
-                v
-                for v in s.versions
-                if v.estimate.estimate_set_id in ids
-                and v.estimate.estimate_set_id not in s.historical_only
-            ]
+            versions = [v for v in s.versions if v.estimate.estimate_set_id in ids]
             port = None
             for _, key, props in self._g.out_edges(pid, data=True):
                 if props["relation"] == "NEAR_INFRA" and props.get("eligible_for_mcda"):
@@ -170,7 +165,14 @@ class NetworkXStore(GraphStore):
                     if isinstance(site, Infrastructure) and site.infrastructure_type == "PORT":
                         port = Decimal(props["distance_km"])
             hit = screen(
-                pid, self._g.graph["snapshot_id"], versions, s.as_of, port, u_limit, th_limit
+                pid,
+                self._g.graph["snapshot_id"],
+                versions,
+                s.as_of,
+                port,
+                u_limit,
+                th_limit,
+                historical_only=s.historical_only,
             )
             if hit:
                 results.append(hit)

@@ -16,6 +16,7 @@ from extraction.discovery import discover
 from extraction.extract_resource import read_pages
 from extraction.llm_mapper import Context
 from extraction.llm_provider import Provider
+from extraction.native_scope import NativeIndex, compact, contains
 from extraction.pipeline import save
 from ingestion.intake import LocalEntry, read_json
 from ingestion.registry import Receipt, Registry
@@ -227,7 +228,20 @@ def run_batch(
             if any(v.estimate.document_id == receipt.document.document_id for v in base.versions):
                 raise ValueError("SOURCE_ALREADY_ASSIGNED")
             parse(registry, receipt.occurrence_id, run, assets)
-            jobs = discover(receipt, ctx, *read_pages(registry, receipt, run))
+            native = NativeIndex.read(registry, receipt)
+            item.update(native_pages=len(native.pages), native_candidates=len(native.rows))
+            jobs = discover(
+                receipt,
+                ctx,
+                *read_pages(registry, receipt, run),
+                native_index=native if mode == "live" else None,
+            )
+            if mode == "live" and not any(
+                c.company_id == source.company_id
+                and contains(compact(native.pages[jobs[0].page_number]), c.company_name)
+                for c in base.companies
+            ):
+                raise ValueError("PDF_SCOPE_UNCONFIRMED")
             item["jobs"] = len(jobs)
             seed = base.model_copy(deep=True)
             seed.coverage = []
@@ -264,7 +278,8 @@ def run_batch(
             )
             item["candidate_hash"] = candidate.digest
             if mode == "live":
-                repo.publish_verified(candidate, run)
+                graph = repo.publish_verified(candidate, run)
+                item["graph_counts"] = list(graph.counts)
                 base = repo.load()
                 item.update(status="PUBLISHED", snapshot_id=str(base.snapshot_id))
             else:

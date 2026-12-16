@@ -17,9 +17,22 @@ from test_geopackage import repo as repo
 from test_geopackage import sample as sample
 
 
-def document(root, s, n, *, value="1200", external=True, second=False):
+def document(
+    root,
+    s,
+    n,
+    *,
+    value="1200",
+    external=True,
+    second=False,
+    suffix="",
+    other=None,
+    omitted="",
+    spaced=False,
+):
     company, project, deposit = s.companies[n], s.projects[n], s.deposits[n]
     title = f"{company.company_name} {project.project_name} {deposit.deposit_name} Mineral Resource 2025-03-01"
+    title += suffix
     pdf = PdfWriter()
     page = pdf.add_blank_page(600, 600)
     font = DictionaryObject(
@@ -33,11 +46,21 @@ def document(root, s, n, *, value="1200", external=True, second=False):
     )
     stream = DecodedStreamObject()
     extra = "0 -20 Td (Inferred 100,000 1.2 1200) Tj" if second else ""
+    tonnes = ("Tonnes (Mt)", "100") if spaced else ("Tonnes (kt)", "100,000")
+    gap = "      " if spaced else " "
+    header = gap.join(["Category", tonnes[0], "TREO (%)", "Contained TREO (kt)"])
+    row = gap.join(["Indicated", tonnes[1], "1.2", value])
     stream.set_data(
-        f"BT /F 10 Tf 10 500 Td ({title}) Tj 0 -20 Td (Category Tonnes (kt) TREO (%) Contained TREO (kt)) Tj 0 -20 Td (Indicated 100,000 1.2 {value}) Tj {extra} ET".encode()
+        f"BT /F 10 Tf 10 500 Td ({title}) Tj 0 -20 Td ({header}) Tj 0 -20 Td ({row}) Tj {extra} {omitted} ET".encode()
     )
     page[NameObject("/Contents")] = pdf._add_object(stream)
     path = root / f"{n}.pdf"
+    if other:
+        another = pdf.add_blank_page(600, 600)
+        another[NameObject("/Resources")] = page["/Resources"]
+        data = DecodedStreamObject()
+        data.set_data(stream.get_data().replace(title.encode(), other.encode()))
+        another[NameObject("/Contents")] = pdf._add_object(data)
     pdf.write(path)
     digest = sha256(path.read_bytes()).hexdigest()
     pub = s.events[0].publication.model_dump(mode="json")
@@ -55,7 +78,7 @@ def document(root, s, n, *, value="1200", external=True, second=False):
         for j, pair in enumerate(
             [
                 ("Category", "Indicated"),
-                ("Tonnes (kt)", "100,000"),
+                tonnes,
                 ("TREO (%)", "1.2"),
                 ("Contained TREO (kt)", "1200"),
             ]
@@ -88,7 +111,13 @@ def document(root, s, n, *, value="1200", external=True, second=False):
             )
         ],
     )
-    store_layout(root / digest, layout, digest, 1)
+    if other:
+        layout["pages"]["2"] = dict(layout["pages"]["1"], page_no=2)
+        table = layout["tables"][0]
+        layout["tables"].append(
+            dict(table, self_ref="table2", prov=[dict(table["prov"][0], page_no=2)])
+        )
+    store_layout(root / digest, layout, digest, len(pdf.pages))
     store_ocr(root / digest, digest, {})
     return dict(
         entry=dict(filename=path.name, sha256=digest, publication=pub),
@@ -149,7 +178,9 @@ def sdk(monkeypatch):
                 values=[
                     dict(field=k, header=h, value=v, unit=u)
                     for k, h, v, u in [
-                        ("tonnage_mt", "Tonnes (kt)", "100,000", "kt"),
+                        ("tonnage_mt", "Tonnes (Mt)", "100", "Mt")
+                        if "Tonnes (Mt)" in kw["input"]
+                        else ("tonnage_mt", "Tonnes (kt)", "100,000", "kt"),
                         ("treo_ppm", "TREO (%)", "1.2", "%"),
                         ("contained_treo_kt", "Contained TREO (kt)", "1200", "kt"),
                     ]
@@ -381,3 +412,93 @@ def test_live_forbids_replay(tmp_path, catalog, repo, sdk):
     with pytest.raises(ValueError, match="forbids"):
         batch(tmp_path, catalog, [doc], extra=["--fixtures", str(tmp_path)])
     assert not sdk and not repo.path.exists()
+
+
+@pytest.mark.parametrize(
+    "alternate", ["2025-03-01 0.5% TREO cut-off", "2024-03-01 0.2% TREO cut-off"]
+)
+def test_select_only_verified_primary_page(tmp_path, catalog, repo, sdk, alternate):
+    doc = document(
+        tmp_path, catalog, 0, suffix=" cut-off 0.20% TREO", other="Mineral Resource " + alternate
+    )
+    doc.update(cutoff_value="0.2", cutoff_unit="%", cutoff_basis="TREO")
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["status"] == "PUBLISHED", result
+    assert result["native_pages"] == 2 and result["jobs"] == 1
+    assert result["graph_counts"] == list(repo.rebuild().counts)
+    assert sdk == ["Route", "Candidate"]
+    assert {e.page_number for e in repo.load().evidence if e.field_name == "treo_ppm"} == {1}
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        " 0.2 % TREO",
+        " cut-off 0.2% TREO-CeO2",
+        " cut-off 0.2% TREO and cut-off 0.4% TREO",
+        " cut-off 0.2% TREO + Y2O3",
+        " cut-off 0.2% TREO and 0.5% TREO",
+        " cut-off 0.2% TREO on 2024-08-18",
+    ],
+)
+def test_cutoff_requires_unique_original_declaration(tmp_path, catalog, repo, sdk, suffix):
+    doc = document(tmp_path, catalog, 0, suffix=suffix)
+    doc.update(cutoff_value="0.2", cutoff_unit="%", cutoff_basis="TREO")
+    assert batch(tmp_path, catalog, [doc])[0]["reason"] == "PDF_SCOPE_UNCONFIRMED"
+    assert not sdk and not repo.path.exists()
+
+
+def test_missing_layout_row_blocks_live(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, omitted="0 -20 Td (Inferred 100,000 1.2 1200) Tj")
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["reason"] == "PDF_ROW_MISMATCH"
+    assert not sdk and not repo.path.exists()
+
+
+@pytest.mark.parametrize("fault", ["values", "page", "unit"])
+def test_full_document_contradiction_blocks_before_model(
+    tmp_path, catalog, repo, sdk, monkeypatch, fault
+):
+    from extraction.native_resources import Observation
+
+    doc = document(tmp_path, catalog, 0, spaced=True)
+
+    def contradiction(text):
+        assert "Indicated" in text
+        return [
+            Observation(
+                2 if fault == "page" else 1,
+                3,
+                "Indicated",
+                "Mineral Resource",
+                {},
+                {
+                    "tonnage_mt": "100",
+                    "treo_pct": "2.1" if fault == "values" else "1.2",
+                    "contained_t" if fault == "unit" else "contained_kt": "1200",
+                },
+            )
+        ]
+
+    monkeypatch.setattr("extraction.native_scope.scan", contradiction)
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["native_candidates"] == 1 and result["reason"] in {
+        "NATIVE_TABLE_CONFLICT",
+        "AMBIGUOUS_RESOURCE_TABLE",
+    }
+    assert not sdk and not repo.path.exists()
+
+
+def test_same_scope_repeated_across_pages_abstains(tmp_path, catalog, repo, sdk):
+    doc = document(
+        tmp_path, catalog, 0, other="Test Ltd Example Example North Mineral Resource 2025-03-01"
+    )
+    assert batch(tmp_path, catalog, [doc])[0]["reason"] == "AMBIGUOUS_RESOURCE_TABLE"
+    assert not sdk and not repo.path.exists()
+
+
+def test_positive_native_layout_and_model_agreement(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, spaced=True)
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["native_candidates"] == 1 and result["status"] == "PUBLISHED", result
+    assert repo.audit().covered == 1

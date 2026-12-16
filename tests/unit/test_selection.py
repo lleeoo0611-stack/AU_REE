@@ -149,3 +149,23 @@ def test_total_intervals_require_complete_disjoint_partition():
     data.rows[1].tonnage_mt = Decimal("30.3")
     with pytest.raises(ValueError, match="PARTITION_CONFLICT"):
         select_as_of([data], AFTER)
+
+
+def test_revisions_cannot_rewind_or_swap_same_day_cutoff():
+    old = version(cutoff_value="200", cutoff_basis="TREO", cutoff_unit="ppm")
+    for new in (
+        version(prior=old, effective_date="2024-12-31"),
+        version(prior=old, cutoff_value="300", cutoff_basis="TREO", cutoff_unit="ppm"),
+    ):
+        with pytest.raises(ValueError, match="ESTIMATE_CONFLICT"):
+            select_as_of([new, old], AFTER)
+    revised = version(
+        prior=old,
+        effective_date="2025-04-01",
+        cutoff_value="300",
+        cutoff_basis="TREO",
+        cutoff_unit="ppm",
+    )
+    assert select_as_of([revised, old], AFTER).rows == revised.rows
+    with pytest.raises(ValueError, match="CUTOFF_MAPPING_ERROR"):
+        select_as_of([version(cutoff_value="100")], AFTER)

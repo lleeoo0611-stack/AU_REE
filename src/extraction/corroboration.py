@@ -2,10 +2,7 @@
 
 import re
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
-
-from pypdf import PdfReader
 
 from contracts.snapshot import Snapshot, config
 from ingestion.registry import Registry
@@ -16,17 +13,9 @@ from .discovery import discover
 from .extract_resource import read_pages
 from .llm_mapper import Context, _category, from_table, validate_row
 from .llm_provider import Candidate, Provider
-from .pipeline import approved_pdf
+from .native_scope import NativeIndex, compact, contains
 from .source_rows import literal_values
 from .table_parser import rebuild
-
-
-def compact(text: str) -> str:
-    return " ".join(text.casefold().split())
-
-
-def contains(text: str, term: str) -> bool:
-    return bool(re.search(r"(?<!\w)" + re.escape(compact(term)) + r"(?!\w)", text))
 
 
 def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> None:
@@ -78,31 +67,14 @@ def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> None:
         ):
             raise ValueError("LAYOUT_DIGEST_MISMATCH")
     pages, words = read_pages(registry, event, run)
-    jobs = discover(event, ctx, pages, words)
-    pdf = PdfReader(
-        BytesIO(approved_pdf(registry.raw, digest, event.publication.rights, digest)), strict=True
-    )
+    native = NativeIndex.read(registry, event)
+    jobs = discover(event, ctx, pages, words, native_index=native)
     tables = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
     proofs = {p.evidence_id: p for p in s.evidence}
     units = UnitNormalizer(config().domain)
-    texts = {n: compact(pdf.pages[n - 1].extract_text()) for n in {job.page_number for job in jobs}}
+    texts = {n: compact(native.pages[n]) for n in {job.page_number for job in jobs}}
     title = texts[jobs[0].page_number]
-    date = est.effective_date
-    if (
-        not contains(title, ctx.project)
-        or not contains(title, ctx.deposit)
-        or not any(contains(title, c.company_name) for c in issuers)
-        or not any(
-            contains(title, d)
-            for d in [date.isoformat(), f"{date.day} {date:%B %Y}", date.strftime("%d/%m/%Y")]
-        )
-        or not re.search(r"\bmineral resources?\b", title)
-        or any(
-            re.search(r"\b(?:ore reserves?|exploration target)\b", text) for text in texts.values()
-        )
-        or (ctx.cutoff is not None and not contains(title, ctx.cutoff))
-        or (ctx.cutoff is None and re.search(r"\bcut[ -]?off\b", title))
-    ):
+    if not any(contains(title, c.company_name) for c in issuers):
         raise ValueError("PDF_SCOPE_UNCONFIRMED")
     for job, row in zip(jobs, v.rows, strict=True):
         if job.table_id == "OCR" or row.contained_treo_kt is None:
