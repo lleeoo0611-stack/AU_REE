@@ -1,0 +1,471 @@
+{
+  "split": "validation",
+  "asset_manifest_sha256": "17beece73fce87aed82393157e789be87d15be5a46324ec911f2ffd67bcd8524",
+  "documents": {
+    "6173995": {
+      "sha256": "eb91c060ee92ce7e2b6a94111fa970828a478eae56a23283e9ac230ee691a0a4",
+      "pages": 41,
+      "tables": 36,
+      "linked_pages": [
+        [
+          15,
+          16
+        ],
+        [
+          16,
+          17,
+          18,
+          19
+        ],
+        [
+          19,
+          20,
+          21
+        ],
+        [
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29
+        ],
+        [
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        [
+          33,
+          34,
+          35
+        ]
+      ],
+      "routes": {
+        "1": [
+          "MISSING_TABLE"
+        ],
+        "3": [
+          "IMAGE_TABLE"
+        ],
+        "5": [
+          "IMAGE_TABLE"
+        ],
+        "6": [
+          "IMAGE_TABLE",
+          "MISSING_TABLE"
+        ],
+        "7": [
+          "IMAGE_TABLE"
+        ],
+        "8": [
+          "IMAGE_TABLE"
+        ],
+        "11": [
+          "IMAGE_TABLE"
+        ],
+        "12": [
+          "IMAGE_TABLE",
+          "MISSING_TABLE"
+        ],
+        "13": [
+          "IMAGE_TABLE"
+        ],
+        "22": [
+          "IMAGE_TABLE"
+        ],
+        "27": [
+          "IMAGE_TABLE"
+        ],
+        "37": [
+          "IMAGE_TABLE",
+          "MISSING_TABLE"
+        ],
+        "39": [
+          "IMAGE_TABLE"
+        ]
+      },
+      "footnote_blocks": 10,
+      "empty_ocr": [],
+      "probes": {},
+      "baseline": {
+        "tp": [
+          1,
+          2,
+          5,
+          6,
+          12,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "fp": [
+          3,
+          7,
+          8,
+          9,
+          10,
+          13,
+          23,
+          25,
+          28,
+          29,
+          30,
+          31
+        ],
+        "fn": []
+      },
+      "hybrid": {
+        "tp": [
+          1,
+          2,
+          5,
+          6,
+          12,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "fp": [
+          3,
+          7,
+          8,
+          9,
+          10,
+          13,
+          23,
+          25,
+          28,
+          29,
+          30,
+          31
+        ],
+        "fn": []
+      }
+    },
+    "6534161": {
+      "sha256": "ac3aa0fec2a595dd9437b80476e5d83e157e96148b8bf58fc247f5706892b8bc",
+      "pages": 13,
+      "tables": 10,
+      "linked_pages": [
+        [
+          4,
+          5
+        ],
+        [
+          9,
+          10,
+          11
+        ]
+      ],
+      "routes": {
+        "2": [
+          "IMAGE_TABLE"
+        ],
+        "3": [
+          "IMAGE_TABLE"
+        ],
+        "4": [
+          "IMAGE_TABLE"
+        ]
+      },
+      "footnote_blocks": 0,
+      "empty_ocr": [],
+      "probes": {},
+      "baseline": {
+        "tp": [],
+        "fp": [
+          5,
+          9
+        ],
+        "fn": []
+      },
+      "hybrid": {
+        "tp": [],
+        "fp": [
+          5,
+          9
+        ],
+        "fn": []
+      }
+    },
+    "7745313": {
+      "sha256": "225a2d91c716af4c79c9a2299aa5f01b739aa10311642c3b399afb7241f88501",
+      "pages": 88,
+      "tables": 51,
+      "linked_pages": [],
+      "routes": {
+        "1": [
+          "SCAN"
+        ],
+        "7": [
+          "SCAN"
+        ],
+        "15": [
+          "IMAGE_TABLE"
+        ],
+        "24": [
+          "MISSING_TABLE"
+        ],
+        "34": [
+          "SCAN"
+        ],
+        "77": [
+          "MISSING_TABLE"
+        ],
+        "78": [
+          "MISSING_TABLE"
+        ],
+        "79": [
+          "MISSING_TABLE"
+        ],
+        "86": [
+          "IMAGE_TABLE",
+          "MISSING_TABLE"
+        ],
+        "88": [
+          "SCAN"
+        ]
+      },
+      "footnote_blocks": 2,
+      "empty_ocr": [],
+      "probes": {
+        "86": {
+          "total": 14,
+          "baseline": 0,
+          "hybrid": 14
+        }
+      },
+      "baseline": {
+        "tp": [
+          4,
+          14,
+          86
+        ],
+        "fp": [
+          5,
+          18,
+          24,
+          25,
+          33,
+          67,
+          71
+        ],
+        "fn": []
+      },
+      "hybrid": {
+        "tp": [
+          4,
+          14,
+          86
+        ],
+        "fp": [
+          5,
+          18,
+          24,
+          25,
+          33,
+          67,
+          71
+        ],
+        "fn": []
+      }
+    },
+    "7754612": {
+      "sha256": "0dab8d32864b19124cf599a0f1c398646497a7e82f1f562b11d0f89322cd0471",
+      "pages": 54,
+      "tables": 66,
+      "linked_pages": [
+        [
+          47,
+          48
+        ]
+      ],
+      "routes": {
+        "7": [
+          "MISSING_TABLE"
+        ]
+      },
+      "footnote_blocks": 3,
+      "empty_ocr": [],
+      "probes": {},
+      "baseline": {
+        "tp": [
+          5,
+          9,
+          41
+        ],
+        "fp": [
+          4,
+          6,
+          7
+        ],
+        "fn": []
+      },
+      "hybrid": {
+        "tp": [
+          5,
+          9,
+          41
+        ],
+        "fp": [
+          4,
+          6,
+          7
+        ],
+        "fn": []
+      }
+    },
+    "ILU-2025": {
+      "sha256": "f78d0cf142412be89ec65a6726f898a6128cd4cf2a9f1d1a18a29500c0a11ba3",
+      "pages": 176,
+      "tables": 145,
+      "linked_pages": [
+        [
+          51,
+          52
+        ],
+        [
+          69,
+          70
+        ],
+        [
+          70,
+          71
+        ],
+        [
+          71,
+          72,
+          73
+        ],
+        [
+          73,
+          74
+        ],
+        [
+          78,
+          79,
+          80,
+          81,
+          82
+        ],
+        [
+          86,
+          87
+        ],
+        [
+          154,
+          155
+        ]
+      ],
+      "routes": {
+        "1": [
+          "SCAN"
+        ],
+        "32": [
+          "IMAGE_TABLE"
+        ],
+        "71": [
+          "GARBLED"
+        ],
+        "72": [
+          "GARBLED"
+        ],
+        "73": [
+          "GARBLED"
+        ],
+        "77": [
+          "GARBLED"
+        ],
+        "78": [
+          "GARBLED"
+        ],
+        "79": [
+          "GARBLED"
+        ],
+        "80": [
+          "GARBLED"
+        ],
+        "81": [
+          "GARBLED"
+        ],
+        "82": [
+          "GARBLED"
+        ],
+        "93": [
+          "GARBLED"
+        ],
+        "121": [
+          "MISSING_TABLE"
+        ],
+        "162": [
+          "IMAGE_TABLE"
+        ]
+      },
+      "footnote_blocks": 44,
+      "empty_ocr": [],
+      "probes": {},
+      "baseline": {
+        "tp": [
+          165,
+          167,
+          168,
+          169,
+          170
+        ],
+        "fp": [
+          109,
+          121,
+          171
+        ],
+        "fn": []
+      },
+      "hybrid": {
+        "tp": [
+          165,
+          167,
+          168,
+          169,
+          170
+        ],
+        "fp": [
+          109,
+          121,
+          171
+        ],
+        "fn": []
+      }
+    }
+  },
+  "baseline": {
+    "tp": 25,
+    "fp": 27,
+    "fn": 0,
+    "recall": 1.0,
+    "precision": 0.4807692307692308,
+    "passed": true
+  },
+  "hybrid": {
+    "tp": 25,
+    "fp": 27,
+    "fn": 0,
+    "recall": 1.0,
+    "precision": 0.4807692307692308,
+    "passed": true
+  }
+}
