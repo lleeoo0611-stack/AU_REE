@@ -9,6 +9,7 @@ from pydantic import Field, PositiveInt
 
 from domain.headers import _UNIT as _UNIT
 from domain.headers import header_field as header_field
+from domain.headers import source_units
 from ingestion.golden import Digest
 from ingestion.registry import content_id
 from schemas import EstimateSet, Evidence, MineralResource
@@ -66,7 +67,27 @@ class Record(StrictModel):
         # A change of output, model, reviewer or claimed category cannot reset the retry budget.
         return uuid5(content_id(self.sha256), f"{self.page_number}/{self.table_id}/{self.row}")
 
+    def has_resource_signal(self, page_text: str) -> bool:
+        """A contradictory OTHER route cannot silently drop a mapped resource row."""
+        return bool(
+            self.context.table_type == "MINERAL_RESOURCE"
+            and re.search(r"\b(?:mineral\s+resources?|MRE)\b", page_text, re.I)
+            and re.search(r"\bTREO\b", page_text, re.I)
+            and {"tonnage_mt", "treo_ppm"}
+            <= {header_field(c.header, self.context.oxide_basis) for c in self.cells}
+        )
+
     def prompt(self) -> dict[str, object]:
+        cells = []
+        for cell in self.cells:
+            units = source_units(cell.header, cell.text)
+            cells.append(
+                dict(
+                    cell.model_dump(mode="json"),
+                    field_hint=header_field(cell.header, self.context.oxide_basis),
+                    unit_hint=next(iter(units)) if len(units) == 1 else None,
+                )
+            )
         return dict(
             project=self.context.project,
             deposit=self.context.deposit,
@@ -77,7 +98,7 @@ class Record(StrictModel):
             table=self.table_id,
             row=self.row,
             label=self.label,
-            cells=[c.model_dump(mode="json") for c in self.cells],
+            cells=cells,
             notes=self.notes,
         )
 
@@ -101,14 +122,27 @@ def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
     """Keep only single-column cells with resolved headers. Row IDs are local to the page."""
     cells = []
     labels = []
+    required = {i for i, h in enumerate(table.headers) if header_field(h, context.oxide_basis)}
+    seen: set[int] = set()
     for c in table.cells:
-        if c.header or c.row != row or c.end_col != c.col + 1:
+        if c.header or not c.row <= row < c.end_row:
             continue
+        if c.end_col != c.col + 1 or c.end_row != c.row + 1:
+            if required.intersection(range(c.col, c.end_col)):
+                raise ValueError("INSUFFICIENT_EVIDENCE")
+            continue
+        if c.col in seen:
+            raise ValueError("HEADER_MAPPING_ERROR")
+        seen.add(c.col)
         h = table.headers[c.col]
         if _category(c.text) != "UNCLASSIFIED":
+            if c.col in required:
+                raise ValueError("SEMANTIC_AMBIGUITY")
             labels.append(c.text)
         elif h:
             cells.append(SourceCell(header=h, text=c.text, box=c.box))
+    if not required.issubset(seen):
+        raise ValueError("INSUFFICIENT_EVIDENCE")
     if len(labels) != 1:
         raise ValueError("SEMANTIC_AMBIGUITY")
     return Record(
@@ -156,8 +190,8 @@ def _resolve(record: Record, value: RawValue) -> SourceCell:
     cell = matches[0]
     if cell.method == "OCR" and not cell.box:
         raise MappingError("INSUFFICIENT_EVIDENCE", value.field)
-    units = _UNIT.findall(cell.header + " " + cell.text)
-    if set(units) != {value.unit}:
+    units = source_units(cell.header, cell.text)
+    if units != {value.unit}:
         raise MappingError("UNIT_ERROR", value.field)
     if source_number(cell, value.unit) != value.value:
         raise MappingError("INSUFFICIENT_EVIDENCE", value.field)

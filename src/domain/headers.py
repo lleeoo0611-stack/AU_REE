@@ -19,6 +19,7 @@ _UNIT = re.compile(r"(?<![a-zA-Z])(?:ppm|wt%|%|g/t|Mt|kt|t)(?![a-zA-Z])")
 _NAMES: dict[str, FieldName] = {
     "tonnes": "tonnage_mt",
     "tonnage": "tonnage_mt",
+    "mass": "tonnage_mt",
     "ore": "tonnage_mt",
     "material": "tonnage_mt",
     "mreo": "mreo_ppm",
@@ -30,9 +31,25 @@ _NAMES: dict[str, FieldName] = {
 }
 
 
+_MILLION = re.compile(r"(?<!\w)(?:M|(?i:million))[\s|]+(?=(?i:tonnes)\b)")
+_THOUSAND = re.compile(r"(?<!\w)['‘’]000[\s|]+(?=(?i:tonnes)\b)")
+
+
+def _canonical(header: str) -> str:
+    name = re.sub(r"%(?=[a-zA-Z])", "% ", normalize("NFKC", header))
+    return _THOUSAND.sub("kt ", _MILLION.sub("Mt ", name))
+
+
+def source_units(header: str, text: str = "") -> set[str]:
+    """Recognise scale words on the header only. Keep its original spelling in evidence."""
+    return set(_UNIT.findall(_canonical(header) + " " + text))
+
+
 def header_field(header: str, basis: str) -> FieldName | None:
-    name = normalize("NFKC", header)
+    name = _canonical(header)
     compact = re.sub(r"[\s|()%]+", "", _UNIT.sub("", name)).casefold()
+    if compact in {"treo", "mreo"} and source_units(header) & {"t", "kt", "Mt"}:
+        return "contained_treo_kt" if compact == "treo" else "contained_mreo_kt"
     if compact in _NAMES:
         return _NAMES[compact]
     if compact == "treo+y2o3" and re.sub(r"\s", "", basis).casefold() == compact:

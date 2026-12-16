@@ -12,7 +12,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import AwareDatetime, Field
 from pypdf import PdfReader
 
-from domain.headers import header_field
+from domain.headers import header_field, source_units
 from ingestion.local_importer import read_pdf
 from ingestion.registry import Receipt, Registry, content_id
 from schemas import (
@@ -168,10 +168,9 @@ def verify_row(
                 raise ValueError("INSUFFICIENT_EVIDENCE: conflicting source rows")
         if e.column_header:
             header = e.column_header.strip()
-            name = {"TREO t": "contained_treo_kt", "M Tonnes": "tonnage_mt"}.get(
-                header, header_field(header, row.oxide_basis)
-            )
-            if name != k:
+            name = header_field(header, row.oxide_basis)
+            stated = source_units(header)
+            if name != k or (stated and stated != {e.raw_unit}):
                 raise ValueError("INSUFFICIENT_EVIDENCE: column mismatch")
         kind = (
             "ore_mass"

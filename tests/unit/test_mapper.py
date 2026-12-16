@@ -506,3 +506,75 @@ def test_routing_whole_document_with_ocr_and_no_external_access(receipt, tmp_pat
         1: "LICENSE_RESTRICTED",
         2: "LICENSE_RESTRICTED",
     }
+
+
+def test_same_analyte_distinct_measures_reordered(record):
+    from domain.checks import treo_columns
+    from domain.headers import header_field
+    from extraction.source_rows import literal_values
+
+    cells = [
+        SourceCell(header=h, text=x)
+        for h, x in [
+            ("TREO | t", "18,000"),
+            ("M Tonnes", "1.5"),
+            ("TREO | - CeO₂ | ppm", "900"),
+            ("% TREO", "1.2"),
+        ]
+    ]
+    record.cells = cells
+    item = candidate()
+    item.values = literal_values(cells, "TREO")
+    checked = validate_row(record, item, UNITS)
+    assert checked.mass_status == "PASS"
+    assert checked.resource.contained_treo_kt == 18
+    assert checked.resource.treo_no_ce_ppm == 900
+    assert checked.evidence[1].column_header == "M Tonnes"
+    assert header_field("MREO (kt)", "TREO") == "contained_mreo_kt"
+    assert header_field("TREO + | Y2O3 (ppm)", "TREO") is None
+    assert header_field("TREO + | Y2O3 (ppm)", "TREO+Y2O3") == "treo_ppm"
+    assert treo_columns([c.header for c in cells])["treo_ppm"] == "% TREO"
+
+
+@pytest.mark.parametrize("width,height", [(2, 1), (1, 2)])
+def test_never_infer_or_omit_merged_measure(record, width, height):
+    b = Box(0, 0, 10, 10)
+    table = Table(
+        1,
+        "t",
+        b,
+        (),
+        (),
+        (
+            Cell(1, 2, 0, 1, "Indicated", False, b),
+            Cell(1, 2, 1, 2, "1", False, b),
+            Cell(1, 2, 2, 3, "100", False, b),
+            Cell(1, 1 + height, 3, 3 + width, "77", False, b),
+        ),
+        ("Class", "Tonnes Mt", "TREO ppm", "MREO ppm", "NdPr ppm"),
+        "t",
+        None,
+    )
+    with pytest.raises(ValueError, match="INSUFFICIENT_EVIDENCE"):
+        from_table(table, 1, record.context, record.sha256)
+
+
+def test_structural_resource_evidence_survives_bad_routing(record, receipt, tmp_path):
+    runner = workflow(tmp_path, candidate())
+    (tmp_path / "route.json").write_text('{"topic":"OTHER","confidence":"HIGH"}')
+    assert (
+        runner.process(receipt, record, "Table 4 Mineral Resources\nTonnes (kt) TREO (%)").status
+        == "VALIDATED"
+    )
+    assert runner.process(receipt, record, "Ore Reserve\nTonnes (kt) TREO (%)").status == "SKIPPED"
+
+
+def test_semantic_hints_do_not_replace_source_validation(record):
+    fields = record.prompt()["cells"]
+    assert fields[0]["field_hint"] == "tonnage_mt"
+    assert fields[0]["unit_hint"] == "kt"
+    conflict = SourceCell(header="TREO (%)", text="2 ppm")
+    record.cells[1] = conflict
+    assert record.prompt()["cells"][1]["unit_hint"] is None
+    with pytest.raises(ValueError, match="UNIT_ERROR"):
+        validate_row(record, candidate(), UNITS)

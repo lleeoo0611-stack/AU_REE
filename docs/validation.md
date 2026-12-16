@@ -4,6 +4,35 @@
 
 本頁集中保留各功能的證據、樣本界線與重播方式。歷次數字按當時樣本與版本解讀，示例路徑已改成功能名稱。下方為歷史紀錄，正式操作以 README 為準。
 
+## JORC 全文抽取與可信度驗證（2026-12-17）
+
+[逐案結果](../tests/evaluation/jorc_metrics.json)以資源量為評測單位。主樣本 17 案共用 14 份 PDF，其中 10 案已有資源量抽取要求。其餘 3 案是礦權，4 案是背景，不把它們計為資源量成功案例。另用 [4 份跨年回歸文件](../tests/evaluation/jorc_regression.json)檢查同專案改版，不併入主樣本。
+
+| 樣本 | 符合要求且逐值相符 | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| WA／SA 資源片段 | 9/10 | 22 | 0 | 3 | 100% | 88% | 93.62% |
+| 跨年回歸 | 4/4 | 10 | 0 | 0 | 100% | 100% | 100% |
+
+**研究判定為 PARTIAL。** 這是查詢指定的欄位與原文一致性測試，輸入仍有專案、所需欄位及目標描述，部分含表號或年度。從全文搜尋候選時不傳入參考頁碼、行號或答案。模型只接收選定來源列及其標頭，不讀標準答案。選列和模型共用版面資訊，兩者相符仍可能一起選錯列。主樣本評分核對原始文件雜湊、參考頁、行段、欄名與逐字值。歷史樣本核對參考頁及原值。拒答計入漏失，數值錯誤同時計為誤報及漏失。未窮舉每份 PDF 的所有資源頁，不能把定位率當成 KPI-01。KPI-03、04 未達 95%，KPI-02 在本樣本符合門檻，尚無按專案隔離的新盲測結果。
+
+- 先前限定來源詞值的測試有 5/10 個資源片段整列相符。本輪採 Poppler 25.03.0 解析整份原生文字，依表頭、分類、期別與單位定位，模型再從包含干擾值的原文抽取。兩輪使用相同主樣本進行開發，提示和前處理同時改動。早期試跑只傳部分欄名，導致鄰欄錯置。改為保留同列各欄名與其原值的配對後重新凍結輸出。
+- 最終兩組實驗共 13 次本機 Qwen2.5-1.5B-Instruct Q4_K_M 推論，均無須升級。開發試跑曾使用 7B 模型重抽。兩者皆限本機，無外部 API 請求。測試未涵蓋新掃描頁 OCR 或遠端模型的品質。
+- Yangibana 與 Browns Range 同時有可核對的獨立含量並通過 2% 驗算。6 案僅逐字相符。Mt Weld 的 CONTAINED REO 欄位與指定值相符，但計量基準尚待確認。Mangaroon 的 Yin 表存在不同邊際品位，表頭使用 t 而指定欄位為 kt，依原單位計算亦失衡。保留 3 個漏失，不推定單位。結果中的 checks_clear 僅用於診斷，原清冊的排除理由仍有效。正式新增 0 筆。
+- 正式抽取與快照核對採用同一表頭和單位解析器。跨列、跨欄、重複或缺漏數值格均拒收。資源量文字與已對齊的噸位及 TREO 欄位同時存在時，路由模型的 OTHER 判斷不能直接丟棄該列。正式發布仍需獨立 PDF、版本與證據驗證。以 5 份開發報告重測 KPI-07，24 筆未通過發布條件的輸入，誤入庫 0 筆。原正式庫雜湊未變。
+
+### 全文重播
+
+需有合法本機使用權、依 SHA-256 命名的原件、下節所列的模型與獨立環境。所有輸出目錄必須使用新路徑。下列 LOCAL_PYTHON 指向已安裝 llama-cpp-python 的本機直譯器。評分環境採 repo 鎖定依賴。私有 native_references.json 以 project_id 為鍵，值為原始字串欄位字典，必須符合既有 pilot_evidence.json 的 reference 雜湊。填入項目僅限原先標註的資源量記錄。原件、答案、模型回應及隔離紀錄不隨公開儲存庫發行。
+
+```bash
+export PYTHONPATH=src:tests
+E=tests/evaluation
+D=data/research
+"$LOCAL_PYTHON" "$E/vertify_jorc_retrieval.py" --mode live --local-rights-confirmed --manifest config/pilot_evidence.json --directory "$D/pdfs" --model "$D/models" --output "$D/retrieval_pilot"
+"$LOCAL_PYTHON" "$E/vertify_jorc_retrieval.py" --mode live --local-rights-confirmed --manifest "$E/jorc_regression.json" --directory "$D/pdfs" --model "$D/models" --output "$D/regression"
+uv run --offline --frozen python "$E/summarize_retrieval.py" "$D" "$D/jorc_metrics.json"
+```
+
 ## WA／SA 真實資料補強（2026-12-17，研究用）
 
 [專案與來源](../config/pilot_evidence.json)以 UUID 連回原清冊，收錄 14 份主文件及 4 份補充 PDF。使用原檔 SHA-256、PDF 頁序與 Poppler 25.03.0 的行號。每案一個指定片段，共 10 個資源片段、3 個礦權片段、4 個背景片段。多案共用一份年報，公告、簡報、季報和礦砂資料不能一概當作獨立的 JORC 稀土資源估計。原始切分僅保留作歷史索引。本次已查閱原留出組 8 案，日後獨立評測須另選未接觸的新文件。
