@@ -70,14 +70,18 @@ def _geographic(geom: BaseGeometry) -> None:
         raise ValueError("Unexpected Australian bounds or axis order")
 
 
-def area_km2(geom: BaseGeometry) -> float:
+def albers(geom: BaseGeometry) -> BaseGeometry:
     _valid(geom)
     if geom.geom_type not in ("Polygon", "MultiPolygon"):
         raise ValueError("Area requires a polygon")
     _geographic(geom)
     projected = _convert(geom, STORAGE, ALBERS)
     _valid(projected)
-    return projected.area / 1_000_000
+    return projected
+
+
+def area_km2(geom: BaseGeometry) -> float:
+    return albers(geom).area / 1_000_000
 
 
 def distance_km(a: Point, b: Point) -> float:
