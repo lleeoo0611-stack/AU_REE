@@ -62,7 +62,7 @@ class Workflow:
                 self.hold(receipt, record, "PROVIDER_ERROR")
                 return Outcome(status="REVIEW_REQUIRED")
             else:
-                if not route.keep:
+                if not route.keep and not record.has_resource_signal(page_text):
                     return Outcome(status="SKIPPED")
         result = self.extract(receipt, record)
         return Outcome(status="VALIDATED" if result else "REVIEW_REQUIRED", result=result)

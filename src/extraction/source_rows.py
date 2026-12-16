@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from statistics import median
 
+from domain.headers import source_units
+
 from .llm_mapper import _UNIT, SourceCell, _category, header_field, source_number
 from .llm_provider import RawValue
 from .ocr_router import Word
@@ -14,7 +16,7 @@ def literal_values(cells: list[SourceCell], basis: str) -> list[RawValue]:
         field = header_field(cell.header, basis)
         if field is None:
             continue
-        units = set(_UNIT.findall(cell.header + " " + cell.text))
+        units = source_units(cell.header, cell.text)
         if len(units) != 1:
             raise ValueError("UNIT_ERROR")
         unit = units.pop()

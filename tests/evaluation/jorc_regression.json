@@ -1,0 +1,46 @@
+{
+  "projects": [
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "document_sha256": "26daaba4d05f0db352a352d122af39469affa7be2620cb2e29e60781f290c8ce",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "target": "Table 1 Indicated",
+      "scope": "RESOURCE_WINDOW"
+    },
+    {
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "document_sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+      "fields": [
+        "tonnage_mt",
+        "treo_ppm"
+      ],
+      "target": "Koppamurra Indicated",
+      "scope": "RESOURCE_WINDOW"
+    },
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "document_sha256": "9025dce9611f25fd6d5ac5c7a6005614544adb60f87b489c7fc5bf1e22f50805",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_t"
+      ],
+      "target": "Table 2 Indicated",
+      "scope": "RESOURCE_WINDOW"
+    },
+    {
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "document_sha256": "a5818af310f48d8d0112ff804f25fc82a353e638436bac9e771aa24321b2589e",
+      "fields": [
+        "tonnage_mt",
+        "treo_pct",
+        "contained_t"
+      ],
+      "target": "Table 2 Indicated",
+      "scope": "RESOURCE_WINDOW"
+    }
+  ]
+}

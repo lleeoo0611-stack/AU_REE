@@ -1,0 +1,231 @@
+{
+  "use": "RESEARCH_ONLY",
+  "independent_holdout": false,
+  "published": 0,
+  "pilot": {
+    "run": {
+      "documents": 14,
+      "initial_model": "c91951d9b5cdf86d6ece9742cb0310c0e687a779f37bae4541e53defffb4227f",
+      "retry_model": "d24aa120edf9704a54eb791229d3a1ee5e38887288a8e7de15e61852f7edd4f3",
+      "manifest": "316230b56e81947b21b20b90f34f3b036ddd463ffe72b1a3d5d2504042a6ed0b",
+      "attempts": "cc329c73a80c2554db4026bf116bbd8da8d11c274c3c86838d08bef0652f8a4e"
+    },
+    "summary": {
+      "tasks": 10,
+      "located": 9,
+      "exact": 9,
+      "tp": 22,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.88,
+      "f1": 0.9361702127659575
+    },
+    "results": [
+      {
+        "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+        "document_sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      },
+      {
+        "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "document_sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+        "status": "MASS_PASS",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      },
+      {
+        "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+        "document_sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "cde736cd-50f5-4fbf-af20-3997e5a8445a",
+        "document_sha256": "eb91c060ee92ce7e2b6a94111fa970828a478eae56a23283e9ac230ee691a0a4",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+        "document_sha256": "225a2d91c716af4c79c9a2299aa5f01b739aa10311642c3b399afb7241f88501",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "5c05f7a4-a045-418c-ac59-76fc998d00f1",
+        "document_sha256": "0dab8d32864b19124cf599a0f1c398646497a7e82f1f562b11d0f89322cd0471",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+        "document_sha256": "77d5617d94ed0142fa35032306add4285f993b6d9f202990086aefedbca104e3",
+        "status": "MASS_PASS",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      },
+      {
+        "project_id": "f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+        "document_sha256": "82f9b0ffff029d0581231badaeb5dad662036b4d3987b35fbc965b0e1646303c",
+        "status": "BASIS_UNCONFIRMED",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": false,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      },
+      {
+        "project_id": "ad827842-4ab6-4a4d-b699-75095fb46ad9",
+        "document_sha256": "90e2a0a8c11bd285c8d27bc662c78f10e310cddb7f6df143c746dfbfa3a500a7",
+        "status": "CONTAINED_UNIT_CONFLICT",
+        "located": false,
+        "attempts": 0,
+        "agreement": false,
+        "checks_clear": false,
+        "expected": 3,
+        "predicted": 0,
+        "matched": 0,
+        "exact": false
+      },
+      {
+        "project_id": "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+        "document_sha256": "73a5805561d058c30e9d0ab6ffff1563e349e9946e3f07cc765d0ac5231a03ab",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      }
+    ]
+  },
+  "historical": {
+    "run": {
+      "documents": 4,
+      "initial_model": "c91951d9b5cdf86d6ece9742cb0310c0e687a779f37bae4541e53defffb4227f",
+      "retry_model": "d24aa120edf9704a54eb791229d3a1ee5e38887288a8e7de15e61852f7edd4f3",
+      "manifest": "3e7b52651461ceb526dcaa13d4caf7c5ce58b459f75d29eedc86bdb953c4e3f8",
+      "attempts": "e1f8cc400fa40b5b288be411f1e6023f8c147e1b590370d5d3b52b869f8c7b94"
+    },
+    "summary": {
+      "tasks": 4,
+      "located": 4,
+      "exact": 4,
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "results": [
+      {
+        "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+        "document_sha256": "26daaba4d05f0db352a352d122af39469affa7be2620cb2e29e60781f290c8ce",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+        "document_sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+        "status": "LITERAL_ONLY",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 2,
+        "predicted": 2,
+        "matched": 2,
+        "exact": true
+      },
+      {
+        "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "document_sha256": "9025dce9611f25fd6d5ac5c7a6005614544adb60f87b489c7fc5bf1e22f50805",
+        "status": "MASS_PASS",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      },
+      {
+        "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+        "document_sha256": "a5818af310f48d8d0112ff804f25fc82a353e638436bac9e771aa24321b2589e",
+        "status": "MASS_PASS",
+        "located": true,
+        "attempts": 1,
+        "agreement": true,
+        "checks_clear": true,
+        "expected": 3,
+        "predicted": 3,
+        "matched": 3,
+        "exact": true
+      }
+    ]
+  }
+}

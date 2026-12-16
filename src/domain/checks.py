@@ -13,6 +13,8 @@ def treo_columns(headers: Iterable[str]) -> dict[str, str]:
     """Map flattened header paths back to the actual column labels, never offsets."""
     result: dict[str, str] = {}
     for original in headers:
+        if re.fullmatch(r"(?i:(?:contained[\s|]+)?treo)[\s|(]+(?:Mt|kt|t)\)?", original.strip()):
+            continue
         label = normalize("NFKC", original).casefold()
         label = re.sub(r"[\s|()%]+|\bppm\b", "", label).replace("−", "-")
         if "treo" not in label:

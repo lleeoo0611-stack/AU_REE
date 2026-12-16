@@ -120,6 +120,9 @@ class Provider:
             "JORC row. Echo project, deposit, scenario and cutoff exactly. Copy each exact header, "
             "numeric string and source unit. Never convert, infer, approve or fill missing values. "
             "Distinguish TREO from TREO minus CeO2 and MREO grade from MREO/TREO. "
+            "Read each cell independently. Field and unit hints are advisory. Retain commas and "
+            "decimal zeros. M Tonnes means Mt, while TREO t is contained mass in tonnes. "
+            "Keep the original header with the unit abbreviation. Never use a neighbouring cell. "
             "Do not use totals as details. On retry inspect the source again."
         )
         result = self._client_factory().responses.create(
