@@ -36,11 +36,13 @@ flowchart TD
     H -->|可升級且未重試| I[高階模型一次]
     I --> H
     H -->|未解決| J[review_queue.json]
-    J -->|人工修正| H
+    J -->|來源更新後重新驗證| H
     H -->|通過| K[身分對齊與估計版本]
     L[州與聯邦授權 GIS] --> M[快照與 CRS 標準化]
     M --> K
-    K --> N[空間特徵與核可資料]
+    K --> U{原始 PDF 與格位獨立比對}
+    U -->|一致| N[空間特徵與系統驗證資料]
+    U -->|不一致或不足| J
     N --> O[(GeoPackage / SQLite)]
     O --> P[GraphStore / NetworkX]
     O --> Q[分層決策矩陣]
@@ -80,7 +82,7 @@ Phase 2 才擴展全澳、自動授權監控、原生 Cypher 引擎、完整 Ore
 3. Docling 精確表格模式保留層級表頭、合併格、頁碼、格位、單位、註腳、跨頁關係與 Table 1。Markdown／HTML 只作閱讀及模型輸入。掃描、亂碼、漏表、內嵌圖片、數字缺漏須在頁面或區塊觸發 OCR。跨頁優先重建表頭。
 4. Stage 1 尋找資源量、儲量、品位、更新、邊界品位、取樣及冶金頁。低信心保留。Stage 2 擷取原值、分類、專案、礦床、情境與證據。LLM 不判定正式數值、版本或核可狀態。驗證先查授權與證據，再查結構、語義及數學。
 5. Stage 3 只允許符合 llm.yaml 的可修正異常升級一次，保存兩次輸出並重跑所有驗證。缺證據、模型未設定或重試失敗送覆核。未授權時任何外部路由均不得啟動。原文未揭露保留缺值。預設 mock 缺夾具即失敗，禁止切到 live。
-6. 候選失敗寫 data/review/review_queue.json。以 review_id、document_id、page_number、field_name、original_value、corrected_value、error_code、validation_error_pct、escalation_attempts、status、review_reason、reviewed_at 記錄。原子替換、保留歷史、重匯去重，人工修正後重新驗證。
+6. 候選失敗寫 data/review/review_queue.json。以 review_id、document_id、page_number、field_name、original_value、corrected_value、error_code、validation_error_pct、escalation_attempts、status、review_reason、reviewed_at 記錄。原子替換、保留歷史、重匯去重，來源修正後重新驗證。人工標註僅供研究評測。新資源資料由系統驗證，無人工放行。批次依序執行清單註冊、關係解析、表群辨識、逐列抽取、獨立 PDF 比對及交易發布。僅 live 可自動發布，mock 僅產生候選。
 
 ## 4. 領域約束
 
@@ -93,7 +95,7 @@ Phase 2 才擴展全澳、自動授權監控、原生 Cypher 引擎、完整 Ore
 |INV-03|同氧化物籃子與取樣基準要求 0 ≤ MREO ≤ TREO。無法確認可比性時隔離相應指標|
 |INV-04|計算含量 kt = Mt × TREO ppm ÷ 1000。絕對差除以原始揭露含量 ≤ 0.02，先比較再捨入。超標、零分母送審。原文確實未揭露為 NOT_REPORTED，其他規則通過可保留基礎列，推算值不能自證|
 |INV-05|只在同一估計、情境與互斥完整分區中對總量。M+I 合併列不得與其明細共計。小計、總計排除，分類不全不可硬算|
-|INV-06|固定 as_of_date 與時區，published_at、effective_date 均不得晚於截止點。按當時可見的修訂、撤回及部分取代範圍選主情境，排除儲量與替代 cutoff。先以 resource_id 固定粒度再接證據與空間表。只用核可且範圍不重疊資料，情境不明送審|
+|INV-06|固定 as_of_date 與時區，published_at、effective_date 均不得晚於截止點。按當時可見的修訂、撤回及部分取代範圍選主情境，排除儲量與替代 cutoff。先以 resource_id 固定粒度再接證據與空間表。只用核可且範圍不重疊資料，情境不明隔離|
 |INV-07|MREO 比例 = Σ(T × MREO ppm) ÷ Σ(T × TREO ppm)。同涵蓋範圍與籃子，不平均列比率。部分缺值只報涵蓋度，不能外推全案|
 |INV-08|高可信度比率 = (M + I) ÷ (M + I + Inferred)，以噸位計。分母不明則缺值|
 |INV-09|保存原 CRS，7844 存幾何，9473 量面積，GRS80 測地或驗證過的局部投影量距|

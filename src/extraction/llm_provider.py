@@ -58,7 +58,7 @@ def _client() -> Any:
 
 
 class Provider:
-    """Only the separate live entry point should opt in, with the exact publication receipt."""
+    """Network requests require explicit live opt-in and the exact publication receipt."""
 
     def __init__(
         self,

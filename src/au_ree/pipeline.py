@@ -1,4 +1,4 @@
-"""Local, resumable PDF to validated candidate. Human decisions are a separate operation."""
+"""Local, resumable PDF to validated candidate. Publication independently checks the PDF."""
 
 import json
 from hashlib import sha256
@@ -33,6 +33,7 @@ class Recipe(StrictModel):
     base: Snapshot
     jobs: list[Job] = Field(min_length=1)
     coverage: list[Text] = Field(min_length=1)
+    historical_only: bool = False
 
 
 def parse(
@@ -72,6 +73,10 @@ def run_pipeline(
     output: Path,
     assets: Path | None = None,
     fixtures: Path | None = None,
+    *,
+    mode: Literal["mock", "live"] = "mock",
+    escalation: str | None = None,
+    model: str | None = None,
 ) -> Snapshot:
     recipe = Recipe.model_validate_json(json.dumps(read_json(recipe_path)))
     registry = Registry(repo.root)
@@ -84,9 +89,17 @@ def run_pipeline(
     if receipt not in s.events:
         s.events.append(receipt)
     cfg = load_config()
+    if mode == "live" and fixtures:
+        raise ValueError("Live mode forbids mock fixtures")
+    if model:
+        if mode != "live" or not model.strip() or model == "mock":
+            raise ValueError("INVALID_LIVE_MODEL")
+        cfg.llm.llm.routing.model = cfg.llm.llm.extraction.model = model
+    if escalation:
+        cfg.llm.llm.escalation.model = escalation
     if fixtures:
         cfg.llm.llm.offline.fixtures_path = str(fixtures)
-    workflow = Workflow(Provider(cfg.llm.llm, mode="mock"), UnitNormalizer(cfg.domain), repo.queue)
+    workflow = Workflow(Provider(cfg.llm.llm, mode=mode), UnitNormalizer(cfg.domain), repo.queue)
     ctx = recipe.jobs[0].context
     est = ctx.estimate.model_copy(deep=True)
     if ctx.table_type != "MINERAL_RESOURCE" or not any(
@@ -112,6 +125,8 @@ def run_pipeline(
         s.evidence.extend(result.evidence)
         s.missing[result.resource.resource_id] = result.missing
     s.versions.append(v)
+    if recipe.historical_only:
+        s.historical_only.append(est.estimate_set_id)
     folder = run / receipt.document.sha256
     for name in ("layout", "ocr"):
         s.sources[f"{receipt.document.sha256}/{name}"] = sha256(
@@ -133,7 +148,8 @@ def run_pipeline(
                     source=receipt.document.sha256,
                     recipe=sha256(recipe_path.read_bytes()).hexdigest(),
                     layout=stage,
-                    mode="mock",
+                    mode=mode,
+                    model=cfg.llm.llm.extraction.model if mode == "live" else "mock",
                     candidate=s.digest,
                     status="VALIDATED",
                 )

@@ -1,0 +1,383 @@
+"""Registered synthetic PDFs, real parser caches and a socket-free Responses double."""
+
+import json
+import sqlite3
+from hashlib import sha256
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+from au_ree.cli import main
+from extraction.llm_provider import Provider
+from extraction.pipeline import store_layout, store_ocr
+from test_geopackage import repo as repo
+from test_geopackage import sample as sample
+
+
+def document(root, s, n, *, value="1200", external=True, second=False):
+    company, project, deposit = s.companies[n], s.projects[n], s.deposits[n]
+    title = f"{company.company_name} {project.project_name} {deposit.deposit_name} Mineral Resource 2025-03-01"
+    pdf = PdfWriter()
+    page = pdf.add_blank_page(600, 600)
+    font = DictionaryObject(
+        {
+            NameObject("/" + k): NameObject("/" + v)
+            for k, v in dict(Type="Font", Subtype="Type1", BaseFont="Helvetica").items()
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F"): font})}
+    )
+    stream = DecodedStreamObject()
+    extra = "0 -20 Td (Inferred 100,000 1.2 1200) Tj" if second else ""
+    stream.set_data(
+        f"BT /F 10 Tf 10 500 Td ({title}) Tj 0 -20 Td (Category Tonnes (kt) TREO (%) Contained TREO (kt)) Tj 0 -20 Td (Indicated 100,000 1.2 {value}) Tj {extra} ET".encode()
+    )
+    page[NameObject("/Contents")] = pdf._add_object(stream)
+    path = root / f"{n}.pdf"
+    pdf.write(path)
+    digest = sha256(path.read_bytes()).hexdigest()
+    pub = s.events[0].publication.model_dump(mode="json")
+    pub.update(event_key=f"doc-{n}", title=title)
+    pub["rights"]["external_llm_allowed"] = external
+    grid = [
+        dict(
+            text=text,
+            column_header=i == 0,
+            start_row_offset_idx=i,
+            end_row_offset_idx=i + 1,
+            start_col_offset_idx=j,
+            end_col_offset_idx=j + 1,
+        )
+        for j, pair in enumerate(
+            [
+                ("Category", "Indicated"),
+                ("Tonnes (kt)", "100,000"),
+                ("TREO (%)", "1.2"),
+                ("Contained TREO (kt)", "1200"),
+            ]
+        )
+        for i, text in enumerate(pair)
+    ]
+    if second:
+        grid.extend(
+            [
+                dict(
+                    c,
+                    start_row_offset_idx=2,
+                    end_row_offset_idx=3,
+                    text="Inferred" if c["text"] == "Indicated" else c["text"],
+                )
+                for c in grid
+                if not c["column_header"]
+            ]
+        )
+    layout = dict(
+        origin={"binary_hash": int(digest[-16:], 16)},
+        pages={"1": dict(page_no=1, size=dict(width=600, height=600))},
+        texts=[],
+        pictures=[],
+        tables=[
+            dict(
+                self_ref="table1",
+                prov=[dict(page_no=1, bbox=dict(l=0, t=0, r=600, b=120, coord_origin="TOPLEFT"))],
+                data=dict(num_rows=3 if second else 2, num_cols=4, table_cells=grid),
+            )
+        ],
+    )
+    store_layout(root / digest, layout, digest, 1)
+    store_ocr(root / digest, digest, {})
+    return dict(
+        entry=dict(filename=path.name, sha256=digest, publication=pub),
+        company_id=str(company.company_id),
+        effective_date="2025-03-01",
+        scenario_id="base",
+        is_primary_scenario=True,
+        resource_domain_id="A",
+        oxide_basis="TREO",
+    )
+
+
+@pytest.fixture
+def catalog(sample):
+    sample.versions.clear()
+    sample.coverage.clear()
+    sample.evidence = sample.evidence[-1:]
+    sample.deposits[0].deposit_name = sample.evidence[0].raw_value = "Example North"
+    company = sample.companies[0].model_copy(
+        update=dict(company_id=uuid4(), company_name="Other Ltd")
+    )
+    project = sample.projects[0].model_copy(update=dict(project_id=uuid4(), project_name="Other"))
+    deposit = sample.deposits[0].model_copy(
+        update=dict(deposit_id=uuid4(), deposit_name="Other South")
+    )
+    sample.companies.append(company)
+    sample.projects.append(project)
+    sample.deposits.append(deposit)
+    sample.owns.append(
+        sample.owns[0].model_copy(
+            update=dict(company_id=company.company_id, project_id=project.project_id)
+        )
+    )
+    sample.hosts.append(
+        sample.hosts[0].model_copy(
+            update=dict(project_id=project.project_id, deposit_id=deposit.deposit_id)
+        )
+    )
+    return sample
+
+
+@pytest.fixture
+def sdk(monkeypatch):
+    calls = []
+
+    def respond(**kw):
+        assert kw["store"] is False and kw["text"]["format"]["strict"]
+        name = kw["text"]["format"]["name"]
+        calls.append(name)
+        data = dict(topic="RESOURCE", confidence="HIGH")
+        if name == "Candidate":
+            prompt = json.loads(kw["input"])
+            data = {
+                k: prompt[k] for k in ("project", "deposit", "scenario", "cutoff", "table_type")
+            }
+            data.update(
+                category=prompt["label"].upper(),
+                values=[
+                    dict(field=k, header=h, value=v, unit=u)
+                    for k, h, v, u in [
+                        ("tonnage_mt", "Tonnes (kt)", "100,000", "kt"),
+                        ("treo_ppm", "TREO (%)", "1.2", "%"),
+                        ("contained_treo_kt", "Contained TREO (kt)", "1200", "kt"),
+                    ]
+                ],
+            )
+        return SimpleNamespace(status="completed", output_text=json.dumps(data))
+
+    original = Provider.__init__
+
+    def init(self, *args, **kwargs):
+        original(
+            self,
+            *args,
+            **kwargs,
+            client_factory=lambda: SimpleNamespace(responses=SimpleNamespace(create=respond)),
+        )
+
+    monkeypatch.setattr(Provider, "__init__", init)
+    return calls
+
+
+def batch(root, s, docs, mode="live", extra=()):
+    manifest = root / "manifest.json"
+    manifest.write_text(json.dumps(dict(base=s.model_dump(mode="json"), documents=docs)))
+    argv = [
+        "batch",
+        "--root",
+        str(root),
+        "--manifest",
+        str(manifest),
+        "--run",
+        str(root),
+        "--directory",
+        str(root),
+        "--output",
+        str(root / "batch"),
+        "--mode",
+        mode,
+        *extra,
+    ]
+    try:
+        main(argv)
+    except SystemExit as e:
+        assert e.code == 1
+    return json.loads((root / "batch" / "results.json").read_text())["results"]
+
+
+def test_batch_live_isolated_and_repeatable(tmp_path, catalog, repo, sdk):
+    a, b = [document(tmp_path, catalog, i) for i in (0, 1)]
+    bad = dict(a, entry=dict(a["entry"], filename="missing.pdf"))
+    docs = [a, bad, b, a]
+    results = batch(tmp_path, catalog, docs)
+    assert [r["status"] for r in results] == ["PUBLISHED", "QUARANTINED", "PUBLISHED", "DUPLICATE"]
+    assert len(list((tmp_path / "batch").glob("*/recipe.json"))) == 2
+    assert repo.audit().covered == 2
+    assert len(repo.load().tenements) == 1
+    assert not repo.load().coverage
+    with sqlite3.connect(repo.path) as db:
+        assert all(
+            json.loads(r[0])["reviewer"].startswith("system:")
+            for r in db.execute("SELECT payload FROM review_decisions")
+        )
+    assert sdk == ["Route", "Candidate"] * 2
+    digest = repo.load().digest
+    batch(tmp_path, catalog, docs)
+    assert repo.load().digest == digest and len(sdk) == 4
+
+
+def test_original_pdf_disagreement_blocks_publication(tmp_path, catalog, repo, sdk):
+    result = batch(tmp_path, catalog, [document(tmp_path, catalog, 0, value="999")])[0]
+    assert result["status"] == "QUARANTINED" and repo.queue.path.exists()
+    assert not repo.path.exists()
+
+
+def test_rights_before_client(tmp_path, catalog, repo, sdk):
+    result = batch(tmp_path, catalog, [document(tmp_path, catalog, 0, external=False)])[0]
+    assert result["status"] == "QUARANTINED" and not sdk and not repo.path.exists()
+
+
+def test_mock_never_publishes(tmp_path, catalog, repo, sdk):
+    result = batch(tmp_path, catalog, [document(tmp_path, catalog, 0)], "mock")[0]
+    assert result["status"] == "VALIDATED" and not sdk and not repo.path.exists()
+
+
+@pytest.mark.parametrize("cmd", ["approve", "reject"])
+def test_no_manual_override(cmd):
+    with pytest.raises(SystemExit) as exc:
+        main([cmd, "--help"])
+    assert exc.value.code == 2
+
+
+def test_gis_replay_and_historical_scope(tmp_path, catalog, repo, sdk, monkeypatch):
+    from au_ree import batch as module
+
+    gis = catalog.model_copy(deep=True)
+    gis.sources["WA_port"] = "e" * 64
+    catalog.tenements = []
+    catalog.covers = []
+    catalog.infrastructure = []
+    monkeypatch.setattr(module, "replay", lambda root, schedules: gis)
+    doc = document(tmp_path, catalog, 0)
+    doc["historical_only"] = True
+    result = batch(tmp_path, catalog, [doc], extra=["--gis-root", "gis", "--schedules", "claims"])[
+        0
+    ]
+    assert result["status"] == "PUBLISHED"
+    stored = repo.load()
+    assert stored.covers == gis.covers and stored.tenements == gis.tenements
+    assert stored.infrastructure == gis.infrastructure and stored.coverage == []
+    assert stored.historical_only == [stored.versions[0].estimate.estimate_set_id]
+    assert repo.audit().covered == 1
+    main(["audit", "--root", str(tmp_path)])
+    stored.historical_only = []
+    with pytest.raises(ValueError, match="HISTORY_CONFLICT"):
+        repo.publish_verified(stored, tmp_path)
+
+
+def test_gis_conflicts(catalog):
+    from datetime import timedelta
+
+    from au_ree.batch import spatial_base
+
+    gis = catalog.model_copy(deep=True)
+    gis.projects[0].state = "SA"
+    with pytest.raises(ValueError, match="GIS_PROJECT_CONFLICT"):
+        spatial_base(catalog, gis)
+    gis.as_of += timedelta(days=1)
+    with pytest.raises(ValueError, match="GIS_CUTOFF_MISMATCH"):
+        spatial_base(catalog, gis)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"is_primary_scenario": False},
+        {"project_id": str(uuid4())},
+        {"effective_date": "2027-01-01"},
+    ],
+)
+def test_invalid_context_never_sent(tmp_path, catalog, repo, sdk, change):
+    doc = document(tmp_path, catalog, 0)
+    assert batch(tmp_path, catalog, [doc | change])[0]["status"] == "QUARANTINED"
+    assert not sdk and not repo.path.exists()
+
+
+def test_cannot_relabel_same_source_as_separate_domain(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0)
+    results = batch(tmp_path, catalog, [doc, doc | dict(resource_domain_id="B")])
+    assert [r["status"] for r in results] == ["PUBLISHED", "QUARANTINED"]
+    assert repo.audit().resources == 1 and len(sdk) == 2
+
+
+def test_mock_on_licensed_source_cannot_be_published(tmp_path, catalog, repo, sdk):
+    batch(tmp_path, catalog, [document(tmp_path, catalog, 0)], "mock")
+    (path,) = (tmp_path / "batch").glob("*/candidate.json")
+    with pytest.raises(ValueError, match="UNVERIFIED_EXTRACTION"):
+        main(["publish", "--candidate", str(path), "--root", str(tmp_path), "--run", str(tmp_path)])
+    assert not sdk and not repo.path.exists()
+
+
+def test_wrong_date_and_numeric_prefix(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, value="1200.888")
+    results = batch(tmp_path, catalog, [doc, doc | dict(effective_date="2024-10-10")])
+    assert [r["reason"] for r in results] == ["PDF_ROW_MISMATCH", "PDF_SCOPE_UNCONFIRMED"]
+    assert not repo.path.exists()
+
+
+def test_existing_gis_can_take_new_catalog_and_document(tmp_path, catalog, repo, sdk):
+    gis = catalog.model_copy(deep=True)
+    gis.companies = []
+    gis.owns = []
+    gis.events = []
+    gis.evidence = []
+    gis.deposits = []
+    gis.hosts = []
+    repo.publish(gis)
+    result = batch(tmp_path, catalog, [document(tmp_path, catalog, 0)])[0]
+    assert result["status"] == "PUBLISHED"
+    assert repo.load().covers == gis.covers
+    assert repo.load(gis.snapshot_id) == gis
+
+
+def test_ambiguous_tables_isolated_before_model(tmp_path, catalog, repo, sdk):
+    from extraction.pipeline import store_layout, store_ocr
+
+    doc = document(tmp_path, catalog, 0)
+    folder = tmp_path / doc["entry"]["sha256"]
+    layout = json.loads((folder / "layout.json").read_text())
+    layout["tables"].append(dict(layout["tables"][0], self_ref="table2"))
+    folder.rename(tmp_path / "original")
+    store_layout(folder, layout, folder.name, 1)
+    store_ocr(folder, folder.name, {})
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["reason"] == "AMBIGUOUS_RESOURCE_TABLE"
+    assert not sdk and not repo.path.exists()
+
+
+def test_live_rejects_modified_candidate(tmp_path, catalog, repo, sdk, monkeypatch):
+    from contracts.snapshot import Snapshot
+
+    with monkeypatch.context() as patch:
+
+        def interrupt(*args):
+            raise RuntimeError("stop")
+
+        patch.setattr("storage.repository.Repository.publish_verified", interrupt)
+        batch(tmp_path, catalog, [document(tmp_path, catalog, 0)])
+    (candidate_path,) = (tmp_path / "batch").glob("*/candidate.json")
+    candidate = Snapshot.model_validate_json(candidate_path.read_bytes())
+    candidate.versions[0].coverage = ["unverified"]
+    with pytest.raises(ValueError, match="UNVERIFIED_EXTRACTION"):
+        repo.publish_verified(candidate, tmp_path)
+    assert not repo.path.exists()
+    repo.publish_verified(candidate_path.read_bytes(), tmp_path)
+    assert repo.audit().covered == 1
+
+
+def test_all_rows_and_model_override(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, second=True)
+    result = batch(tmp_path, catalog, [doc], extra=["--model", "offline-double"])[0]
+    assert result["status"] == "PUBLISHED" and result["jobs"] == 2
+    s = repo.load()
+    assert [r.category for r in s.versions[0].rows] == ["INDICATED", "INFERRED"]
+    assert {e.model_id for e in s.evidence if e.field_name == "tonnage_mt"} == {"offline-double"}
+
+
+def test_live_forbids_replay(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0)
+    with pytest.raises(ValueError, match="forbids"):
+        batch(tmp_path, catalog, [doc], extra=["--fixtures", str(tmp_path)])
+    assert not sdk and not repo.path.exists()

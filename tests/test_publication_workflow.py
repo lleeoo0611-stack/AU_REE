@@ -7,17 +7,14 @@ import pytest
 
 from contracts.snapshot import Snapshot
 from gis.coverage import attest
-from storage.approval import decisions
 from storage.migrations import CURRENT
-from test_geopackage import LIMITS
+from test_geopackage import LIMITS, legacy_history
 from test_geopackage import repo as repo
 from test_geopackage import sample as sample
 
 
 def review(repo, s, choice="APPROVED"):
-    return repo.decide(
-        s, expected_hash=s.digest, reviewer="fixture", reason="independent check", decision=choice
-    )
+    legacy_history(repo, s, choice)
 
 
 def test_unverified_distances_are_observations_only(repo, sample):
@@ -53,18 +50,18 @@ def test_historical_approval_only(repo, sample):
     assert not repo.query_projects(**LIMITS)
 
 
-def test_explicit_reviewer_rejection_and_stale_hash(repo, sample):
+def test_legacy_rejection_and_stale_hash(repo, sample):
     with pytest.raises(ValueError, match="APPROVAL_REQUIRED"):
         repo.publish(sample)
-    with pytest.raises(ValueError, match="STALE"):
-        repo.decide(
-            sample, expected_hash="0" * 64, reviewer="fixture", reason="test", decision="APPROVED"
-        )
+    assert not hasattr(repo, "decide")
     review(repo, sample)
+    repo.prior_decisions()[0].candidate_hash = "0" * 64
+    with pytest.raises(ValueError, match="APPROVAL_REQUIRED"):
+        repo.publish(sample)
     review(repo, sample, "REJECTED")
     with pytest.raises(ValueError, match="APPROVAL_REQUIRED"):
         repo.publish(sample)
-    assert len(decisions(repo.root)) == 2
+    assert len(repo.prior_decisions()) == 2
     review(repo, sample)
     sample.evidence[0].raw_value = "100.000"
     with pytest.raises(ValueError, match="APPROVAL_REQUIRED"):
@@ -191,23 +188,12 @@ def test_pipeline_approval_boundary_and_resume(repo, sample, tmp_path):
     assert not repo.path.exists()
     target = [*common, "--candidate", str(out)]
     main(["validate", *target])
-    with pytest.raises(ValueError, match="APPROVAL_REQUIRED"):
-        main(["publish", *target])
-    main(
-        [
-            "approve",
-            *target,
-            "--reviewer",
-            "fixture",
-            "--reason",
-            "test",
-            "--expected-hash",
-            candidate.digest,
-        ]
-    )
-    main(["publish", *target])
-    main(["audit", *common])
-    assert repo.audit().covered == 1
+    with pytest.raises(ValueError, match="UNVERIFIED_EXTRACTION"):
+        main(["publish", *target, "--run", str(tmp_path)])
+    assert not repo.path.exists()
+    main(["review", *target])
+    assert not hasattr(repo, "decide")
+    assert repo.queue.path.is_file()
 
 
 def test_legacy_migration_with_rollback(repo, monkeypatch):

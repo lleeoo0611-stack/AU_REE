@@ -1,11 +1,9 @@
-"""Local human decisions. Only the latest decision for the exact estimate may promote it."""
+"""Machine verification receipts, compatible with archived decisions."""
 
 import json
-import os
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -90,40 +88,22 @@ def decisions(root: Path) -> list[ReviewDecision]:
     )
 
 
-def record(
-    root: Path, s: Snapshot, reviewer: str, reason: str, decision: Choice, targets: set[UUID]
-) -> list[ReviewDecision]:
-    log = decisions(root)
-    batch = [
-        ReviewDecision(
-            decision_id=uuid4(),
-            estimate_set_id=v.estimate.estimate_set_id,
-            resources={r.resource_id: r.evidence_ids for r in v.rows},
-            reviewer=reviewer,
-            reason=reason,
-            decision=decision,
-            reviewed_at=datetime.now(UTC),
-            candidate_hash=fingerprint(s, v),
-            rule_version=rules(),
-            historical_only=v.estimate.estimate_set_id in s.historical_only,
-        )
-        for v in s.versions
-        if v.estimate.estimate_set_id in targets
-    ]
-    if not batch or len(batch) != len(targets):
-        raise ValueError("Invalid review selection")
-    path = _path(root)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        try:
-            f.write(TypeAdapter(list[ReviewDecision]).dump_json(log + batch, indent=2))
-            f.flush()
-            os.fsync(f.fileno())
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
-    return batch
+def machine_decision(s: Snapshot, v: Version, root: Path, run: Path) -> ReviewDecision:
+    from extraction.corroboration import corroborate
+
+    corroborate(s, v, root, run)
+    return ReviewDecision(
+        decision_id=uuid4(),
+        estimate_set_id=v.estimate.estimate_set_id,
+        resources={r.resource_id: r.evidence_ids for r in v.rows},
+        reviewer="system:pdf-layout-v1",
+        reason="Registered PDF text, layout, units, mass and lineage agree",
+        decision="APPROVED",
+        reviewed_at=datetime.now(UTC),
+        candidate_hash=fingerprint(s, v),
+        rule_version=rules(),
+        historical_only=v.estimate.estimate_set_id in s.historical_only,
+    )
 
 
 def verify_decisions(

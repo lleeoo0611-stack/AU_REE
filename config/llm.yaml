@@ -1,6 +1,6 @@
 version: "3.1"
 llm:
-  # 預設測試一律使用固定回放。只有獨立評測命令能明確選用 live。
+  # 預設測試一律使用固定回放。只有明確選用 live 的批次與獨立抽取命令可連線。
   mode: mock
   offline:
     provider: mock

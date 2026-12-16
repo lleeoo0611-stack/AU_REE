@@ -22,7 +22,7 @@ from graph.queries import ProjectHit, screen
 from validation.review_queue import Review, ReviewQueue
 
 from . import geopackage as gpkg
-from .approval import Choice, ReviewDecision, approved_copy, decisions, record, verify_decisions
+from .approval import ReviewDecision, approved_copy, decisions, machine_decision, verify_decisions
 from .migrations import CURRENT, revision
 from .schema import initialize
 from .snapshot import Snapshot, validate
@@ -179,37 +179,25 @@ class Repository:
             self._publish(s, migrating=True)
             return True
 
-    def decide(
-        self,
-        candidate: Snapshot,
-        *,
-        expected_hash: str,
-        reviewer: str,
-        reason: str,
-        decision: Choice,
-        estimate_ids: set[UUID] | None = None,
-    ) -> list[ReviewDecision]:
-        with self._lock():
-            if expected_hash != candidate.digest:
-                raise ValueError("STALE_CANDIDATE")
-            s = approved_copy(candidate)
-            if decision == "APPROVED":
-                validate(s, self.root)
-                verified(s)
-            targets = (
-                {v.estimate.estimate_set_id for v in s.versions}
-                if estimate_ids is None
-                else estimate_ids
-            )
-            return record(self.root, s, reviewer, reason, decision, targets)
+    def prior_decisions(self) -> list[ReviewDecision]:
+        if not self.path.exists():
+            return []
+        with closing(_connect(self.path)) as db:
+            if revision(db) == 1:
+                old_ids = {v.estimate.estimate_set_id for v in self.load().versions}
+                return [item for item in decisions(self.root) if item.estimate_set_id in old_ids]
+            return [
+                ReviewDecision.model_validate_json(r[0])
+                for r in db.execute("SELECT payload FROM review_decisions")
+            ]
 
-    def publish_reviewed(self, candidate: Snapshot | bytes) -> NetworkXStore:
-        return self._accept(candidate, reviewed=True)
+    def publish_verified(self, candidate: Snapshot | bytes, run: Path) -> NetworkXStore:
+        return self._accept(candidate, run=run)
 
     def publish(self, candidate: Snapshot | str | bytes) -> NetworkXStore:
-        return self._accept(candidate, reviewed=False)
+        return self._accept(candidate, run=None)
 
-    def _accept(self, candidate: Snapshot | str | bytes, *, reviewed: bool) -> NetworkXStore:
+    def _accept(self, candidate: Snapshot | str | bytes, *, run: Path | None) -> NetworkXStore:
         raw = (
             candidate.model_dump_json().encode()
             if isinstance(candidate, Snapshot)
@@ -222,12 +210,13 @@ class Repository:
         s = None
         try:
             s = Snapshot.model_validate_json(raw)
-            if reviewed:
+            candidate_hash = s.digest
+            if run is not None:
                 s = approved_copy(s)
             validate(s, self.root)
             verified(s)
             with self._lock():
-                return self._publish(s)
+                return self._publish(s, run=run, candidate_hash=candidate_hash)
         except (
             ValueError,
             sqlite3.IntegrityError,
@@ -264,11 +253,39 @@ class Repository:
                 )
             raise
 
-    def _publish(self, s: Snapshot, *, migrating: bool = False) -> NetworkXStore:
+    def _publish(
+        self,
+        s: Snapshot,
+        *,
+        migrating: bool = False,
+        run: Path | None = None,
+        candidate_hash: str | None = None,
+    ) -> NetworkXStore:
         old = self.load() if self.path.exists() else None
         if old:
             s.preserves(old)
-        reviews = verify_decisions(s, decisions(self.root), current=True)
+        prior = self.prior_decisions()
+        known = {d.estimate_set_id for d in prior}
+        if run is not None:
+            blocked = {d.estimate_set_id for d in decisions(self.root) if d.decision == "REJECTED"}
+            for v in s.versions:
+                key = v.estimate.estimate_set_id
+                if key not in known:
+                    if key in blocked:
+                        raise ValueError("PREVIOUSLY_REJECTED")
+                    log = self.root / "review" / "pipeline.jsonl"
+                    if not log.exists():
+                        raise ValueError("UNVERIFIED_EXTRACTION")
+                    with log.open() as receipts:
+                        if not any(
+                            row.get("mode") == "live"
+                            and row.get("candidate") == candidate_hash
+                            and row.get("status") == "VALIDATED"
+                            for row in map(json.loads, receipts)
+                        ):
+                            raise ValueError("UNVERIFIED_EXTRACTION")
+                    prior.append(machine_decision(s, v, self.root, run))
+        reviews = verify_decisions(s, prior, current=True)
         if old and s.digest == old.digest and not migrating:
             with closing(_connect(self.path)) as db:
                 if revision(db) == CURRENT:
