@@ -91,13 +91,13 @@ def decisions(root: Path) -> list[ReviewDecision]:
 def machine_decision(s: Snapshot, v: Version, root: Path, run: Path) -> ReviewDecision:
     from extraction.corroboration import corroborate
 
-    corroborate(s, v, root, run)
+    readings = corroborate(s, v, root, run)
     return ReviewDecision(
         decision_id=uuid4(),
         estimate_set_id=v.estimate.estimate_set_id,
         resources={r.resource_id: r.evidence_ids for r in v.rows},
-        reviewer="system:pdf-layout-v2",
-        reason="Registered PDF scope, row inventory, layout, units, mass and lineage agree",
+        reviewer="system:pdf-layout-semantics",
+        reason=f"PDF scope, rows, layout, units, mass and lineage agree, readings_sha256={readings}",
         decision="APPROVED",
         reviewed_at=datetime.now(UTC),
         candidate_hash=fingerprint(s, v),

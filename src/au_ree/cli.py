@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> None:
         "pipeline",
         "migrate",
         "audit",
+        "versions",
         "graph",
     ):
         p = commands.add_parser(cmd)
@@ -113,6 +114,15 @@ def main(argv: list[str] | None = None) -> None:
         result = parse(Registry(a.root), a.occurrence, a.run, a.assets)
     elif a.cmd == "migrate":
         result = {"migrated": repo.migrate()}
+    elif a.cmd == "versions":
+        from validation.selection import explain_selection
+
+        current = repo.load()
+        result = dict(
+            snapshot_id=current.snapshot_id,
+            as_of=current.as_of,
+            versions=explain_selection(current.versions, current.as_of, current.historical_only),
+        )
     elif a.cmd == "audit":
         audit = repo.audit(frozenset(a.known_failure))
         result = {**asdict(audit), "coverage": audit.coverage}

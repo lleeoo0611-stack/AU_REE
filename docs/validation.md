@@ -129,6 +129,57 @@ PYTHONPATH=src:tests uv run --offline --frozen python tests/evaluation/vertify_t
   --native-output "$D/text" --output "$D/semantic_metrics.json"
 ```
 
+### P5.7　影像證據、版本選取與獨立驗證
+
+**結論。** 工程檢查通過，跨專案抽取未達標。凍結讀取器在新澳洲樣本命中 0／16 列、0／32 欄。沒有新增正式資源量，也未改寫舊版統計。
+
+#### 原頁影像回歸
+
+[重播工具](../tests/evaluation/vertify_image_evidence.py)使用既有五份澳洲驗證件共 372 頁，重讀已核對 SHA-256 的 PDF、全頁版面及 PaddleOCR 證據。對帶 OCR 數字證據的頁面另用 Poppler 25.03.0 灰階渲染和 Tesseract 5.5.0 英文整頁辨識。兩套引擎共用原始頁，錯誤可能相關。信心門檻與框配對方法見 [操作說明](../README.md)。
+
+- [影像結果](../tests/evaluation/image_evidence_metrics.json)僅 Splinter Rock 第 86 頁有可核對的 OCR 候選。14 格字面一致，13 格通過圖框及雙引擎信心門檻，6／7 列兩格均通過，另 1 列的噸位讀值信心不足。各列原有的無文字行號問題都保留。這是已知頁面的開發回歸，無法推估掃描報告整體準確率。
+- 兩個 Python 版本的統計與核對指紋相同。公開檔不含原件、OCR 字串、影像或字框。私有匯出與正式發布維持分離。
+
+#### 新澳洲文件的獨立抽取測試
+
+[封存清單、公開來源及逐格指紋](../tests/evaluation/australian_transfer_set.json)記錄上一版 [d26e876](https://github.com/lleeoo0611-stack/AU_REE/commit/d26e8761db2f2c3f49fbf47ab3a6ef7c3fd46e8e) 讀取器與規則雜湊。以發行人、專案 UUID、名稱、已知別名和 PDF 雜湊排查試點及舊評測重疊。按公告標題與公開可得性取樣。先選定三份，稍後另取得一份西澳補充件。兩批分列，也提供合計。標註依原表上下文與 Poppler 實體行製作，於查看候選前封存。沒有第二位標註者。未依這組結果修改凍結讀取器。
+
+[全文重播](../tests/evaluation/vertify_australian_transfer.py)只給文件，沒有給目標頁、資源列或答案。採 P5.4 的欄位比對規則，限明示分類且同時有礦石噸位與完整 TREO 品位的資源表。多個年度並排共用同一行時，舊的位置鍵無法分辨年度，列為範圍外的壓力案例。任何範圍外的讀值仍算誤報。僅保留同一來源及位置綁定的指紋供離線重算。
+
+|樣本|全文頁數|版面頁數|OCR 頁數|參考列|候選判讀|
+|---|---:|---:|---:|---:|---|
+|Jupiter，WA|39|38|12|2|30 組未解，分類均無法確認，其中 14 組涉及多個邊界品位|
+|Sybella，QLD|26|25|11|0|0 組。不同邊界品位的敏感度表作負對照|
+|Donald，VIC|254|159|37|0|排除 4 組儲量。以重礦物為分母的 TREO 百分比不能直接當作原礦品位|
+|追加 Salazar，WA|39|38|8|14|1 組未解，未對應正確列|
+|合計|358|260|68|16|31 組未解、4 組排除、0 組可用讀值|
+
+- Jupiter 第 1 頁兩列分類與數字上下分行，原單位為 Million Tonnes。第 4 頁跨期表，以及第 3、19 頁多邊界品位表排除。Salazar 第 7 頁含兩礦床、分區小計與總計共 5 列。另 9 列來自第 8–10 頁次要礦種資源表中明確揭露的礦石量與 TREO。部分範圍重疊，只計抽取位置，禁止相加。
+- [評測結果](../tests/evaluation/australian_transfer_metrics.json)實際 TP 0、FP 0、FN 32，召回率及 F1 為 0。沒有預測，精確率為 null。初始組漏 4 欄、補充組漏 28 欄。僅兩個正例專案，均在西澳，沒有南澳新樣本。不得將這組或先前的回歸值外推至全澳。
+- 事後定位表明，5 個參考頁均已選入，且每頁都有版面表格。只有 1 個參考行出現同位置候選，分類仍未解。Jupiter 的參考頁有跨行分類、欄頭和行定位問題。Salazar 的 4 個參考頁均出現 `UNRESOLVED_TABLE`，版面評等為 good 或 excellent，均未觸發 OCR。後續應先用合成資料檢查分行分類、帶註腳的表頭、僅以單位作欄名及結構失敗時的備援條件，再另取新專案獨立評測。此四份今後僅供回歸。
+
+#### 主情境與發布
+
+- INV-05、INV-06 與 T12～T14 透過 [選版測試](../tests/unit/test_selection.py)驗證重刊、撤回、局部更新、不同主情境及明確取代。保留原始版本與逐列證據。使用 `./au-ree versions` 可查詢正式快照與未納入原因。
+- [發布核對](../src/extraction/publication_readings.py)只接受由已註冊原件及版面重算、唯一且與完整 Job 及 Evidence 相符的研究讀值。另保留既有真實抽取收據、所有欄位、含量驗算、文件範圍與版本檢查。讀值雜湊隨機器判定保存。手改研究輸出、缺少獨立原生文字及 mock 無法放行。
+- [離線整合測試](../tests/test_batch_pipeline.py)用合成 PDF 與無網路的 SDK 測試替身驗證成功交易、異常隔離與原庫保全。真實資料僅在本地解析，未呼叫外部 LLM。既有正式 GeoPackage 的 5 筆歷史研究列證據覆蓋 5／5，均不參與計分。檔案 SHA-256 前後均為 `b79c83b89ab9ddf6cd7fb82c2fe85adb40042d5e87f37bf9931c741d3bea9bff`。本次沒有可實測成功發布的新真實樣本。
+
+#### 重播
+
+離線測試以指紋及合成資料核對，不需要原件或模型。真實重播須有本機處理權、Poppler、Tesseract 英文資料與已驗證的離線模型。以下 `AU_DOCS` 放置以 SHA-256 命名的 PDF，`CACHE` 為私有頁面快取，`VALIDATION_DOCS`、`VALIDATION_RUN`、`GRANTS` 對應既有五份澳洲驗證件與逐件權限。使用新輸出路徑。兩個 Python 版本重播的評測 JSON 逐位元組相同。
+
+```bash
+export PYTHONPATH=src:tests HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+trial=(tests/evaluation/vertify_australian_transfer.py --mode live \
+  --local-rights-confirmed --directory "$AU_DOCS" --cache "$CACHE")
+"$DOC_PYTHON" "${trial[@]}" --stage layout --assets "$ASSETS"
+"$OCR_PYTHON" "${trial[@]}" --stage ocr --assets "$ASSETS"
+python "${trial[@]}" --stage score --output "$D/au.json"
+python tests/evaluation/vertify_image_evidence.py --mode live \
+  --directory "$VALIDATION_DOCS" --run "$VALIDATION_RUN" \
+  --rights "$GRANTS" --output "$D/images.json"
+```
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

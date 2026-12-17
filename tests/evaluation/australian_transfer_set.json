@@ -1,0 +1,212 @@
+{
+  "use": "RESEARCH_ONLY",
+  "frozen_commit": "d26e8761db2f2c3f49fbf47ab3a6ef7c3fd46e8e",
+  "poppler": "25.03.0",
+  "reader": {
+    "config/domain_invariants.yaml": "f37544b90041d593d7efb3e68dab9b14709bd18675a10d1a5b56b2f256edd04a",
+    "config/extraction_assets.json": "17beece73fce87aed82393157e789be87d15be5a46324ec911f2ffd67bcd8524",
+    "src/domain/checks.py": "62636a811ff7b01fe141abb0740908bebf8064af9d83820b1d562e46fc899aa6",
+    "src/domain/headers.py": "e096053cff7a93f46811c0fdc9504567c5b638772ba96718eb3425294383d96b",
+    "src/extraction/docling_parser.py": "bd4c1f0382eff5a08e4d0f133a810b251864db2032decca390eb90411791bcd4",
+    "src/extraction/document_layout.py": "6ae899bd41695cfb5adcf03a4bd9b027f64707e09f23f7bb69901ec8bde08215",
+    "src/extraction/evaluation.py": "4bb4b417f7284102e0c1a4d0f76de66e665f59fd6e441e3858af1fcfa08f4682",
+    "src/extraction/layout_quality.py": "278f67f4f96b02119772a2594f48c8b1fbbd25060720397d6b7907184e15bac7",
+    "src/extraction/ocr_router.py": "db1d4624fe0edfe8abc2506939d11435618f7ffc8f514dfd058543e54cb37558",
+    "src/extraction/pipeline.py": "ad3d1ec69cdc58dc5311ffa5273b016b58c67aadbf0e734e63cb17c2b4128c7a",
+    "src/extraction/resource_tables.py": "606bfa85b0def8e40774afa1518e4ae4f0bb8327b342360f7709b55967c6a3b0",
+    "src/extraction/table_context.py": "b788f0a28763b7e2fbf4ac0b29f23c6a14a7140ae705aa3c0610a0a3364cec3f",
+    "src/extraction/table_grid.py": "092442083ae64e84060c0dbc17c835286a91b93acb7b93f52d37ea6e00a2180b",
+    "src/extraction/table_parser.py": "21c61b184e90a3ba3af9d14e1743f6c4394f876a15cceb6d053384f78378ebfc",
+    "src/extraction/table_regions.py": "048b32f926db5760ce1861c04e33b1085dc630b9daf13f3473524a3f6c9d0b20",
+    "src/extraction/table_semantics.py": "256f5e088ae032873a80a34b8de836ab764a4181db3f54bb46b4c428e9a13926",
+    "src/ingestion/documents.py": "90d3fd8d650e228799414f123e8dd1b6d365d6c9461726d217eacd398ca135e8",
+    "src/validation/checks.py": "af7eea20cb02b6720dc6b455ae34498cef3e17674807f96aedeaa5d43e1a1879",
+    "src/validation/units.py": "8eb767ecf19b4129804ec139310239ae99fa0486ea20168ad77f58f7971e2295"
+  },
+  "protocol_sha256": "3e7c81993cb53df2f077be82dd040166444c7f76206848358da7bfaf72594fc5",
+  "annotations_sha256": "cb0906630a8cd8ee8108dbd2339f24825ea4af8be72b7237dd89651fd5fda75c",
+  "initial_sha256": "a535b1ada7cceb50c3d43eaa5da573b5ab56b826af04ba22768cba56f79797e8",
+  "supplement_sha256": "4500b7391f2fa4ea2a39c33f390dc2fa78595fa92390fc0b442863761728d1ac",
+  "projects": [
+    {
+      "issuer": "RDM",
+      "project": "Sybella",
+      "jurisdiction": "AU-QLD",
+      "document_sha256": "ee8e98819638ddc9dd5e535def8babcedd1bc102f73cef39d54099ff654d73b5",
+      "url": "https://wcsecure.weblink.com.au/pdf/RDM/02868906.pdf",
+      "panel": "initial",
+      "cohort": "CONTROL",
+      "aliases": [
+        "Sybella REO"
+      ],
+      "project_id": "54d8d7ff-92e6-571a-b366-4eb705fdac0e",
+      "layout_sha256": "0a938f298891343e542baef2a55f01f6911120598768e32a7a31f406d6eba8ff",
+      "pages": 26,
+      "reference": []
+    },
+    {
+      "issuer": "CRI",
+      "project": "Jupiter",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "5ef4cfbdc2008d405f793cf5de4eb212a4560b8f66f31fc1697b47af1f9c206e",
+      "url": "https://critica.limited/wp-content/uploads/JupiterDeliversFirst160MtIndicatedRareEarthResource12Oct26.pdf",
+      "panel": "initial",
+      "cohort": "JORC",
+      "aliases": [
+        "Jupiter and the Brothers",
+        "Brothers"
+      ],
+      "project_id": "d25e2be0-c55e-5740-96c9-cc74a9b608f4",
+      "layout_sha256": "d5e9a4d22da80267a9c2644fae76fb8ebb3e03fdfd1e7a32709cc2369188f379",
+      "pages": 39,
+      "reference": [
+        [
+          1,
+          18,
+          "INDICATED",
+          "3844562ab746c3c07558c2b3eb0fd173fbf9a091022d977cc2369e56d7b18e97",
+          "0cc8eb34bc1f9b1a1a3132b019206053c8a03d3133ac1d53645b17023d968f72"
+        ],
+        [
+          1,
+          20,
+          "INFERRED",
+          "60193c3f8ab7b21cad87b9e6b50d3e1a2d160be5df263b1a7be15ca4fe1da9c5",
+          "3c5bd618c78fd91e0fa00ad378f3cfb60cabfd544045321afd149747443b606c"
+        ]
+      ]
+    },
+    {
+      "issuer": "ATR",
+      "project": "Donald",
+      "jurisdiction": "AU-VIC",
+      "document_sha256": "38cca45b3b4a1da7b221b629025142b90fa47be1477eebaf52083529658c1294",
+      "url": "https://astronlimited.com.au/wp-content/uploads/2026/03/Donald-Project-MIN5532-Mineral-Resource-and-Ore-Reserves-Update-February-2026.pdf",
+      "panel": "initial",
+      "cohort": "CONTROL",
+      "aliases": [
+        "MIN5532"
+      ],
+      "project_id": "d76602bd-5e9d-5225-b7da-3767a2c07eef",
+      "layout_sha256": "0cbc0866a72c39d1e9cd0402f7da5564751a0f46dd43ffae9c83cd84e60b584e",
+      "pages": 254,
+      "reference": []
+    },
+    {
+      "issuer": "WC1",
+      "project": "Salazar",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "6fc10fc0475c5572ae75a4b36099526c8ecea7ecfe790f07a80e495487fbad7e",
+      "url": "https://api.investi.com.au/api/announcements/wc1/ea9172ff-a94.pdf",
+      "panel": "supplement",
+      "cohort": "JORC",
+      "aliases": [
+        "Newmont",
+        "O’Connor"
+      ],
+      "project_id": "3cfcb617-d492-50a1-a8e1-e1e280041064",
+      "layout_sha256": "11de88af8fd29c51a91714740cbedaf3c42a5e89a802fb1b082cb1aaf017929c",
+      "pages": 39,
+      "reference": [
+        [
+          7,
+          14,
+          "INDICATED",
+          "69428e49e05987d369649b6dffd2b40b04691b45e0b2d6c2a4ce5390e49a44c1",
+          "c4390403ad0b0fd28bca02b8f89cd0476bed2cc805be09c16076705da11f8056"
+        ],
+        [
+          7,
+          16,
+          "INFERRED",
+          "3e474f9f6f3df9b8cb1403576d4714585e5730861dac11e3d079792484abf422",
+          "789c257c31cab992b4e8ffde329938f0d06e1c77253d6fe7a04648546ec5246a"
+        ],
+        [
+          7,
+          19,
+          "SUBTOTAL",
+          "17fa1a5cd5ba52f283e04f7ecda2853b634488dde9541fb53b400cef91419c32",
+          "955ffb77266e32079f99960f7484f6550e7f943999d16460846b9be28b836c3f"
+        ],
+        [
+          7,
+          22,
+          "INFERRED",
+          "db555c447d35b7d9aa54997a590c68508f526901252f868099732ea1b93322cc",
+          "d639fd656daf78532c5d03594f3c5082278070828eaca982b606a1b640fe0121"
+        ],
+        [
+          7,
+          24,
+          "TOTAL",
+          "83c5a2fdf60b47efb4aba2ca968d871716ad9f42e64dfde796fa300b226ee39c",
+          "47f0c127bf317e1caa83784d0ed92e8755c9ef752512cc677c0b586d9a6f1860"
+        ],
+        [
+          8,
+          8,
+          "INFERRED",
+          "f16adc870f07ad3a350576cdf2723086a690685c726f93a464c97b9a10b16d99",
+          "da9dad8343e795a146924b2c95f00c01e6b388ca61f5f34ae771419d5b3a39c8"
+        ],
+        [
+          8,
+          9,
+          "INFERRED",
+          "3ae5aba9a84c699978cd2a51438046bce626b1273e45de496d34f7219365aff9",
+          "a861f3a33bdf07294853157b411534bb99c0c4d567e08c7a690562db60f7683e"
+        ],
+        [
+          8,
+          10,
+          "TOTAL",
+          "bc6ac0de5228092cd26d191cb72f7a9bc6a74ff1eacd7c0112ff8d4a90825e82",
+          "fc94cc79f95108b2c087c15317c06f9ac95bcf5ecc3b1bd9c3f3b3a3401d11f5"
+        ],
+        [
+          9,
+          13,
+          "INFERRED",
+          "e20027844626e764492ee842e70725bef8105b6874ab205d8e76d2beafb24070",
+          "fefd7d749f98fae4d8c868a8f7215c1fa87a8edeec52f1d87bb4fc819a5b8791"
+        ],
+        [
+          9,
+          14,
+          "INFERRED",
+          "da2eee30c3bf7546bba6fa8693e9853929ad34f0ce594875b2ef8d3e0d2993fc",
+          "598128a1462279d5f35769f976b47160c556bf72f3c0439798adf5c9e76c7ae5"
+        ],
+        [
+          9,
+          15,
+          "TOTAL",
+          "797cd6e5e5bd70bd64064fc16a492ea5ec4465773c24f799de6f563b9763094d",
+          "d853096be2bc34cbb3bb9bf845c37594147292a5dc7168284761783b0f60fb25"
+        ],
+        [
+          10,
+          26,
+          "INFERRED",
+          "d45df97e146503202f3283187131da876427db19573f758cfea67b200bde4b14",
+          "903ea1bf346019739900983f236acbb396c2665df83078282170c4960c8ce9a7"
+        ],
+        [
+          10,
+          27,
+          "INFERRED",
+          "455db67e28100862763fb3ff9b5bad19958e337520279cb126c9726a4291fa7e",
+          "b3c41a8f41124db1086796e5201ec3824ce4151562175a76b23d58512d7fa3bb"
+        ],
+        [
+          10,
+          28,
+          "TOTAL",
+          "7688f642c0444136cfe1849ff00a66ea63988b7694ad31fed60c8cfc0745d1eb",
+          "137239e47f69d9d1234aa38740e2399ec546c00381cb0a25c135e2c17508d9cf"
+        ]
+      ]
+    }
+  ]
+}

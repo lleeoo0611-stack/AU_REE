@@ -125,6 +125,25 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 - [單位與證據](src/extraction/table_semantics.py)使用既有 INV-01 換算 Mt 及 ppm，保留原始位數與來源，Decimal 以字串輸出。`READING` 表示可用於研究比對，`EXCLUDED` 保留範圍外的列，`UNRESOLVED` 附歧義或驗證失敗原因。未解決的問題寫入私有異常佇列。所有狀態的 `publishable` 均為 false。
 - `table_metrics.json` 的 `semantics` 區分 `TEXT_ONLY` 與 `HYBRID`。同一列可有多個異常。不可跨表、跨期間或把彙總與明細直接相加。詳見[研究驗收紀錄](docs/validation.md)與[回歸統計](tests/evaluation/semantic_metrics.json)。
 
+### 從原頁影像核對數字
+
+備妥前述混合解析快取、本機 Poppler `pdftoppm` 與 Tesseract 英文模型後，可在新的私有輸出目錄執行以下命令。
+
+```bash
+./au-ree tables "${inputs[@]}" --image-check --output "$D/image-check"
+```
+
+- [影像核對](src/extraction/image_evidence.py)只處理含 Paddle 數字證據的頁面。從同一原始 PDF 重新以 300 dpi 灰階渲染，交給 Tesseract 全頁辨識。二次辨識沒有提供任何預期答案。座標換回左上原點的 PDF 點，兩框中心須相互落在對方內部，交集須覆蓋小框至少 80%，雙向均只能配對一個字框。
+- 私有 `image_evidence.json` 以文件 SHA-256、頁碼、`candidate_index`、`witness_index` 回連本次版面證據。保留原始字框、信心、引擎版本、影像及 TSV 雜湊。兩個欄位的文字須各自完全相符，包含小數位與千分符號，兩套引擎的信心均須至少 0.90，才記為 `LITERALS_MATCH`。信心是篩選閾值，未校準為正確率。
+- 共享一格、位置歧義、讀值矛盾或低信心都進入異常佇列。即使數字相符，也保留原有 `UNANCHORED` 等問題。這一步無法證明表頭、單位、期間、礦床或含量，不能用影像框虛構文字行或放行入庫。缺少必要的本機工具時處理停止，不產出成功結果。
+
+### 查閱主情境與歷史版本
+
+`./au-ree versions --root data` 唯讀列出正式快照截止時間、版本、文件、範圍、情境、取代關係、`reprint_of` 及通過版本選取的 `included_rows`。仍須另行滿足指標完整性等評分規則。
+
+- [選版](src/validation/selection.py)沿用發布時刻與生效日雙重限制。重刊須來自較晚的另一份文件，且礦床、不可分割範圍、基準日、主情境、邊界品位、所有核可列及其換算基準與已知噸位精度均相同。比對標準化數值，保留各自原始數字與證據。重刊連回唯一原版，不恢復已取代或撤回的估計。
+- 有數值改動須有明確的 `supersedes_id`。局部修訂只可取代已獨立揭露的同一範圍，未修訂區保留原版本。舊總數不可自行按面積拆分。無法唯一選定主情境、分岔取代或範圍重疊時拒收。歷史限定版本保留證據並排除計分。
+
 ### 多公司與多文件批次
 
 在同一個私有根目錄下使用已註冊的來源及可重播的 GIS 快照。初次執行需要一份共用的 Snapshot 目錄，含截止時間、公司、專案、礦床、有效的 owns 和 hosts、所引用的來源事件及證據。已有正式庫時可省略 base。提供同截止時間的 base 可以補入新公司、專案、礦床、關係和來源證據，識別碼衝突時停止。既有正式估計與 GIS 不從補充目錄覆寫。
@@ -181,7 +200,7 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 
 ### 自動發布與稽核
 
-live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。機器判定存於 review_decisions，識別為 system:pdf-layout-v2。舊決定供歷史重播，不提供人工放行指令。
+live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。[發布核對](src/extraction/publication_readings.py)另從已登錄的原件及綁定版面重新產生研究判讀，逐一對回 Job 的頁、表、列、分類、原始數字、單位及換算值。正式端使用 pypdf 原始行定位，研究匯出使用 Poppler 行號，兩者不可直接互換。禁止使用自行編輯的 semantic_rows.json 或 OCR 字面一致作為發布許可。新機器判定存於 review_decisions，識別為 system:pdf-layout-semantics，附選定讀值的 SHA-256。舊決定供歷史重播，不提供人工放行指令。
 
 - 在呼叫模型前及正式發布時各從已註冊的 PDF 重建全文索引，核對分類列的逐字內容與出現次數。原生欄位解析器若能辨識該頁，也須與格位解析的欄位、單位和原值一致。未辨識出結構化候選時，仍要求逐列原文、表頭及全部發布規則通過。
 - 同一基準日的修訂不可變更邊界品位，修訂基準日不可倒退。先解析完整版本鏈，再排除 historical_only，防止已被取代的舊值重新出現在查詢中。礦權有多個版本時，只排除起訖完整、與公告所報日期至查詢日完全不相交的版本，部分重疊或日期不明時保留衝突。

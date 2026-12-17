@@ -1,0 +1,312 @@
+{
+  "use": "RESEARCH_ONLY",
+  "published": 0,
+  "manifest_sha256": "329d525d2b4031ab091a75be759526178dcf6b14b8707b3e28523732c61d5414",
+  "documents": {
+    "RDM": {
+      "pages": 26,
+      "layout_pages": 25,
+      "ocr_pages": 11,
+      "evidence_sha256": "06faebd381c99c5556e9ed805881393b358e511166a21a4373b5d9b5ae4ecd98",
+      "candidates": 0,
+      "unanchored": 0,
+      "status": {},
+      "kinds": {},
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "CRI": {
+      "pages": 39,
+      "layout_pages": 38,
+      "ocr_pages": 12,
+      "evidence_sha256": "eaf51f32f8d9fa23e59f4a859d6e2d4272e8326f2b91adf7ac8e899b99d54895",
+      "candidates": 30,
+      "unanchored": 2,
+      "status": {
+        "UNRESOLVED": 30
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 16,
+        "MULTIPLE_CUTOFFS": 14
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "UNANCHORED": 2,
+        "UNRESOLVED_CATEGORY": 30,
+        "MULTIPLE_CUTOFFS": 14
+      },
+      "reference_diagnostics": {
+        "pages": 1,
+        "routed": 1,
+        "ocr": 1,
+        "with_tables": 1,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 2,
+          "AMBIGUOUS_OCR_HEADER": 2,
+          "AMBIGUOUS_LINE": 1
+        }
+      },
+      "reference_positions_seen": 1
+    },
+    "ATR": {
+      "pages": 254,
+      "layout_pages": 159,
+      "ocr_pages": 37,
+      "evidence_sha256": "5abbd52709005a1039251fed678c7601b9f6caee06d161400920e63efece3b21",
+      "candidates": 4,
+      "unanchored": 0,
+      "status": {
+        "EXCLUDED": 4
+      },
+      "kinds": {
+        "ORE_RESERVE": 4
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "ORE_RESERVE": 4,
+        "UNRESOLVED_CATEGORY": 2
+      },
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "WC1": {
+      "pages": 39,
+      "layout_pages": 38,
+      "ocr_pages": 8,
+      "evidence_sha256": "97a8926cb68875b0cc64b9c1446c677e06cb4d93e325bdc942f8bdc992f97351",
+      "candidates": 1,
+      "unanchored": 0,
+      "status": {
+        "UNRESOLVED": 1
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 1
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "UNRESOLVED_CATEGORY": 1
+      },
+      "reference_diagnostics": {
+        "pages": 4,
+        "routed": 4,
+        "ocr": 0,
+        "with_tables": 4,
+        "issues": {
+          "UNRESOLVED_TABLE": 4
+        }
+      },
+      "reference_positions_seen": 0
+    }
+  },
+  "predictions": {
+    "ee8e98819638ddc9dd5e535def8babcedd1bc102f73cef39d54099ff654d73b5": [],
+    "5ef4cfbdc2008d405f793cf5de4eb212a4560b8f66f31fc1697b47af1f9c206e": [],
+    "38cca45b3b4a1da7b221b629025142b90fa47be1477eebaf52083529658c1294": [],
+    "6fc10fc0475c5572ae75a4b36099526c8ecea7ecfe790f07a80e495487fbad7e": []
+  },
+  "scores": {
+    "initial": {
+      "overall": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "per_project": {
+        "RDM": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "CRI": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ATR": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "treo": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rows_exact": 0,
+      "reference_rows": 2,
+      "predictions": 0,
+      "pages_hit": 0,
+      "pages_reference": 1,
+      "eligible_projects": 1,
+      "macro_f1": 0.0,
+      "leave_one_out_f1": {
+        "RDM": 0.0,
+        "CRI": null,
+        "ATR": 0.0
+      }
+    },
+    "supplement": {
+      "overall": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 28,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "per_project": {
+        "WC1": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 28,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 14,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "treo": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 14,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rows_exact": 0,
+      "reference_rows": 14,
+      "predictions": 0,
+      "pages_hit": 0,
+      "pages_reference": 4,
+      "eligible_projects": 1,
+      "macro_f1": 0.0,
+      "leave_one_out_f1": {
+        "WC1": null
+      }
+    },
+    "pooled": {
+      "overall": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 32,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "per_project": {
+        "RDM": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "CRI": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ATR": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "WC1": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 28,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "treo": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 16,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "rows_exact": 0,
+      "reference_rows": 16,
+      "predictions": 0,
+      "pages_hit": 0,
+      "pages_reference": 5,
+      "eligible_projects": 2,
+      "macro_f1": 0.0,
+      "leave_one_out_f1": {
+        "RDM": 0.0,
+        "CRI": 0.0,
+        "ATR": 0.0,
+        "WC1": 0.0
+      }
+    }
+  }
+}

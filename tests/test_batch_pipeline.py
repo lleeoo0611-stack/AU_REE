@@ -502,3 +502,71 @@ def test_positive_native_layout_and_model_agreement(tmp_path, catalog, repo, sdk
     result = batch(tmp_path, catalog, [doc])[0]
     assert result["native_candidates"] == 1 and result["status"] == "PUBLISHED", result
     assert repo.audit().covered == 1
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        " alternative scenario",
+        " prior estimate",
+        " sensitivity analysis",
+        " peer comparison",
+        " % of total HM",
+    ],
+)
+def test_untrusted_scenario_cannot_be_promoted_by_a_live_receipt(
+    tmp_path, catalog, repo, sdk, title
+):
+    doc = document(tmp_path, catalog, 0, suffix=title)
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["status"] == "QUARANTINED", result
+    assert repo.queue.path.exists() and not repo.path.exists()
+
+
+def test_verified_publication_binds_semantic_receipt_and_rejects_later_conflict(
+    tmp_path, catalog, repo, sdk
+):
+    first = document(tmp_path, catalog, 0)
+    other = document(tmp_path, catalog, 1, suffix=" alternative scenario")
+    results = batch(tmp_path, catalog, [first, other])
+    assert [r["status"] for r in results] == ["PUBLISHED", "QUARANTINED"]
+    assert repo.audit().covered == 1
+    [decision] = repo.prior_decisions()
+    assert decision.reviewer == "system:pdf-layout-semantics"
+    assert len(decision.reason.split("readings_sha256=")[1]) == 64
+    before = repo.path.read_bytes()
+    bad = next(
+        p
+        for p in (tmp_path / "batch").glob("*/candidate.json")
+        if json.loads(p.read_bytes())["versions"][-1]["estimate"]["document_id"]
+        != str(repo.load().versions[0].estimate.document_id)
+    )
+    with pytest.raises(ValueError, match="SEMANTIC"):
+        repo.publish_verified(bad.read_bytes(), tmp_path)
+    assert repo.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("change", ["grade", "missing", "duplicate", "page", "class"])
+def test_research_reading_must_agree_with_each_live_job(
+    tmp_path, catalog, repo, sdk, monkeypatch, change
+):
+    from dataclasses import replace
+
+    from extraction import publication_readings
+
+    original = publication_readings.interpret
+
+    def changed(*args, **kwargs):
+        [d] = original(*args, **kwargs)
+        if change == "grade":
+            return [replace(d, treo=replace(d.treo, raw_value="1.20"))]
+        if change == "page":
+            return [replace(d, page=d.page + 1)]
+        if change == "class":
+            return [replace(d, context=replace(d.context, category="MEASURED"))]
+        return [] if change == "missing" else [d, d]
+
+    monkeypatch.setattr(publication_readings, "interpret", changed)
+    [result] = batch(tmp_path, catalog, [document(tmp_path, catalog, 0)])
+    assert result["status"] == "QUARANTINED" and not repo.path.exists()
+    assert result["reason"].startswith("SEMANTIC_")
