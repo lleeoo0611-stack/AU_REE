@@ -249,3 +249,14 @@ def test_jorc_category_alone_is_not_evidence_of_resource_kind():
         )
     )
     assert d.status != "READING"
+
+
+def test_combined_category_is_retained_but_not_elevated_to_a_detail():
+    [r] = inspect(
+        table(
+            ("Category", "Tonnes (Mt)", "TREO (%)", "Contained TREO (kt)"),
+            [("Measured and Indicated", "2", "1", "20")],
+        )
+    )
+    assert r.category == "MEASURED_INDICATED" and r.mass_status == "PASS"
+    assert r.level == "C" and "OUTSIDE_DETAIL_SCOPE" in r.reasons and not r.publishable

@@ -244,11 +244,7 @@ def disclosures(
                 problems.append(status)
         else:
             problems.append("MISSING_OR_INCOMPATIBLE_GRADE")
-        if (
-            d.status != "READING"
-            or d.context.row_type in {"SUBTOTAL", "TOTAL"}
-            or d.context.aggregate
-        ):
+        if d.status != "READING" or d.context.row_type != "DETAIL" or d.context.aggregate:
             problems.append("OUTSIDE_DETAIL_SCOPE")
         level: Literal["A", "B", "C", "D"] = "C"
         if any(

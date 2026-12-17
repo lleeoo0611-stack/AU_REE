@@ -10,6 +10,8 @@
 
 [跨專案表格評測](tests/evaluation/generalization_metrics.json)在獨立的 WA／SA 樣本命中 1／5 列。修正分段表頭與數字註腳後，[13 份文件的回歸結果](tests/evaluation/table_regression_metrics.json)為 182／182 列。新樣本已轉為開發資料，尚待其他專案獨立驗證。
 
+[最新分組評測](tests/evaluation/grouped_metrics.json)的六份新文件只有一份含正例。首次獨立測試漏掉 3／3 列。修正多層原礦品位後，[事後回歸](tests/evaluation/grouped_regression.json)命中 3／3 列。尚無足夠獨立樣本估計全澳準確率。
+
 ## 快速開始
 
 使用 Python 3.11 或 3.12、uv 及支援檔案鎖與硬連結的 POSIX 環境。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
@@ -128,6 +130,34 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 - [單位與證據](src/extraction/table_semantics.py)使用既有 INV-01 換算 Mt 及 ppm，保留原始位數與來源，Decimal 以字串輸出。`READING` 表示可用於研究比對，`EXCLUDED` 保留範圍外的列，`UNRESOLVED` 附歧義或驗證失敗原因。未解決的問題寫入私有異常佇列。所有狀態的 `publishable` 均為 false。
 - `table_metrics.json` 的 `semantics` 區分 `TEXT_ONLY` 與 `HYBRID`。同一列可有多個異常。不可跨表、跨期間或把彙總與明細直接相加。詳見[研究驗收紀錄](docs/validation.md)與[回歸統計](tests/evaluation/semantic_metrics.json)。
 
+### 含量與證據等級
+
+`tables` 的兩種語義模式會產生私有 `disclosures.json`。使用文件雜湊、`candidate_id` 串回原值與證據。資源分類、噸位、品位、單位、可判讀的資源量情境及來源位置是本系統的研究讀值條件。JORC 尚有其他揭露責任，這套檢查不能認證整份報告符合 JORC。
+
+|等級|條件與用途|
+|---|---|
+|A|可判讀的明細有獨立揭露的 contained TREO，質量驗算誤差 ≤ 2%，且無其他異常。仍須完整通過正式發布檢查。|
+|B|可判讀明細在已辨認的表格欄位內未見 contained TREO。記 `NOT_REPORTED`，只供研究，不能外推到整份公告。|
+|C|合併分類、彙總、證據不足、範圍不符或欄位未解，保留原因。缺格、未知單位、無完整欄位清單的漏讀均不能當成確認未報。|
+|D|證據互斥、分母為零、驗算超差、子集大於總量或其他明確衝突。隔離原始證據。|
+
+`reports` 保存各個原文含量、表頭和單位，`reported_kt` 保存可唯一換算的揭露值。`derived_kt` 是由 Mt × ppm ÷ 1000 獨立推算的數字，禁止回填揭露值。`mass_status`、`level` 及 `grid_status` 分別回答質量是否吻合、證據是否足夠，以及該列能否通過格位轉換。所有研究讀值均為 `publishable=false`。
+
+[氧化物與測量基準](src/domain/basis.py)對 Ce、Y、Sc 保留納入、排除、未說明或衝突狀態，明確綁定數字和符號註腳。`oxide_cells` 保存可識別的分層氧化物欄位與分母。原礦品位、重礦物中的比例、占 TREO 的比例、精礦、可浸出與已回收數據不能混算。未限定的資源量 TREO 品位依原礦處理，未知或相互矛盾的限定條件則阻擋使用。領域規則由研究、模型欄位映射及正式核對共用，原生 PDF 讀取仍獨立執行。
+
+### 比較版面與表格引擎
+
+先備妥以 SHA-256 命名的授權 PDF、原始 Docling 版面快取與權重。解析環境選用 `uv sync --locked --extra documents --extra table-engines`，另按平台準備 PaddlePaddle。除[原有模型](config/extraction_assets.json)外，PP-TableMagic 需按[表格模型清單](config/table_assets.json)準備每個版本的檔案，資料夾名用 `--` 取代模型 ID 的 `/`。後端會逐檔核對 SHA-256。可用不同的 Python 環境分別執行三次。
+
+```bash
+PYTHONPATH=src python -m au_ree.cli table-compare --mode live --local-rights-confirmed \
+  --directory "$PDFS" --sha256 "$DIGEST" --pages 1 16 --layout-cache "$LAYOUT" \
+  --cache "$VARIANTS" --engine PP_TABLEMAGIC --assets "$ASSETS" --output "$D/pp.json"
+```
+
+- 更換 `--engine` 為 `DOCLING_UNMATCHED` 可關閉格位配對，`PDFPLUMBER` 可讀向量表線。每次指定不同輸出檔。快取鍵綁定來源、頁、裁切框、版本、渲染器、比例與資產清單。解析模型或前處理改變時請改用新的快取目錄。
+- 比較範圍由原有 Docling 表格定位決定。`matched` 只比原始噸位與品位數字對。缺格及無法解析均記錄漏讀，數字相同也須另外核對單位、分類和基準。無法唯一比對的候選僅作診斷，矛盾者隔離。替代引擎無正式寫入權。
+
 ### 從原頁影像核對數字
 
 備妥前述混合解析快取、本機 Poppler `pdftoppm` 與 Tesseract 英文模型後，可在新的私有輸出目錄執行以下命令。
@@ -201,6 +231,8 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 ./au-ree graph rebuild
 ```
 
+同一公告可在 `documents` 重複指定，每個 EstimateSet 一筆。系統共用註冊 PDF，分別核對其公司、專案、礦床、生效日、情境與原文頁面。這版支援不同礦床且證據頁互斥的估計。相同頁面、同礦床改標籤、範圍不明或格位未解都不會分拆發布。失敗列以 `row_failures` 逐列列出，禁止只取成功列組成正式版本。
+
 ### 自動發布與稽核
 
 live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註冊的 PDF 原生文字獨立比對公司、專案、礦床、日期、資源量語意、表頭和整列數值，並從版面格位重算所有欄位、單位、質量守恆、證據與版本。只有結果一致才能發布。APPROVED 代表通過系統規則。[發布核對](src/extraction/publication_readings.py)另從已登錄的原件及綁定版面重新產生研究判讀，逐一對回 Job 的頁、表、列、分類、原始數字、單位及換算值。正式端使用 pypdf 原始行定位，研究匯出使用 Poppler 行號，兩者不可直接互換。禁止使用自行編輯的 semantic_rows.json 或 OCR 字面一致作為發布許可。新機器判定存於 review_decisions，識別為 system:pdf-layout-semantics，附選定讀值的 SHA-256。舊決定供歷史重播，不提供人工放行指令。
@@ -208,8 +240,22 @@ live 模式逐件自動驗證，在交易中寫入 GeoPackage。系統以已註�
 - 在呼叫模型前及正式發布時各從已註冊的 PDF 重建全文索引，核對分類列的逐字內容與出現次數。原生欄位解析器若能辨識該頁，也須與格位解析的欄位、單位和原值一致。未辨識出結構化候選時，仍要求逐列原文、表頭及全部發布規則通過。
 - 同一基準日的修訂不可變更邊界品位，修訂基準日不可倒退。先解析完整版本鏈，再排除 historical_only，防止已被取代的舊值重新出現在查詢中。礦權有多個版本時，只排除起訖完整、與公告所報日期至查詢日完全不相交的版本，部分重疊或日期不明時保留衝突。
 - 純掃描頁、無法對照原始文字、未報含量、來源衝突或不完整資料不自動發布。這種保守策略會犧牲召回率。驗證僅保證通過已列明的檢查，無法保證發行人原始揭露正確。
-- 每個輸出目錄的 results.json 列出 PUBLISHED、VALIDATED、DUPLICATE 或 QUARANTINED，並在有結果時列出 Recipe 路徑與雜湊。native_pages、native_candidates 記錄掃描頁數與原生候選列數。graph_counts 記錄正式發布時重建的節點與邊數。失敗寫入 review/review_queue.json，批次繼續，結束時若有隔離則回傳 1。已發布的相同輸入重跑不呼叫模型。舊快照及 historical_only 限制保留。
+- 每個輸出目錄的 results.json 列出 PUBLISHED、VALIDATED、RESEARCH_ONLY、DUPLICATE 或 QUARANTINED，並在有結果時列出 Recipe 路徑與雜湊。native_pages、native_candidates 記錄掃描頁數與原生候選列數。graph_counts 記錄正式發布時重建的節點與邊數。失敗寫入 review/review_queue.json，批次繼續，結束時若有隔離則回傳 1。已發布的相同輸入重跑不呼叫模型。舊快照及 historical_only 限制保留。
 - `validate` 與 `review` 只作檢視。若在產生候選後中斷，可執行 `./au-ree publish --candidate PATH --run data/layout`。會核對本機 live 執行紀錄與完整候選雜湊，重新通過同一套規則。資料均保留在存取受限的私有目錄。
+
+- live 批次先把本機核對結果存成以內容雜湊命名的 `.disclosures.json`。符合範圍且只缺未揭露含量的版本以 `RESEARCH_ONLY` 結束，不送 LLM。資料衝突仍須隔離。送出任何外部模型請求前另查該文件處理權限。
+
+### 南澳 SARIG 目錄
+
+[目錄介面](src/ingestion/sarig.py)依[南澳地調局範例](https://github.com/GeologicalSurveySouthAustralia/SARIG-Catalogue-CSW)查詢公開 metadata。`--term` 指定網上搜尋詞，`--query` 只對已取得的標題與摘要進行本機篩選。每次最多取 50 筆。以輸出中的 `page.next_start` 作下一次 `--start`，值為 null 時已取完。重播、下一頁及查別的詞時請各用新檔名。
+
+```bash
+./au-ree gis sarig --mode live --term Koppamurra --directory "$D/sarig" --output "$D/hits.json"
+./au-ree gis sarig --sha256 "$RESPONSE_DIGEST" --directory "$D/sarig" --output "$D/replay.json"
+./au-ree gis sarig --import-file "$METADATA_XML" --directory "$D/sarig" --output "$D/iso.json"
+```
+
+省略 `--term` 的 live 模式查詢 Data.SA 的 SARIG 資料集，僅在機關、資料集、授權和服務網址完全符合設定時標出既有 SA 礦權 WFS。亦可離線讀取 ISO 19115 XML。搜尋回應可能含聯絡資料，只存於私有目錄。命中項目不自動下載附件、不推定 PDF 授權或礦權歸屬。
 
 ### 既有庫與 GIS 限制
 

@@ -383,8 +383,8 @@
         "publication": null
       },
       "levels": {
-        "B": 16,
-        "C": 8
+        "B": 12,
+        "C": 12
       },
       "grid": {
         "ROW_COMPATIBLE": 24
@@ -1105,8 +1105,8 @@
     "reference": 182,
     "reported_rows": 0,
     "levels": {
-      "B": 95,
-      "C": 87
+      "B": 91,
+      "C": 91
     },
     "grid": {
       "ROW_COMPATIBLE": 132,
@@ -1164,8 +1164,8 @@
       "reference": 40,
       "reported_rows": 0,
       "levels": {
-        "B": 24,
-        "C": 16
+        "B": 20,
+        "C": 20
       },
       "grid": {
         "ROW_COMPATIBLE": 40
@@ -1291,7 +1291,7 @@
       }
     }
   },
-  "reader": "57915f2ba2c69341fdd29deaec6933546cc2c16f206e4b6ab805f2bf5bf6f499",
+  "reader": "a2e232cb3a18a67dec8a97501415883fffc4e70beee4cf45e258ed264859c8d9",
   "published": 0,
   "use": "DEVELOPMENT",
   "manifest_sha256": "f47088853fe11969bf6296b7ce54029856dfc4e9a37384ba052c31112b3cd1c9"

@@ -221,6 +221,70 @@ trial=(tests/evaluation/vertify_australian_transfer.py --regression --mode live 
 python "${trial[@]}" --stage score --output "$D/regression.json"
 ```
 
+### P5.9　原文揭露、證據等級與估計範圍
+
+[逐列證據](../src/extraction/disclosures.py)把原文 contained TREO、獨立推算值、數學驗算與資料可用性分開。[JORC Code 2012](https://www.jorc.org/docs/JORC_code_2012.pdf)第 26 條要求報告資源分類，合併分類需同時提供各分類細節。若同列金屬或氧化物含量，還須列出相應噸位和品位。研究讀值以分類、原礦噸位和品位為核心，另保存單位、位置與已識別的範圍、情境和腳註。可保留原文未列 contained TREO 的讀值。A 至 D 分級和 2% 界線是 AU_REE 的驗證規則，不能據此判定發行人合規或省略 Table 1 等揭露義務。
+
+- 在隔離帳本重播 154 份已登錄 PDF 的原生文字。339 列候選中，171 列有原文含量證據，126 列符合 2% 規則，38 列超差，7 列因其他問題未能驗算。其餘 168 列缺乏完整含量證據，不直接視為未報。按列分級為 A 62、B 0、C 239、D 38。A 級分布在 11 份文件。單獨的驗算成功不能消除彙總、語義或情境限制。
+- [共用規則](../src/domain/checks.py)搭配單位轉換器執行 INV-01 至 INV-04 的單位及相容品位檢查，保留原始定義，未由個別氧化物推造總量。INV-05 與 INV-11 的完整性要求延續。同一文件可支援多個 EstimateSet，須有唯一礦床配對與互斥來源頁。[合成批次](../tests/test_batch_pipeline.py)以一份 PDF 覆蓋兩個估計，測試重跑、換標籤、重複來源和正式交易重驗。不支援同一頁內切分多個估計。
+- 歷史正式庫重播前後的 SHA-256 皆為 `b79c83b89ab9ddf6cd7fb82c2fe85adb40042d5e87f37bf9931c741d3bea9bff`。新增正式估計與排名均為零。未呼叫外部 LLM，沒有新實測的正式發布準確率。
+
+### P5.10　比較原生文字、版面、OCR 與表格引擎
+
+[同一組 13 份回歸文件](../tests/evaluation/disclosure_metrics.json)逐份做輸入消融，包含 1,438 頁，700 頁進入版面分析，272 頁採用 OCR。純原生文字命中 92／364 欄，另加 Docling 命中 364／364 欄，再加 PaddleOCR 亦為 364／364 欄，三者均無額外讀值。未證實 OCR 在這批文字型 PDF 有增益。182 列研究讀值有 B 91、C 91，含四列合併分類只保留為 C 級，當中 132 列可獨立轉為正式欄位和分類，50 列仍有歧義。這是逐列診斷，不能當成完整估計或已可發布的數量。
+
+[同區域比較工具](../src/au_ree/table_compare.py)使用本機 CPU、相同 PDF 和 Docling 表框。下表計算和預設 Docling 相同的原始噸位、品位數字對，分母為該區的預設數字對數。只比較三個區域，無法推論整個引擎的準確率。
+
+|替代路徑|Cowalinya 第 1 頁|Cowalinya 第 16 頁|Goschen Central 第 3 頁|
+|---|---:|---:|---:|
+|Docling 2.159.1 關閉格位配對|1／1|0／4|0／3|
+|pdfplumber 0.11.11|1／1|未找到對應表格|無法解析表頭|
+|PaddleOCR 3.8.0 PP-TableMagic，PaddleX 3.8.0，PaddlePaddle 3.2.2|1／1|表格結構未能驗證|0／3，額外 3 列皆衝突|
+
+PP-TableMagic 把一個分量欄錯接到 TREO，每個數字在原文都存在。[跨引擎測試](../tests/test_table_engines.py)要求相同區域的分類、噸位與單位能唯一匹配，再檢查品位、基準和含量。三列重播均為 D 級。未變更預設引擎。此路徑只評估已有 Docling 表格區域，無法衡量完全漏表時的補救成效。
+
+### P5.11　南澳目錄
+
+依 [GSSA 公開的 CKAN 介面](https://github.com/GeologicalSurveySouthAustralia/SARIG-Catalogue-CSW)實測 `package_search`。使用四個 SA 試點名稱進行片語搜尋，依 name 排序，每頁 50 筆，直到 next_start 為空。[九頁回應摘要和雜湊](../tests/evaluation/sarig_search.json)可核對回應筆數和分頁連續性。原始 metadata 僅保留於私有快取。
+
+|搜尋詞|命中|標題含完整詞|含礦權欄位|
+|---|---:|---:|---:|
+|Koppamurra|38|4|25|
+|Jacinth-Ambrosia|195|14|83|
+|Boland|17|0|9|
+|Comet|114|5|46|
+
+按目錄 ID 跨詞去重後有 352 筆，163 筆帶礦權欄位。搜尋命中可能只是背景敘述，未自動配對專案或授予下載權。[Data.SA](https://data.sa.gov.au/data/api/3/action/package_search?q=sarig&rows=100)另返回 8 筆南澳能源與礦業部紀錄，其中 1 筆符合既有礦權 WFS 和 CC BY 4.0 設定。未新增 GIS 覆蓋。CSW GetCapabilities 回傳 HTTP 403，ISO 19115 只測試了離線匯入。
+
+### P5.12　分組及六層評測
+
+[六份新文件](../tests/evaluation/grouped_set.json)共 176 頁，分為 IDA 的 Central Gawler、ADC 的 Goschen Central 與 WA1 的 Luni 三組。[分組器](../src/validation/grouped.py)依發行人、專案 ID、名稱、別名與公告系列取連通群，拒絕重複 PDF，同組多期公告不可拆分。按文件數平衡三組，本次是固定規則測試，沒有訓練或交叉擬合。同礦區鄰近專案仍可能相關。只有 ADC 一份正例，另五份是指定抽取目標的負對照。沒有第二位獨立標註者，WA 和 SA 均缺少本輪獨立正例。
+
+[讀取器及參考指紋](https://github.com/lleeoo0611-stack/AU_REE/commit/25b03354a574459a074487b5941c4243f567920a)於評分前封存。先比對 PDF 和逐頁文字雜湊，再執行全文選頁與抽取。標註不傳給候選產生器。首次評測選了 141 頁，69 頁執行 OCR。表格層採第一個可定位的 Docling 候選列當錨點。結構層以噸位及品位是否在原文同一行定位衡量，未評完整拓撲。以下數字按 TP／FP／FN 表示。沒有標註的層為 null。
+
+|層級|[首次獨立評測](../tests/evaluation/grouped_metrics.json)|[修正後開發回歸](../tests/evaluation/grouped_regression.json)|
+|---|---:|---:|
+|選頁|1／140／0|1／140／0|
+|表格錨點|0／0／1|1／0／0|
+|結構行錨點|0／0／3|3／0／0|
+|數字、單位及標準值|0／0／6|6／0／0|
+|分類與來源位置|0／0／3|3／0／0|
+|正式發布|未實測|未實測|
+
+首次結果的欄位召回率為 0%，無輸出故精確率未定義。檢視結果後才修正原礦多層表頭、% of HM、% TREO 和 JORC 分類佐證。重跑命中三列，兩列 B 級、一列 C 級。舊 13 份回歸的欄位命中數未變。以上兩批現都屬開發資料。第六層另有合成交易測試，不能代表真實發布。仍須新發行人正例與獨立驗證。
+
+重播需合法本機權利、Poppler 25.03.0、以 SHA-256 命名的 PDF 和已核實的本機模型。在 [25b0335](https://github.com/lleeoo0611-stack/AU_REE/commit/25b03354a574459a074487b5941c4243f567920a) 用空的 `scope=()` 重現首次結果。下列命令為開發重播。舊 13 份改用 `scope=(--regression)` 和對應文件目錄。已備妥快取可只執行最後一行。
+
+```bash
+export PYTHONPATH=src:tests HF_HUB_OFFLINE=1
+scope=(--recheck)
+run=(tests/evaluation/vertify_disclosures.py --mode live --local-rights-confirmed
+     --directory "$PDFS" --cache "$LAYOUT" "${scope[@]}")
+"$DOC_PYTHON" "${run[@]}" --stage layout --assets "$ASSETS"
+"$OCR_PYTHON" "${run[@]}" --stage ocr --assets "$ASSETS"
+python "${run[@]}" --output "$D/metrics.json"
+```
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

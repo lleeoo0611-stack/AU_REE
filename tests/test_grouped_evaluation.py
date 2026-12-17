@@ -75,7 +75,12 @@ def test_archived_groups_are_complete_and_count_missed_tables():
     ]:
         report = read_json(SET.with_name(filename))
         assert report["manifest_sha256"] == sha256(source.read_bytes()).hexdigest()
-        assert report["reader"] == new["reader"] and report["use"] == label
+        expected_reader = (
+            new["reader"]
+            if source == SET
+            else read_json(SET.with_name("grouped_regression.json"))["reader"]
+        )
+        assert report["reader"] == expected_reader and report["use"] == label
         documents = report["documents"]
         assert {k: d["fold"] for k, d in documents.items()} == folds(groups(cases), 3)
         assert all(report[k] == v for k, v in summarize(documents).items())
