@@ -77,6 +77,66 @@ def parse_index(data: bytes, symbol: str, year: int) -> list[Release]:
     return releases
 
 
+def check_cover(pdf: str, symbol: str, title: str, year: int, source_url: str) -> None:
+    """Corroborate an event crosswalk. No claim of identical binary publisher copies."""
+    from urllib.parse import urlsplit
+
+    if not _SYMBOL.fullmatch(symbol):
+        raise ValueError("Invalid issuer")
+    title = re.sub(r"\bfy(?=\d{4})", "", title.casefold())
+    periods = set(re.findall(r"\b(?:19|20)\d{2}\b", title)) or {str(year)}
+    keywords = set(re.findall(r"[a-z0-9]{3,}", title)) - periods
+    opening = " ".join(pdf.split("\f")[:3]).casefold()
+    words = set(re.findall(r"[a-z0-9]{3,}", opening))
+    path = urlsplit(source_url).path
+    if (
+        not (
+            re.search(rf"\b{symbol}\b", pdf, re.I)
+            or re.search(rf"(?:/|_){symbol}(?:/|_)", path, re.I)
+        )
+        or not periods <= words
+        or len(keywords & words) < 2
+        or len(keywords & words) * 3 < len(keywords) * 2
+    ):
+        raise ValueError("Issuer, title or reporting year not corroborated")
+
+
+def check_rns(index: str, body: str, pdf: str, url: str, symbol: str, release: Release) -> float:
+    """Match a specific London event and check directionally from PDF to RNS text."""
+    if not (
+        _SYMBOL.fullmatch(symbol)
+        and release.key.isdigit()
+        and re.fullmatch(
+            rf"https://www\.investegate\.co\.uk/announcement/rns/[\w-]+--{symbol.lower()}/[\w-]+/{release.key}",
+            url,
+        )
+    ):
+        raise ValueError("RNS reference mismatch")
+    rows = [
+        r
+        for r in re.findall(r"<tr\b[^>]*>(.*?)</tr>", index, re.S)
+        if r.count('href="' + url + '"') == 1
+    ]
+    stamp = release.published_at.astimezone(ZoneInfo("Europe/London"))
+    display = f"{stamp:%d %b %Y %I:%M %p} RNS {release.title}"
+
+    def visible(s: str) -> str:
+        return " ".join(html.unescape(re.sub("<[^<>]+>", " ", s)).split())
+
+    if len(rows) != 1 or visible(rows[0]) != display or stamp.strftime("%d %B %Y") not in pdf:
+        raise ValueError("RNS ambiguity or time mismatch")
+
+    def grams(s: str) -> set[tuple[str, ...]]:
+        tokens = re.findall("[a-z0-9]+", s.lower())
+        return {tuple(tokens[i : i + 8]) for i in range(len(tokens) - 7)}
+
+    expected = grams(pdf)
+    ratio = len(expected & grams(visible(body))) / len(expected) if expected else 0
+    if ratio <= 0.8:
+        raise ValueError("Insufficient RNS overlap")
+    return ratio
+
+
 def reconcile(queue: Path, cache: Path, output: Path, as_of: date) -> None:
     """Keep the original queue intact. Do not infer historical ticker changes."""
     tasks: dict[tuple[str, date], int] = {}

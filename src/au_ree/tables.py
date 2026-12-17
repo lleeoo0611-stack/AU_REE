@@ -5,6 +5,7 @@ import csv
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import date, datetime
 from hashlib import sha256
@@ -14,7 +15,6 @@ from shutil import which
 from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid5
-from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter
 from pypdf import PdfReader
@@ -28,9 +28,12 @@ from ingestion.coverage_planner import ROSTER, baseline, scanner
 from ingestion.documents import Event, poppler
 from ingestion.intake import read_json
 from ingestion.local_importer import Rights
+from ingestion.pilot import Candidate
 from ingestion.registry import Registry, content_id
 from validation.review_queue import Review, ReviewQueue
 from validation.units import UnitNormalizer
+
+from .coverage import read_catalog
 
 
 def native_pages(data: bytes, selected: set[int]) -> dict[int, str]:
@@ -47,15 +50,22 @@ def corroborates(row: str, native: str) -> bool:
     return len(re.findall(r"(?<!\S)" + re.escape(literal) + r"(?!\S)", page)) == 1
 
 
-def _inputs(report: dict[str, Any], rights: Path, registry: Registry) -> dict[str, list[Event]]:
+def _inputs(
+    report: dict[str, Any], rights: Path, registry: Registry, catalog: Path
+) -> dict[str, list[Event]]:
     if (
         report["use"] != "RESEARCH_ONLY"
+        or report["inputs"]["catalog"] != sha256(catalog.read_bytes()).hexdigest()
         or report["inputs"]["roster"] != sha256(ROSTER.read_bytes()).hexdigest()
         or report["inputs"]["grants"] != sha256(rights.read_bytes()).hexdigest()
     ):
         raise ValueError("Changed coverage inputs")
     grants = TypeAdapter(dict[str, Rights]).validate_python(read_json(rights))
     cutoff = date.fromisoformat(report["as_of"])
+    entries = read_catalog(catalog)
+    listings = {item.uid: item for item in entries}
+    if len(entries) != len(listings):
+        raise ValueError("Duplicate catalog entry")
     groups: dict[str, list[Event]] = defaultdict(list)
     seen = set()
     events = TypeAdapter(list[Event]).validate_json(json.dumps(report["events"]))
@@ -71,6 +81,7 @@ def _inputs(report: dict[str, Any], rights: Path, registry: Registry) -> dict[st
         pub = receipt.publication
         grants[event.uid].require_local()
         source = report["sources"].get(event.uid)
+        item = listings.get(event.uid)
         if (
             not source
             or event.uid != pub.provider + "/" + pub.event_key
@@ -80,13 +91,34 @@ def _inputs(report: dict[str, Any], rights: Path, registry: Registry) -> dict[st
             or pub.source_url != source["url"]
             or not source["published_at"]
             or pub.published_at != datetime.fromisoformat(source["published_at"])
-            or pub.published_at.astimezone(ZoneInfo("Australia/Sydney")).date() > cutoff
+            or not item
+            or item.date != pub.published_at
+            or item.source != pub.source_url
+            or item.headline != pub.title
+            or item.sha256 not in {None, event.sha256}
+            or item.day > cutoff
         ):
             raise ValueError("Source, version or date mismatch")
         groups[event.sha256].append(event)
     if Counter(e.status for e in events) != report["summary"]["event_status"] or not groups:
         raise ValueError("Empty or incomplete coverage set")
     return groups
+
+
+def context_flags(heading: str, prefix: str) -> tuple[str, ...]:
+    """Conservative diagnostics after discovery. Do not repair a label or choose a period."""
+    flags = []
+    if re.search(r"\b(?:peers?|comparison|comparative|benchmarks?|producers?)\b", heading, re.I):
+        flags.append("COMPARISON_SCOPE")
+    # A combined category counts once. A separate total/subtotal label is ambiguous.
+    classes = re.findall(
+        r"\b(?:measured\s*(?:and|&|\+)\s*indicated|m\s*\+\s*i|measured|indicated|inferred|sub[ -]?total|total)\b",
+        prefix,
+        re.I,
+    )
+    if len(classes) != 1:
+        flags.append("AMBIGUOUS_CATEGORY")
+    return tuple(flags)
 
 
 def _flag(queue: ReviewQueue, digest: str, page: int, line: int, code: str, raw: str) -> None:
@@ -159,86 +191,53 @@ def _write_csv(path: Path, records: list[dict[str, Any]]) -> None:
         writer.writerows(records)
 
 
-def analyze(root: Path, report_path: Path, rights: Path, output: Path) -> None:
-    """Read only registered occurrences and issue research diagnostics. Never publish."""
-    if output.exists():
-        raise FileExistsError(output)
-    if not (root / "intake.sqlite").is_file():
-        raise ValueError("Coverage ledger missing")
-    if not which("pdftotext"):
-        raise RuntimeError("Table discovery requires local Poppler pdftotext")
-    registry = Registry(root)
-    report = read_json(report_path)
-    if not isinstance(report, dict):
-        raise ValueError("Expected coverage report")
-    groups = _inputs(report, rights, registry)
-    roster, _ = baseline()
-    match = scanner(roster)
-    queue = ReviewQueue(root / "review/review_queue.json")
-    units = UnitNormalizer(config().domain)
-    project_docs: dict[str, set[str]] = defaultdict(set)
+def _annotations(
+    digest: str,
+    pages: list[str],
+    rows: list[TableRow],
+    native: dict[int, str],
+    lead: Callable[[int], str | None],
+    queue: ReviewQueue,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    found = []
+
+    for row in rows:
+        raw = pages[row.page - 1].splitlines()[row.line - 1]
+        ok = corroborates(raw, native.get(row.page, ""))
+        header = pages[row.header_page - 1].splitlines()[row.header_start - 1 : row.header_end]
+        prefix = raw[: min(cell.start for cell in row.cells.values())]
+        flags = context_flags(" ".join(header), prefix)
+        project = lead(row.page)
+        issues = row.issues + flags + (() if ok else ("ROW_NOT_CORROBORATED",))
+        if project is None:
+            issues += ("PROJECT_UNRESOLVED",)
+        for code in issues:
+            _flag(queue, digest, row.page, row.line, code, raw)
+        record = dict(**asdict(row), corroborated=ok, context_flags=flags, project_lead=project)
+        found.append(record)
+    extra = additional_leads(pages, rows)
+    for note in extra:
+        n = note["page"]
+        note["project_lead"] = lead(n)
+        raw = pages[n - 1].splitlines()[note["line"] - 1]
+        if note["project_lead"] is None:
+            _flag(queue, digest, n, note["line"], "PROJECT_UNRESOLVED", raw)
+        if note["status"] not in {"MASS_PASS", "LITERAL_ONLY"}:
+            _flag(queue, digest, n, note["line"], note["status"], raw)
+
+    return found, extra
+
+
+def _project_stats(
+    roster: list[Candidate], project_docs: dict[str, set[str]], evidence: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     leads: dict[str, list[dict[str, Any]]] = defaultdict(list)
     alternate: Counter[str] = Counter()
-    documents = []
-    evidence: dict[str, dict[str, Any]] = {}
-    for digest, events in sorted(groups.items()):
-        first = events[0].occurrence_id
-        assert first
-        data = approved_pdf(registry.raw, digest, registry.get(first).publication.rights, digest)
-        pages, rows, native, rejected = _document(data, digest, events, units, queue)
-        symbols = {e.uid.split("/")[1] for e in events}
-        ids = {pid for symbol in symbols for pid in match(symbol, pages)}
-        for pid in ids:
-            project_docs[pid].add(digest)
-        found = []
-        for row in rows:
-            raw = pages[row.page - 1].splitlines()[row.line - 1]
-            ok = corroborates(raw, native.get(row.page, ""))
-            issues = row.issues + (() if ok else ("ROW_NOT_CORROBORATED",))
-            for code in issues:
-                _flag(queue, digest, row.page, row.line, code, raw)
-            mentions = {pid for s in symbols for pid in match(s, [pages[row.page - 1]])}
-            lead = next(iter(mentions)) if len(mentions) == len(symbols) == 1 else None
-            record = dict(**asdict(row), corroborated=ok, project_lead=lead)
-            found.append(record)
-            if lead:
-                leads[lead].append(dict(record, sha256=digest))
-        extra = additional_leads(pages, rows)
-        for note in extra:
-            n = note["page"]
-            matches = {pid for s in symbols for pid in match(s, [pages[n - 1]])}
-            note["project_lead"] = (
-                next(iter(matches)) if len(matches) == len(symbols) == 1 else None
-            )
-            if note["project_lead"]:
-                alternate[note["project_lead"]] += 1
-            if note["status"] not in {"MASS_PASS", "LITERAL_ONLY"}:
-                _flag(
-                    queue,
-                    digest,
-                    n,
-                    note["line"],
-                    note["status"],
-                    pages[n - 1].splitlines()[note["line"] - 1],
-                )
-        evidence[digest] = dict(
-            events=[e.uid for e in events], rows=found, rejected=rejected, additional=extra
-        )
-        documents.append(
-            dict(
-                sha256=digest,
-                events=len(events),
-                pages=len(pages),
-                candidate_pages=len({r.page for r in rows}),
-                rows=len(rows),
-                summaries=sum(r.summary for r in rows),
-                corroborated=sum(r["corroborated"] for r in found),
-                mass_pass=sum(r.status == "MASS_PASS" for r in rows),
-                conflicts=sum(bool(r.issues) for r in rows),
-                rejected=len(rejected),
-                additional=len(extra),
-            )
-        )
+    for digest, doc in evidence.items():
+        for row in doc["rows"]:
+            if row["project_lead"]:
+                leads[row["project_lead"]].append(dict(row, sha256=digest))
+        alternate.update(x["project_lead"] for x in doc["additional"] if x["project_lead"])
     projects = []
     for project in roster:
         pid = str(project.project_id)
@@ -252,6 +251,7 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path) -> None:
                 documents_with_rows=len({r["sha256"] for r in hits}),
                 rows=len(hits),
                 additional=alternate[pid],
+                context_alerts=sum(bool(r["context_flags"]) for r in hits),
                 corroborated=sum(r["corroborated"] for r in hits),
                 mass_pass=sum(r["status"] == "MASS_PASS" for r in hits),
                 **{
@@ -268,20 +268,39 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path) -> None:
                 },
             )
         )
+
+    return projects
+
+
+def _metrics(
+    report_path: Path,
+    report: dict[str, Any],
+    documents: list[dict[str, Any]],
+    evidence: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
     rows_flat = [r for d in evidence.values() for r in d["rows"]]
-    metrics = dict(
+    return dict(
         use="RESEARCH_ONLY",
         published=0,
         as_of=report["as_of"],
         coverage_sha256=sha256(report_path.read_bytes()).hexdigest(),
-        documents=len(groups),
-        events=sum(map(len, groups.values())),
+        documents=len(documents),
+        events=sum(d["events"] for d in documents),
         skipped={k: v for k, v in report["summary"]["event_status"].items() if k != "REGISTERED"},
         with_rows=sum(bool(d["rows"]) for d in documents),
         additional=Counter(x["kind"] for d in evidence.values() for x in d["additional"]),
         status=Counter(r["status"] for r in rows_flat),
         fields=Counter(k for r in rows_flat for k in r["cells"]),
         issues=Counter(k for r in rows_flat for k in r["issues"]),
+        context_flags=Counter(k for r in rows_flat for k in r["context_flags"]),
+        corroborated_mass_project_leads=sum(
+            r["corroborated"]
+            and r["status"] == "MASS_PASS"
+            and not r["summary"]
+            and not r["context_flags"]
+            and bool(r["project_lead"])
+            for r in rows_flat
+        ),
         rejected=Counter(e["reason"] for d in evidence.values() for e in d["rejected"]),
         corroborated=sum(d["corroborated"] for d in documents),
         corroborated_mass_details=sum(
@@ -289,6 +308,80 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path) -> None:
         ),
         without_unique_project=sum(not r["project_lead"] for r in rows_flat),
     )
+
+
+def _project_lookup(
+    symbols: set[str],
+    pages: list[str],
+    match: Callable[[str, list[str]], dict[str, dict[str, int]]],
+) -> Callable[[int], str | None]:
+    """Match a page once, only for a single publisher and a unique project mention."""
+    seen: dict[int, str | None] = {}
+
+    def lead(n: int) -> str | None:
+        if len(symbols) != 1:
+            return None
+        if n not in seen:
+            hits = match(next(iter(symbols)), [pages[n - 1]])
+            seen[n] = next(iter(hits)) if len(hits) == 1 else None
+        return seen[n]
+
+    return lead
+
+
+def analyze(root: Path, report_path: Path, rights: Path, output: Path, catalog: Path) -> None:
+    """Read only registered occurrences and issue research diagnostics. Never publish."""
+    if output.exists():
+        raise FileExistsError(output)
+    if not (root / "intake.sqlite").is_file():
+        raise ValueError("Coverage ledger missing")
+    if not which("pdftotext"):
+        raise RuntimeError("Table discovery requires local Poppler pdftotext")
+    registry = Registry(root)
+    report = read_json(report_path)
+    if not isinstance(report, dict):
+        raise ValueError("Expected coverage report")
+    groups = _inputs(report, rights, registry, catalog)
+    roster, _ = baseline()
+    match = scanner(roster)
+    queue = ReviewQueue(root / "review/review_queue.json")
+    units = UnitNormalizer(config().domain)
+    project_docs: dict[str, set[str]] = defaultdict(set)
+    documents = []
+    evidence: dict[str, dict[str, Any]] = {}
+    for digest, events in sorted(groups.items()):
+        first = events[0].occurrence_id
+        assert first
+        data = approved_pdf(registry.raw, digest, registry.get(first).publication.rights, digest)
+        pages, rows, native, rejected = _document(data, digest, events, units, queue)
+        symbols = {e.uid.split("/")[1] for e in events}
+        ids = {pid for symbol in symbols for pid in match(symbol, pages)}
+        for pid in ids:
+            project_docs[pid].add(digest)
+        found, extra = _annotations(
+            digest, pages, rows, native, _project_lookup(symbols, pages, match), queue
+        )
+        evidence[digest] = dict(
+            events=[e.uid for e in events], rows=found, rejected=rejected, additional=extra
+        )
+        documents.append(
+            dict(
+                sha256=digest,
+                events=len(events),
+                pages=len(pages),
+                candidate_pages=len({r.page for r in rows}),
+                rows=len(rows),
+                summaries=sum(r.summary for r in rows),
+                corroborated=sum(r["corroborated"] for r in found),
+                mass_pass=sum(r.status == "MASS_PASS" for r in rows),
+                conflicts=sum(bool(r.issues) for r in rows),
+                context_alerts=sum(bool(r["context_flags"]) for r in found),
+                rejected=len(rejected),
+                additional=len(extra),
+            )
+        )
+    projects = _project_stats(roster, project_docs, evidence)
+    metrics = _metrics(report_path, report, documents, evidence)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as folder:
         path = Path(folder)
@@ -308,8 +401,8 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path) -> None:
 
 
 def main(argv: list[str]) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("root", "report", "rights", "output"):
+    parser = argparse.ArgumentParser(prog="au-ree tables", description=__doc__)
+    for key in ("root", "report", "rights", "output", "catalog"):
         parser.add_argument("--" + key, required=True, type=Path)
     args = parser.parse_args(argv)
-    analyze(args.root, args.report, args.rights, args.output)
+    analyze(args.root, args.report, args.rights, args.output, args.catalog)

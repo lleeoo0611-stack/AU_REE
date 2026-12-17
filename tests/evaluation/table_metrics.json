@@ -7,8 +7,13 @@
     "PROSE": 13
   },
   "as_of": "2026-12-17",
+  "context_flags": {
+    "AMBIGUOUS_CATEGORY": 2,
+    "COMPARISON_SCOPE": 16
+  },
   "corroborated": 278,
   "corroborated_mass_details": 68,
+  "corroborated_mass_project_leads": 48,
   "coverage_sha256": "68a929068d6cf8e99cbf78b62620c51292abba898bce0527c889db2928434edb",
   "documents": 154,
   "events": 154,
@@ -25,9 +30,9 @@
     "treo_no_ce": 4
   },
   "files": {
-    "resource_rows.json": "019fb12427893ebeb3ac40e57ab4f02bd11dab40becfd1024cd7c4df9838c41c",
-    "table_documents.csv": "9e40c7ec6b8e59de481b050cd603ac5a3f073718e2cf68913acecf4365b8f425",
-    "table_projects.csv": "28e1b73244f13f8b1d3c6bd8728009962ae3923d5bccbab85e01ad5c9a411a89"
+    "resource_rows.json": "b817047976d6eebbfc27feb584b78c2956a955d8545b1c8c3230c145d926d2e1",
+    "table_documents.csv": "954964bb65387e12b60c3c57f992ea1d0c1b921de9a8109223e9a460f2e074ea",
+    "table_projects.csv": "dd1d87355ea11ac9081e2ff053d410e00d1ec4020abf01eec465d75da90f3395"
   },
   "issues": {
     "MASS_BALANCE_ERROR": 38,

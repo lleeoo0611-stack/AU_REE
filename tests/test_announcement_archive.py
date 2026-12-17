@@ -115,3 +115,68 @@ def test_archive_indexes_cover_exact_queue_and_bound_events():
         assert entry["metadata_url"].startswith("https://")
         assert len(entry["metadata_sha256"]) == 64
     assert not local
+
+
+def test_evidence_requires_matching_symbol_report_period_and_title():
+    from ingestion.announcement_archive import check_cover
+
+    cover = "Annual report 2025\fFY2025 XYZ"
+    check_cover(cover, "XYZ", "Annual Report to Shareholders", 2025, "https://example.com/test.pdf")
+    check_cover(
+        "2025 annual report",
+        "XYZ",
+        "FY2025 Annual Report",
+        2026,
+        "https://example.com/pdf/XYZ/1.pdf",
+    )
+    for invalid in ("Annual report 2024 XYZ", "Half year 2025 XYZ", "Annual report 2025 ABC"):
+        with pytest.raises(ValueError):
+            check_cover(invalid, "XYZ", "Annual Report", 2025, "https://example.com/test.pdf")
+
+
+def test_rns_date_title_issuer_id_and_overlap_are_required():
+    from datetime import datetime
+
+    from ingestion.announcement_archive import Release, check_rns
+
+    stamp = datetime.fromisoformat("2026-09-11T07:00:00+01:00")
+    url = "https://www.investegate.co.uk/announcement/rns/miner--xyz/half-year-report/789"
+    row = f'<tr><td>11 Sep 2026</td><td>07:00 AM</td><td>RNS</td><td><a href="{url}">Half Year Report</a></td></tr>'
+    words = "11 September 2026 release of the current mineral resource estimate from XYZ"
+
+    def verify(index=row, content=words, key="789"):
+        return check_rns(
+            index, content, words, url, "XYZ", Release(key, "Half Year Report", stamp, 1)
+        )
+
+    assert verify() == 1
+    for override in [
+        {"index": row + row},
+        {"content": "different"},
+        {"key": "788"},
+        {"index": row.replace("07:00", "12:00")},
+        {"index": row.replace("Report", "Accounts")},
+    ]:
+        with pytest.raises(ValueError):
+            verify(**override)
+
+
+def test_archived_metadata_requires_stable_digest_and_regular_file(tmp_path):
+    from evaluation.vertify_release_sources import snapshot
+
+    raw = b"source"
+    digest = sha256(raw).hexdigest()
+    path = tmp_path / (digest + ".html")
+    path.write_bytes(raw)
+    assert snapshot(tmp_path, digest) == raw
+    path.write_bytes(b"wrong")
+    with pytest.raises(ValueError):
+        snapshot(tmp_path, digest)
+    with pytest.raises(ValueError):
+        snapshot(tmp_path, "../other")
+    original = tmp_path / "original"
+    original.write_bytes(raw)
+    path.unlink()
+    path.symlink_to(original)
+    with pytest.raises(ValueError):
+        snapshot(tmp_path, digest)
