@@ -21,10 +21,12 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from contracts.snapshot import config
-from extraction.document_layout import LayoutReader
+from extraction.document_layout import LayoutReader, LayoutResult
 from extraction.native_resources import scan
 from extraction.pipeline import approved_pdf
 from extraction.resource_tables import TableRow, locate
+from extraction.table_regions import recover
+from extraction.table_semantics import Decision, interpret
 from ingestion.coverage_planner import ROSTER, baseline, scanner
 from ingestion.documents import Event, poppler
 from ingestion.intake import read_json
@@ -342,6 +344,29 @@ def _project_lookup(
     return lead
 
 
+def record_semantic_issues(queue: ReviewQueue, digest: str, rows: list[Decision]) -> None:
+    """Known out-of-scope rows stay in the audit file. Queue only unresolved evidence."""
+    doc = content_id(digest)
+    for row in rows:
+        for code in row.reasons:
+            if row.status == "EXCLUDED" and code == row.context.kind:
+                continue
+            key = f"semantics:{row.candidate_id}:{code}"
+            queue.append(
+                Review(
+                    review_id=uuid5(doc, key),
+                    document_id=doc,
+                    source_hash=digest,
+                    page_number=row.page,
+                    field_name="table_semantics",
+                    original_value=None,
+                    error_code=code,
+                    review_reason=key,
+                ),
+                expected=0,
+            )
+
+
 def analyze(
     root: Path,
     report_path: Path,
@@ -350,9 +375,12 @@ def analyze(
     catalog: Path,
     *,
     layout: LayoutReader | None = None,
+    native_semantics: bool = False,
     prepare: Literal["layout", "ocr"] | None = None,
 ) -> None:
     """Read only registered occurrences and issue research diagnostics. Never publish."""
+    if native_semantics and (layout or prepare):
+        raise ValueError("Choose a single evidence source")
     if output is not None and output.exists():
         raise FileExistsError(output)
     if not (root / "intake.sqlite").is_file():
@@ -383,13 +411,21 @@ def analyze(
     project_docs: dict[str, set[str]] = defaultdict(set)
     documents = []
     recovered: dict[str, Any] = {}
+    semantic: dict[str, list[Decision]] = {}
     evidence: dict[str, dict[str, Any]] = {}
     for digest, events in sorted(groups.items()):
         data = _source(registry, digest, events)
         pages, rows, native, rejected = _document(data, digest, events, units, queue)
-        if layout is not None:
-            result = layout.analyze(data, digest, pages, rows)
+        if layout is not None or native_semantics:
+            if layout is not None:
+                result = layout.analyze(data, digest, pages, rows)
+                words = layout.candidate_words(result)
+            else:
+                result = LayoutResult({}, recover(digest, pages, rows, {}, {}, {}))
+                words = {}
             recovered[digest] = asdict(result)
+            semantic[digest] = interpret(result.recovery, pages, units, ocr=words, native=rows)
+            record_semantic_issues(queue, digest, semantic[digest])
             for issue in result.recovery.issues:
                 code = issue.code
                 key = f"layout:{issue.page}:{issue.ref}:{issue.row}:{code}"
@@ -443,9 +479,27 @@ def analyze(
         (path / "resource_rows.json").write_text(
             json.dumps(evidence, default=str, sort_keys=True) + "\n"
         )
-        if layout is not None:
+        if layout is not None or native_semantics:
             (path / "layout_candidates.json").write_text(
                 json.dumps(recovered, sort_keys=True, allow_nan=False) + "\n"
+            )
+            (path / "semantic_rows.json").write_text(
+                json.dumps(
+                    {k: [asdict(d) for d in rows] for k, rows in semantic.items()},
+                    sort_keys=True,
+                    allow_nan=False,
+                    default=str,
+                )
+                + "\n"
+            )
+            decisions = [d for rows in semantic.values() for d in rows]
+            metrics["semantics"] = dict(
+                mode="TEXT_ONLY" if native_semantics else "HYBRID",
+                candidates=len(decisions),
+                status=Counter(d.status for d in decisions),
+                context=Counter(d.context.kind for d in decisions),
+                reasons=Counter(reason for d in decisions for reason in d.reasons),
+                published=0,
             )
             metrics["layout"] = dict(
                 selected_pages=sum(len(d["pages"]) for d in recovered.values()),
@@ -474,7 +528,13 @@ def main(argv: list[str]) -> None:
     )
     for key in ("root", "report", "rights", "catalog"):
         parser.add_argument("--" + key, required=True, type=Path)
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--native-semantics",
+        action="store_true",
+        help="Apply research semantics to the text layer only, without loading document models",
+    )
+    source.add_argument(
         "--layout-cache", type=Path, help="Opt in to structural recovery from a private page cache"
     )
     parser.add_argument(
@@ -496,4 +556,5 @@ def main(argv: list[str]) -> None:
         args.catalog,
         layout=layout,
         prepare=args.prepare,
+        native_semantics=args.native_semantics,
     )

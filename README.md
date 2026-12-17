@@ -110,6 +110,21 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 - [候選合併](src/extraction/table_regions.py)保留同頁多表、原始文字範圍、格位、標題與各來源讀值。依位置去重，跨頁引用同時保存表格與表頭所在頁碼。單一表格失敗不會移除同頁其他表格的候選。
 - 私有 `layout_candidates.json` 按 PDF 雜湊保存研究候選、來源和異常。`line` 是從 1 起算的 Poppler 行號，無法唯一綁定時為 null。Docling 的 row、col 為頁內表格的零起算索引，OCR 的 col 為原始文字框索引。字元範圍採左閉右開。候選只用於評測，含衝突值及尚未確認資源分類、單位、情境的數值。此命令不產生正式估計、發布核可或排名。
 
+### 判讀資源分類、單位與估計情境
+
+使用上節的 `--layout-cache` 匯出混合解析結果時，會自動產生私有的 `semantic_rows.json`。也可以只用已註冊 PDF 的 Poppler 文字層執行下列命令。兩種來源互斥。省略兩個選項時沿用原有輸出。
+
+```bash
+./au-ree tables --root "$D/ledger" --report "$D/replay/report.json" \
+  --catalog "$D/catalog.json" --rights "$D/rights.json" \
+  --native-semantics --output "$D/text"
+```
+
+- 由文件 SHA-256 與 `candidate_index` 對應同一輸出目錄 `layout_candidates.json` 內的 `recovery.candidates`，索引自 0 起算。`candidate_id` 綁定該文件與候選證據。表頭來源頁、分類儲存格、原始標籤、期間與邊界品位文字保存在 `context`。OCR 單位證據的 `col` 為單位文字框索引，`row` 為所對應的數值文字框索引。
+- [分類與情境](src/extraction/table_context.py)分開處理礦區、資源分類與彙總層級。明示分類、合併分類、小計和總計都可作為讀值。跨列分類只在明確分類與同名小計封閉的區間內判讀。年代比較、同業比較、儲量、增減、勘探目標和替代情境分流。未明示主情境時不代選版本。
+- [單位與證據](src/extraction/table_semantics.py)使用既有 INV-01 換算 Mt 及 ppm，保留原始位數與來源，Decimal 以字串輸出。`READING` 表示可用於研究比對，`EXCLUDED` 保留範圍外的列，`UNRESOLVED` 附歧義或驗證失敗原因。未解決的問題寫入私有異常佇列。所有狀態的 `publishable` 均為 false。
+- `table_metrics.json` 的 `semantics` 區分 `TEXT_ONLY` 與 `HYBRID`。同一列可有多個異常。不可跨表、跨期間或把彙總與明細直接相加。詳見[研究驗收紀錄](docs/validation.md)與[回歸統計](tests/evaluation/semantic_metrics.json)。
+
 ### 多公司與多文件批次
 
 在同一個私有根目錄下使用已註冊的來源及可重播的 GIS 快照。初次執行需要一份共用的 Snapshot 目錄，含截止時間、公司、專案、礦床、有效的 owns 和 hosts、所引用的來源事件及證據。已有正式庫時可省略 base。提供同截止時間的 base 可以補入新公司、專案、礦床、關係和來源證據，識別碼衝突時停止。既有正式估計與 GIS 不從補充目錄覆寫。

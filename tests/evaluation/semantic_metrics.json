@@ -1,0 +1,1626 @@
+{
+  "use": "RESEARCH_ONLY",
+  "published": 0,
+  "manifest_sha256": "792370051b4ab1a827c3501e02302c654d0f0e466d9b94b78930f20dfb5ccfb1",
+  "layout_sha256": "0bc05c086c1301a5546820b2c6d25563eba5e8e18efe9fe848035dd62df1690b",
+  "retained": 51,
+  "documents": {
+    "BCM": {
+      "status": {
+        "READING": 12,
+        "EXCLUDED": 2
+      },
+      "row_types": {
+        "DETAIL": 8,
+        "TOTAL": 4
+      },
+      "scenarios": {
+        "UNSPECIFIED": 6,
+        "PERIOD": 6
+      },
+      "unmatched": 2,
+      "extra_disposition": {
+        "EXCLUDED/CHANGE": 2
+      },
+      "decisions_sha256": "159a0cfc79f40b129ea3454c684937276ddc95fe6208c4168c20e50774e4f8c2"
+    },
+    "BRE": {
+      "status": {
+        "READING": 107,
+        "EXCLUDED": 26
+      },
+      "row_types": {
+        "DETAIL": 66,
+        "TOTAL": 41
+      },
+      "scenarios": {
+        "UNSPECIFIED": 107
+      },
+      "unmatched": 26,
+      "extra_disposition": {
+        "EXCLUDED/PEER_COMPARISON": 26
+      },
+      "decisions_sha256": "9ac40cd11fd2ff870d1dfad91fe21b3fe60e34d1ba24b503e49927100bd2e128"
+    },
+    "PRE": {
+      "status": {
+        "READING": 4,
+        "EXCLUDED": 1
+      },
+      "row_types": {
+        "DETAIL": 3,
+        "TOTAL": 1
+      },
+      "scenarios": {
+        "UNSPECIFIED": 4
+      },
+      "unmatched": 1,
+      "extra_disposition": {
+        "EXCLUDED/ORE_RESERVE": 1
+      },
+      "decisions_sha256": "64ca3492a3773e47e3ab1998fb2e48160c282e298848e7bbadad7687dc6c2a5f"
+    },
+    "VMM": {
+      "status": {
+        "EXCLUDED": 3,
+        "READING": 14
+      },
+      "row_types": {
+        "DETAIL": 10,
+        "SUBTOTAL": 3,
+        "TOTAL": 1
+      },
+      "scenarios": {
+        "UNSPECIFIED": 14
+      },
+      "unmatched": 3,
+      "extra_disposition": {
+        "EXCLUDED/ORE_RESERVE": 3
+      },
+      "decisions_sha256": "282117bf0afc92291a1e1927276f481f30e22eeb9c5776ece23110ab78bf601c"
+    },
+    "RAN": {
+      "status": {
+        "READING": 24
+      },
+      "row_types": {
+        "DETAIL": 18,
+        "COMBINED_CATEGORY": 6
+      },
+      "scenarios": {
+        "UNSPECIFIED": 24
+      },
+      "unmatched": 0,
+      "extra_disposition": {},
+      "decisions_sha256": "d523fd46292b1f590e82c214ea4d256a12be49e68613ca06b43442241bafea49"
+    },
+    "VHM": {
+      "status": {},
+      "row_types": {},
+      "scenarios": {},
+      "unmatched": 0,
+      "extra_disposition": {},
+      "decisions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "RBW": {
+      "status": {},
+      "row_types": {},
+      "scenarios": {},
+      "unmatched": 0,
+      "extra_disposition": {},
+      "decisions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "validation": {
+    "6173995": {
+      "pages": 41,
+      "probe_count": 0,
+      "probe_hits": 0,
+      "status": {
+        "UNRESOLVED": 1,
+        "EXCLUDED": 1
+      },
+      "issues": {
+        "UNRESOLVED_CATEGORY": 2,
+        "CHANGE": 1
+      },
+      "ocr_stacked_units": 0
+    },
+    "6534161": {
+      "pages": 13,
+      "probe_count": 0,
+      "probe_hits": 0,
+      "status": {},
+      "issues": {},
+      "ocr_stacked_units": 0
+    },
+    "7745313": {
+      "pages": 88,
+      "probe_count": 14,
+      "probe_hits": 14,
+      "status": {
+        "UNRESOLVED": 7
+      },
+      "issues": {
+        "UNANCHORED": 7,
+        "UNRESOLVED_CATEGORY": 1
+      },
+      "ocr_stacked_units": 7
+    },
+    "7754612": {
+      "pages": 54,
+      "probe_count": 0,
+      "probe_hits": 0,
+      "status": {
+        "EXCLUDED": 1
+      },
+      "issues": {
+        "ORE_RESERVE": 1,
+        "UNANCHORED": 1
+      },
+      "ocr_stacked_units": 0
+    },
+    "ILU-2025": {
+      "pages": 176,
+      "probe_count": 0,
+      "probe_hits": 0,
+      "status": {},
+      "issues": {},
+      "ocr_stacked_units": 0
+    }
+  },
+  "pilot": {
+    "candidates": 339,
+    "context": {
+      "CHANGE": 1,
+      "MINERAL_RESOURCE": 309,
+      "PERIOD_COMPARISON": 16,
+      "UNKNOWN": 13
+    },
+    "mode": "TEXT_ONLY",
+    "published": 0,
+    "reasons": {
+      "AMBIGUOUS_CATEGORY": 2,
+      "CHANGE": 1,
+      "MASS_BALANCE_ERROR": 38,
+      "PERIOD_COMPARISON": 16,
+      "UNRESOLVED_CATEGORY": 2,
+      "UNRESOLVED_CONTEXT": 13,
+      "ZERO_TONNAGE": 9
+    },
+    "status": {
+      "EXCLUDED": 17,
+      "READING": 264,
+      "UNRESOLVED": 58
+    },
+    "documents": 154,
+    "with_readings": 32,
+    "resource_rows_sha256": "b817047976d6eebbfc27feb584b78c2956a955d8545b1c8c3230c145d926d2e1",
+    "semantics_sha256": "e7c1b37cbf026d4b75cdc80ba068b33ca76ca2d8e81df0380dbd96a47f00e6ca"
+  },
+  "scores": {
+    "all": {
+      "overall": {
+        "tp": 322,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_project": {
+        "BCM": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "BRE": {
+          "tp": 214,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PRE": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VMM": {
+          "tp": 28,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "RAN": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VHM": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "RBW": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 161,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "treo": {
+          "tp": 161,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "rows_exact": 161,
+      "reference_rows": 161,
+      "predictions": 161,
+      "pages_hit": 13,
+      "pages_reference": 13,
+      "eligible_projects": 5,
+      "macro_f1": 1.0,
+      "leave_one_out_f1": {
+        "BCM": 1.0,
+        "BRE": 1.0,
+        "PRE": 1.0,
+        "VMM": 1.0,
+        "RAN": 1.0,
+        "VHM": 1.0,
+        "RBW": 1.0
+      }
+    },
+    "JORC": {
+      "overall": {
+        "tp": 274,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_project": {
+        "BCM": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "BRE": {
+          "tp": 214,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "PRE": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "VMM": {
+          "tp": 28,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 137,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "treo": {
+          "tp": 137,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "rows_exact": 137,
+      "reference_rows": 137,
+      "predictions": 137,
+      "pages_hit": 11,
+      "pages_reference": 11,
+      "eligible_projects": 4,
+      "macro_f1": 1.0,
+      "leave_one_out_f1": {
+        "BCM": 1.0,
+        "BRE": 1.0,
+        "PRE": 1.0,
+        "VMM": 1.0
+      }
+    },
+    "NI43-101": {
+      "overall": {
+        "tp": 48,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "per_project": {
+        "RAN": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "treo": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "rows_exact": 24,
+      "reference_rows": 24,
+      "predictions": 24,
+      "pages_hit": 2,
+      "pages_reference": 2,
+      "eligible_projects": 1,
+      "macro_f1": 1.0,
+      "leave_one_out_f1": {
+        "RAN": null
+      }
+    },
+    "CONTROL": {
+      "overall": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "per_project": {
+        "VHM": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "RBW": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      },
+      "fields": {
+        "tonnage": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "treo": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      },
+      "rows_exact": 0,
+      "reference_rows": 0,
+      "predictions": 0,
+      "pages_hit": 0,
+      "pages_reference": 0,
+      "eligible_projects": 0,
+      "macro_f1": null,
+      "leave_one_out_f1": {
+        "VHM": null,
+        "RBW": null
+      }
+    }
+  },
+  "predictions": {
+    "8894170a512984fe2637efbad355486a502498ad554d1a5ab151d0bb1dc41c0c": [
+      [
+        7,
+        18,
+        "INDICATED",
+        "97aa55580d94d408210d08db923445578707e34bf4014eb44eae6f5b066d5b16",
+        "05992d09a9964da3f2ad802dc0f2ab0145e7d86a3491944846a25c3d3d1381d4"
+      ],
+      [
+        7,
+        19,
+        "INFERRED",
+        "3836b28d02a541e4caeb03cc135cbe16775a2b5f0be411db05cfc3ce80b3220c",
+        "d7d1a5132336b01cf8b2216c9d5714dbec021459ce67e19e3623616b177ff93e"
+      ],
+      [
+        7,
+        20,
+        "TOTAL",
+        "bf7ebb2c4b2edef011787fe0c1232393921e4a4197d0378189e4bc68bf28777c",
+        "65b4ceac47057c7b311fcd97deaee2ec8f0b9e9dedca63f1564e7a4d2bf26484"
+      ],
+      [
+        15,
+        23,
+        "INDICATED",
+        "d8dbe005c5406f83a89c33765dae4c02395dc194dcf9a1c418be6d84b936b320",
+        "48a7b26919f0d25bf819bfab7d073cddc84dfb18337926678387edadc5149f2b"
+      ],
+      [
+        15,
+        24,
+        "INFERRED",
+        "9fd00fb8d19c64c32dc5623fefcb0a79faf79014c7c14eea2c7851d594a94589",
+        "337e486f65d7953acd09a482672c909dc9a19b317405c1ddb36c6742efadd961"
+      ],
+      [
+        15,
+        25,
+        "TOTAL",
+        "e28de552f9f4d30935775fd4512fad0f187f0f365cbed1f9e5f4f788b6fc2d18",
+        "74ba0cdd980455deb2e235f57e8d4db35f8860c6d95d8809e6e6f8fb01eaf582"
+      ],
+      [
+        15,
+        41,
+        "INDICATED",
+        "a6ef806b6cc613ed050701cb0dab54efe40fbf8284ed30e0fa46c7349738764c",
+        "9128b43b516152c350e9a0149bfee2900a87b1530d10f8675dc108fc6b6bd231"
+      ],
+      [
+        15,
+        42,
+        "INFERRED",
+        "d6ab506a8a10d697f63906d1858b72b3541d4751fcc8d1bdf378e32ed4958128",
+        "814055275fdd72f886be454c496246082f14e9b0fce25a1696d63315fe68d390"
+      ],
+      [
+        15,
+        44,
+        "TOTAL",
+        "8fb40fe6a0e3e27baed9a8b0f00c16c92245f0e01ab5db3082855f1e79b9327d",
+        "af0c035f4f81c6f0ff5547f4ea8acd8340139a14b4bae8ca7cc0fc9d4d02caa4"
+      ],
+      [
+        15,
+        46,
+        "INDICATED",
+        "adca07641e28a019ac14c4006eed2df8d5e5468a189711a02dcefec6116a44c6",
+        "2982d430919a4217edd46f9f2447602baa5ab837a87674ab017dd5b8b8940b21"
+      ],
+      [
+        15,
+        48,
+        "INFERRED",
+        "4f160cc27944eeaee18e143b075a6292151ad9f2570156b8d8a7d3c07fd866c4",
+        "9f592a9fc3b8ed295c730678e4747064bc9d4c3e97de5b08a5dc2c6171765f21"
+      ],
+      [
+        15,
+        49,
+        "TOTAL",
+        "e79cc78923f110f4a448f779e8bbf72ee548d80ac95dcb1825b30064610ecac1",
+        "53034d79408f0616329c5f06a74faca46235a7fe4ae3cd5ca77dea8fe1abeefe"
+      ]
+    ],
+    "cecffce96a7715062a196aa4922e54a4e940d91e438cf280da99ad44e14b1d14": [
+      [
+        7,
+        48,
+        "INFERRED",
+        "d4dfd5e718534c36aa6be29ca333c5e75abc52da0ca277e8a4925767519026dc",
+        "6f5f22c8486ee54932841014253fa59a63cddc9aebda54b1bba251d6c934f316"
+      ],
+      [
+        7,
+        51,
+        "INDICATED",
+        "8791bf85c8dbdc73d1c19c4a242520948205a291a91f35ec6e3dfa119b5006e1",
+        "e3aeb930d49bd98ef07b88b575fd0f1bd4757a85eb0899c9af736cf1d8d8622d"
+      ],
+      [
+        7,
+        52,
+        "INFERRED",
+        "cf9084545c9f4bbcd40aa81e17ad3148c3ab4bd80430ae95b8cc5f25f32e6bd2",
+        "cc206270471bbc8bda5a2c736b1e4cfcc2f91755c04bf70c0d0112d8f34e12b4"
+      ],
+      [
+        7,
+        53,
+        "TOTAL",
+        "67f19b45da5b8b00725978b2c5842611224915b2c7b772283f1553ad7d439a5a",
+        "3f8a05b80fb78dc6de95b07dd6495d5e9a1de33a046a2322a8df11a38b3dd03f"
+      ],
+      [
+        7,
+        54,
+        "INDICATED",
+        "5c2b1312638a61863500d1d5a501f2d156c76db9c2ca1d8082bd3a5f0e4039ca",
+        "094f293d64022bd0765ccee04fe20fa83c72b3e86f252b7617610cea80eebfc6"
+      ],
+      [
+        7,
+        56,
+        "INFERRED",
+        "de0d3f7240be3bcc1589494fe6a665bc9ca927e3a79f0b10aaaf1145ff9de04f",
+        "a2c6a3aeb51f1be08cfa24f48752b77ed5d67ab403416d8cb842f035c1b51381"
+      ],
+      [
+        7,
+        58,
+        "TOTAL",
+        "ec9b282615229c1a2b7256652b6338a8d0511c1286dce913a73dd671187151c0",
+        "2b6f8234510a6ca3745342816d547646b8dd1b6f3dc9230294839b05af022063"
+      ],
+      [
+        7,
+        47,
+        "INDICATED",
+        "f77d841be1a992989c89c181717b0fb304e28f574b0009e115a5b3c6a3bef4a7",
+        "57f0d55f860f3565e7039cf08c49aa0628191c5bdc753b2458b608dbbed28958"
+      ],
+      [
+        7,
+        49,
+        "TOTAL",
+        "ec00a140cbf9caba64b96eae94f8683db75f6f8e2589651f6efa58103d9e9ac0",
+        "20cdd5a3b15c36c300ae9b48be82fcd51b95da5e1e9e183e9c2484e737dad637"
+      ],
+      [
+        37,
+        10,
+        "INDICATED",
+        "b54fe87e274258863e830fc78243c03f0f07c8060c95bc8d82d70a3dedbf0542",
+        "0f147976d95a80e55c19f61f9753ae9a5d233b4b4e3eec6d9c7ffd9dccec6c57"
+      ],
+      [
+        37,
+        11,
+        "INFERRED",
+        "b974db0e6c132a0783e824fd060c6e72bffdcb9e52cdc034664e25dbb18d4615",
+        "37ce245f43aa05cffcad099ae6df698e8009dba9b973a2c9df9b3c2a6383f885"
+      ],
+      [
+        37,
+        12,
+        "TOTAL",
+        "ab5c6d06c558c608872d3130d38e21ec2d3fc2125cf5c1c0bb63231d353003cd",
+        "319c8d43d1400801e7097b7db30266d3fe2fe811a397824f18af0ec8be8bc69e"
+      ],
+      [
+        37,
+        13,
+        "INDICATED",
+        "0cb0679edd5e21c77fd1f5111fdc919dd2f882c8ce2dc9670645faa01d7371d1",
+        "baff9d49b71f73ac92851d783c55920e32d65f94fd45213869c89fc1042fb04b"
+      ],
+      [
+        37,
+        15,
+        "TOTAL",
+        "98d4875808042172b0236d67cef2998ebcdb8cdbc4b7c12a6243aedcc83ec468",
+        "9619b32a2d68d524fc3748837792a7a6b8558048c4d157703f093524eb606a94"
+      ],
+      [
+        37,
+        16,
+        "INDICATED",
+        "67a600123ffc38aa0189573ac14fcf553ee8491263b404b1297750fbde3daab4",
+        "d70ea71a709229e5285e39f230dd8d412957915bc72972fe9a706a0cbfbf3222"
+      ],
+      [
+        37,
+        17,
+        "INFERRED",
+        "a5bec8b37866199f6303e0acb767d2d5b915d504c43bf4e0b8a817711ef3e46e",
+        "b78820ec7fd0c78490d515633828699c1181b7e016d042e5c720c1dc6efb9a0c"
+      ],
+      [
+        37,
+        18,
+        "TOTAL",
+        "28f3498409e04519eb446e4d3cee529cb3e8016de5221fac40fe16b2bf266a51",
+        "f4f5805ab74e523946f977a60f6621a37da013ae933d24a4111e2c321a334c72"
+      ],
+      [
+        37,
+        28,
+        "INDICATED",
+        "9400c57831a60362223f69409d3fa0e8602eb82110d385af28de1886ef6962bc",
+        "90e105208f6259f28bc5e28b93d6e83866bb6d577aa25af7d77080be18b0914d"
+      ],
+      [
+        37,
+        29,
+        "INFERRED",
+        "36e23b9b3e493d8a0ab6e9e0f86858865f8b6b8d731f5355a04b31c5842c58b0",
+        "c1f09df868b818a91eb6becfedb8ff877622a648a5500a89f86dd007d56050ba"
+      ],
+      [
+        37,
+        30,
+        "TOTAL",
+        "47832d009b79b192e0a3c81d7a9e6341682d0b25084bfd21746217ecd95d638d",
+        "48d8049901d4b863a6abdc9609c89106b21787c90c5d6538ff2bdfb26da87dde"
+      ],
+      [
+        37,
+        40,
+        "INDICATED",
+        "5ca535e3f2bfbf18acdee7d6c66df749d9abd8df0ac94a4415a68849958f81a6",
+        "96bd9ae7e69a538aa779c0e9719e0b84ea3cd27589f57037473fa6b361bacdf5"
+      ],
+      [
+        37,
+        41,
+        "INFERRED",
+        "8bae17ce565ed45163b9d3c340a2c71c89c13e1e6fb90d7d1f076e0754474993",
+        "48776c498f40cd0e132a4d27fadb0c7e4a81aad87007182384f47d4ccdf8f6fa"
+      ],
+      [
+        37,
+        42,
+        "TOTAL",
+        "c11f5a1f0f2ddba2e0d8cefe96cd3ca576c622d28d6fa9e32f545df6b3d12925",
+        "d0b29e5a1ce50dabd983e89490d6051f3e568d1cc24c3c4766a066085575529b"
+      ],
+      [
+        37,
+        43,
+        "INDICATED",
+        "3adb7feb2697d265b7149b7ebdb57540062350818117b519385f451bb7e0e240",
+        "5a8b79748cdce170ff0706e1552c934233ff28ea89f377fa4fc9a78c1bcda444"
+      ],
+      [
+        37,
+        44,
+        "INFERRED",
+        "828b111c8045b9e20c20cd5ecd542bbf86ed2e52d23f979381d8b1fde3db3d2d",
+        "502d94cd77c8a7a24a4d42d7f6de9d08ebce4623c2aa1d191846cd6fe315c7b1"
+      ],
+      [
+        37,
+        45,
+        "TOTAL",
+        "23cc1ccf9293999bb30de43d0b880f69ece51b05a568f0c38ea387766622ef6d",
+        "c691fe29f5c8db4465405238c3b96e848211c14831d10b051b4929e46b7afef7"
+      ],
+      [
+        37,
+        46,
+        "INDICATED",
+        "f12127517460c82b4ce3d923ed4abfe0025e71f625c99e8e8853980eef6fb920",
+        "109cdaf7ae09d188a3d1e58ee85baf96b14d95c29a6cdbebbe3e86431e448f98"
+      ],
+      [
+        37,
+        47,
+        "INFERRED",
+        "b7d48c33673af1b26516b03a441db5d4c1f910bc1072b43d0fef7ff750c1a66c",
+        "06f45d424546d2aeb17a8e6e154b85b640362b8a6414d266442ec6e9d21f603e"
+      ],
+      [
+        37,
+        48,
+        "TOTAL",
+        "112d2a2e05dd23272d5738125f05f72effe0fcef833dad0ccdca7d66d7511974",
+        "88eaffe269cf46d7f15148885e62b7a90bd1357ebafdd9875ee6b829d0c426fc"
+      ],
+      [
+        38,
+        10,
+        "INDICATED",
+        "90b40c8c0f695c3ff49f8cc86f8a3ba750be9c95cb90c184c80afbb28f29349c",
+        "e6589dfe86eac54db42666c85f6e711685ba9dc54088b7a57f7bc78911eb845c"
+      ],
+      [
+        38,
+        11,
+        "INFERRED",
+        "2090102a01af0c4c6a4a4269c7b3db6e4c2c6f672096cbae1f89b1bbe5e846ad",
+        "6e146c7760737cc77f86a58e04c9f35ae734aae248ae80793204c7671b95d314"
+      ],
+      [
+        38,
+        12,
+        "TOTAL",
+        "bb871ae26f99572a4adb71138c11431dcd2d7328d0613106e719517ad8f9a120",
+        "147e66da514b415906757d8ec6e1683540f7befa0c531c38c33557b0e0ac87fc"
+      ],
+      [
+        38,
+        13,
+        "INDICATED",
+        "dc2fe7493075ba8cc78bcac9fc9c9bc99d1f0649e2ed183a6e73d62541d8ea76",
+        "77e7fd00ee1c09e47c38f68656b9ec8448a73bc759ba4998dea075575cc9d7b2"
+      ],
+      [
+        38,
+        14,
+        "INFERRED",
+        "795abdc5f3667819d92004e2b2332d5a4e9be2ae28b7c4a5db11d7b0efd74367",
+        "df1f0ec0cd3f37247a553a0ede7a21303ded78e7b9acec9bd1d4598d30fe4b85"
+      ],
+      [
+        38,
+        15,
+        "TOTAL",
+        "5fb4a7a9202bfce29e8dbbaf8353212fcf7063a168d5a1371f2952dfe5d6827e",
+        "35dfded04d3fb71d6cdcb1cb4b70bbcef8e480d3c907c88b7088c03425f634bf"
+      ],
+      [
+        38,
+        16,
+        "INDICATED",
+        "31e3ad02f574c56c51c72502485edb65f397cd405b7f044c8a8a37b3816bbde8",
+        "1239bff0723fb70ddc3c7cfdd584f63ceb237ff02925e0c186fa675db7c72c44"
+      ],
+      [
+        38,
+        17,
+        "INFERRED",
+        "461f2240b3dc93b405b2f33c0ff6af41bc48c21691e338983392d0bc793aab1a",
+        "0aad2aa4f78c5adb6f635cc63187ee33cb6130044c64513dbcccc5ef9d4fea4e"
+      ],
+      [
+        38,
+        18,
+        "TOTAL",
+        "f974657e9836463c0c7d51d701a7d0d0372de2f7d78d410a836eb2d48f4d574c",
+        "efe7d0707af3afd8f05a4028036f2022934cabc46b33b1917e3e01817e09f81a"
+      ],
+      [
+        38,
+        28,
+        "INFERRED",
+        "b2449553f2a5425c87b549160463d45504c3246245fd79414f4cd07e4d572472",
+        "78d5b4e90481b5cde6aef4cc3bb23eeca44284dcf584fb5c897abd684e46804e"
+      ],
+      [
+        38,
+        29,
+        "TOTAL",
+        "25f63e78f16bfc6797bd105986b3a589ab98a5cbe6f0bec4e1e5941efbae6c55",
+        "05e1bd239ac49deba2050f47302fba8b7b9fee29e6562c7fbabd025aa8939c5b"
+      ],
+      [
+        38,
+        31,
+        "INFERRED",
+        "bb463900e2b812e0b9cecce15f2c7b5cae1647abe9d709869a0f109b528dc5b4",
+        "27fe592839f74d5738b9385e0dc69faf1dc2dabfef72a1cfd66ec4edec038bb6"
+      ],
+      [
+        38,
+        32,
+        "TOTAL",
+        "e82223d7c8959fd186be813442536c020854c411c598e4468afae1599d5baf15",
+        "5ff6eaa07b11ba3eddd1aa7375b1dcdd2497b9e4c0edc86d6b596261fc96b19d"
+      ],
+      [
+        38,
+        34,
+        "INFERRED",
+        "87c176fc71c5ad5b54754719b1c13beb1899f8ccb9190230c1bfc26d57ed558c",
+        "0fe94188591f8a9306d113f4e7235c1ff0c213d9d082c0af20157f764a0d7233"
+      ],
+      [
+        38,
+        35,
+        "TOTAL",
+        "0a02e6258e7f503676bec9c49ad1bccaf2e678d873f33a49063ee9b2fcaa6e89",
+        "37aa9083787491d3bf4e92a19215bd2e3ce9eb4781830a7313f3444b99804796"
+      ],
+      [
+        38,
+        45,
+        "INFERRED",
+        "73080d43d5ff806ba171fb8b0012870b91d2c9db774c164b9f34ac45cd5c1b7a",
+        "637a3276a8a38c8cd9e82515ba39837c22ad1aed16e4d927623501a73b702c7f"
+      ],
+      [
+        38,
+        46,
+        "TOTAL",
+        "d0483941a549652a40ac60097a59a0df31f15ab719222321ae72b981b7197179",
+        "a887e1ac67e21f9aaa9d1f81ae1caf49efa3bdbf6b2d85b9043e123525ba22f8"
+      ],
+      [
+        38,
+        48,
+        "INFERRED",
+        "29a38ba9304e0993c419dfdbabb9aa1225172ed4c95007aa5f532dc984a09611",
+        "dc2c6dcc1e0dfe9af0cafd50027007df07181ad1dbe9c52e5dfdc79ea943f873"
+      ],
+      [
+        38,
+        49,
+        "TOTAL",
+        "d241ad7e90ebd3c418eebb0a41dabde732c59de374e64ed5fe92e79e131f509c",
+        "d2f4d8623aa1063256a3da615609b482ac4933c58a1570a98c83b81a5b5d7a5b"
+      ],
+      [
+        38,
+        51,
+        "INFERRED",
+        "4028fb83ad2e6e17f2f633941203cdb509635ed24f1d606894ea029c0833611e",
+        "fd7640598aec50b6527c9a8641b713341d46ef8fefc67f58d750e81146272031"
+      ],
+      [
+        38,
+        52,
+        "TOTAL",
+        "84e832b37f959fb995b3977931d2d2db705604c0c04ab84d272ec294d6a2331c",
+        "2552aa86012558654945cffe89eef16c28a78634fe9068fdde6ca48b8ef3afda"
+      ],
+      [
+        105,
+        44,
+        "INDICATED",
+        "5988de61e0b60bb50c916efb85563a6f50a5ad0b9bcfa1e260c46a4274e47551",
+        "561ccbb06c03fcd8a7a00c8917fe52d0bc0dc8ac8e43a036ff650a1cf4c6f0ca"
+      ],
+      [
+        105,
+        46,
+        "INFERRED",
+        "81692a93c9c41d853118bff50af4256f4ac65ace2b2fc208928642264f2faa9d",
+        "8ae64e7c36dce6bdb2d0b8cad440580e40ee60a904a4bb38ddbc24580d9048eb"
+      ],
+      [
+        105,
+        48,
+        "TOTAL",
+        "b41aacb3de88b725c3ca3248292fd064b167f2105b62a87a64ab4698d99f3d5f",
+        "02d5a6aeb09bd85c026bddd1d77e8cdf5ef8a9cc0e5e8d7f61acad82dd6602a8"
+      ],
+      [
+        105,
+        50,
+        "INDICATED",
+        "8f7514b94ed78a8b030cfe0355079e768cc31f4b045b4afc421f54d3529d7ecb",
+        "1d08a11d74720df3e7c91f98dba5f8e0593157db0be39046545b854a43702436"
+      ],
+      [
+        105,
+        54,
+        "TOTAL",
+        "f663617095eb81a76c0a88e783ffdcf9a8fe24c8cc1724d1b955a6d41c800c05",
+        "8fe1ce5918e85049c91b0d33190b02279cf17678d1c5cb1cae831fd827decff2"
+      ],
+      [
+        105,
+        56,
+        "INDICATED",
+        "472602171ac32a1e7408e1470c9de519a66ed505ae27f4112736be9542815d7e",
+        "0dc2c5e1a0bce16951acffa320d1028742ef1ef04b9c6db7869e2c35cbbbebb7"
+      ],
+      [
+        105,
+        58,
+        "INFERRED",
+        "9952b5071206a71d543735ba0b4f571d2f94023555be133bc8299052641de8de",
+        "e6e59fc588857105d6e7cbafc64de8df2e393e523745ccd01e59e41e6f80e1cf"
+      ],
+      [
+        105,
+        60,
+        "TOTAL",
+        "925ae0c3d3ec3698a77d9c179b29883eeeeeffb86e9786b9d411684e829daf3b",
+        "f96a5a1f9a80a13b7461f9784b7999211b9afeeaeb522653f89f34b54fc278f0"
+      ],
+      [
+        106,
+        11,
+        "INDICATED",
+        "5099c167065c4081d0c5604c67469726d065574449fa657d8955af622a21e90d",
+        "f64ff786f8ea7a8404472bc979deac5a53f6d4bf91bf06abcbcd90f29089532e"
+      ],
+      [
+        106,
+        13,
+        "INFERRED",
+        "1c53b7452f5a4cfdfa8605e03f0917170ae14824ecd513f45d4d47a88ee30db6",
+        "fd42a8cd9fbb60a30fb5ead97f0f2804fe7f0eff2c30ab61baf6c44052af9bc1"
+      ],
+      [
+        106,
+        15,
+        "TOTAL",
+        "9fb9573de3a6f2e4ef660f44191f48b74e47ae2ce3da2abb859995d6761f23f9",
+        "68411bfc97fb1b0ae257a742a5745694734b0d28e2ffabc9f2e1d3a7170f0219"
+      ],
+      [
+        106,
+        27,
+        "INDICATED",
+        "fbc6587283f5701f7772e30e02b0eb6cdb348c4fb59e2c5fae6fa1bca1cd5d2c",
+        "f2ee160147d084c27eb0e4280a5eafc48afdb3b90ed4229293cba94b93784465"
+      ],
+      [
+        106,
+        29,
+        "INFERRED",
+        "e94fa2e051ebacb32447abdcf5f8bde40b5d858e17e92ad09d35ea6425a8d99f",
+        "5ed71b86237f550a0a79624418a621c293586b55198454ba8e22afb88779c2b6"
+      ],
+      [
+        106,
+        31,
+        "TOTAL",
+        "57370b6bf3b8fc884c2a7f22e7909c2b1b76cb781592b99d2c9e8ac91477a286",
+        "f7ad1ef38a3f6a7a2504d719a224a1cccee0aee6f55f92f7f546d0c570284651"
+      ],
+      [
+        106,
+        33,
+        "INDICATED",
+        "7d6ff392a223a65b75fba204103244564e6a9706dd1213377f0305838e98328c",
+        "7eff6baf7d6111b451146b1775aa4889e5d10eb213f7408294af3932fcbad49e"
+      ],
+      [
+        106,
+        35,
+        "INFERRED",
+        "a482590517872020d796e7f4cc388f12e8f943ab1c22e40f473ac8a42943bfad",
+        "954c1dc91d00f3ad5cf356cec80880529a3fa5fad9235f9bbdf1b420d2ca90b2"
+      ],
+      [
+        106,
+        37,
+        "TOTAL",
+        "052a87efb683a267c8e2cadd81d08ccbf30798e35da8cdc325ad465be2657bf3",
+        "0aa734d7ef68c8194b75ffdb544be1ce5b7ffd488af3699c5d443bd359332ca5"
+      ],
+      [
+        106,
+        39,
+        "INDICATED",
+        "cc29a43e0d877ef5a08c5011174365f202fa770b1ed37095c9a7cc5ab556e5a9",
+        "c86061ca92252d5b2ab8eab0f263e302b3e8258a1a3facbd7b2e3f742458cb27"
+      ],
+      [
+        106,
+        41,
+        "INFERRED",
+        "36a3c40f1e19e27475153affdca12e6783e7aab5db69b82f960a0e8edaa2ba79",
+        "187cbb8a3ecb3dab3ea8b15f5e22c7ad978747aef28764c547796c7973bc7fbd"
+      ],
+      [
+        106,
+        43,
+        "TOTAL",
+        "cf53ab59c2be39d59a7bed5dec3b01da70634e8ba4a9772252a9cc0f62b674b3",
+        "3b3f3f672536eb05491994d28130cc1516b9c3a4007524fbaf2c2c80de24850f"
+      ],
+      [
+        106,
+        56,
+        "INFERRED",
+        "b4054e6ce885ef2d5e8ab89ae3e8a28f61cd1a5697e5b488e61fb6e31cc13a1b",
+        "ea660e20765a283f3e56f12c6c7480bc1eada76ea5ed6bdd4e81910f29e4b4b7"
+      ],
+      [
+        106,
+        58,
+        "TOTAL",
+        "16a035792267b628bced882545a3e554e6e0e81bde0a063bac89ca2300a62789",
+        "42a4c7fb6ee220075cb810442276bd98b76c21f2cd733f412d9f74b731f01612"
+      ],
+      [
+        106,
+        68,
+        "INFERRED",
+        "eb86d7346f4a81305ca1092962f0c1b090d0e7b9a74b952179ba3b9bae5fd307",
+        "f0a2f2b8f18286e7212cc2d9f4561cd228a4a1206f81e40b504c01ad1fe5b2ad"
+      ],
+      [
+        106,
+        70,
+        "TOTAL",
+        "544d944380bd3e8d67a827eb235e1e0f5709f4f2762c327742b53638a81d7c7c",
+        "da48fb8b1d2d2874d7e1ffbe817699ff84d26de6ca071ac121534e7bbbad5cd3"
+      ],
+      [
+        106,
+        54,
+        "INDICATED",
+        "26b2d0f02872d2f3e1715c92972617449c3bce280ed26f0e71d00d2ae1f91dbc",
+        "eeca5c984aef2dff3c99031c87b830bfa8139eb2cd3a9d719ef8ba643f5df193"
+      ],
+      [
+        106,
+        60,
+        "INDICATED",
+        "7016a318fc68e31cdd2e0a6981fb0c31baa71ba78693b26f1a85211ee26e5c2e",
+        "e876203315dc16a81115f288b741343a84044851b829dea452abc8cf5425d01c"
+      ],
+      [
+        106,
+        62,
+        "INFERRED",
+        "ea20e1c9485c2b57a637f7c8e417d91da7c10dc2317568f4fd93bf51c174e135",
+        "0867813a87159802670f0e98ffe1c3aed92c85716c18478889f700a22fc90261"
+      ],
+      [
+        106,
+        64,
+        "TOTAL",
+        "52f20ae5ac52687e34be9d8a66914a6a3fbbaaf5637c56809a9e5dea903e8b77",
+        "f0060e1a0a0425e4cc5689fc289e7fd3353f91b3c894d6f5e2f3788a889aa4f4"
+      ],
+      [
+        106,
+        66,
+        "INDICATED",
+        "5001edffe730b955cb69751c3c11d6b876bc9639662a47c9ab2e01f6ffd3faba",
+        "62b0290f5489bb47dd36c4c242f43c2273a550a23550b73d3357da88a27f89d1"
+      ],
+      [
+        107,
+        13,
+        "INFERRED",
+        "92874c929fcda0c5efc0fc777f9a601b013560c8db0fd5d77f58091769c0fb09",
+        "8cc88aa15c9ce9c91278e8864acf0f5b107d804508407baaa0415642d1dd1257"
+      ],
+      [
+        107,
+        15,
+        "TOTAL",
+        "192da0070bd7d8dce94789912246f726877927200493f165335511f25cb87e07",
+        "87a617f9794f829dc4f6e1f030b11dabe4f3671f59f3a550fe70e1c13d1abf19"
+      ],
+      [
+        107,
+        19,
+        "INFERRED",
+        "c5ff856c59a78d270f02979d1ffa522a36b1598dba05d5178fc926fa49805906",
+        "a5b5cdf12b2e8128faa9b851dd90e6958bd5dd8f4ddd8167ccff37970d63acbb"
+      ],
+      [
+        107,
+        21,
+        "TOTAL",
+        "e343669c40d4c1598e321cebd08c4017865a17cf1250ed3baa0c4d2615100159",
+        "8cf043ab21ae8c852cc9c27552b1449e9507e90d1359194254d07fa926cdaba6"
+      ],
+      [
+        107,
+        25,
+        "INFERRED",
+        "4e345d64406dad3be4e816b53b0fed5f992a03e88093d3b2d24483a419e2e9a4",
+        "f0369800232da16032ec6d67713e77cebd5981b38ef28a4c19aeaa66ad28d252"
+      ],
+      [
+        107,
+        27,
+        "TOTAL",
+        "48e5041a385108df4472f7670251bb8c37acda61366d0fcfcc2789fef0267ab3",
+        "96bf9a4872b653d0ed2551cceeeed256c5031262c972741e3e4b591eca9f87a4"
+      ],
+      [
+        107,
+        41,
+        "INFERRED",
+        "4e7b132cf3cb4fa0de108376b056f963ffe1751a43fad2935b2772f957dbc30f",
+        "9a2b3e5df6f0affdd9255ed3a5e689b98989d2794d66b474b6fe1e2e95994d61"
+      ],
+      [
+        107,
+        43,
+        "TOTAL",
+        "dc5deb76a6a7710981c16bfecaf0ce4540c45d6de65f2acce2d1d490ebd981e6",
+        "2d09c8a3558282a89d451f172dfcf040c01496fe629b842c0ee261efe2191383"
+      ],
+      [
+        107,
+        47,
+        "INFERRED",
+        "31a93af695dcfec92dfcd58e72989e62b1fae00a1e3fc4cafaf7653076d17b89",
+        "1ca28afa94be60255fc82110fda82ba64b678756c9bea3a37d89aeb73410952c"
+      ],
+      [
+        107,
+        49,
+        "TOTAL",
+        "a243a65481ac68077143e8abfac023c2415fd04c234404654553cb9a7fd8cf5f",
+        "828b192bd4a3bbf04361a54da08e2413395396e6436db5dd44d2ca3d157cd848"
+      ],
+      [
+        107,
+        53,
+        "INFERRED",
+        "afbcc533cfea574f3ff7c57d3c9c96afc013ef15ba94109b15a13e5b3f10fd1e",
+        "ad25ca3f75fe34a5e9cd85960e6eaaedff1a67df468d7a31208b58f53f63e9ba"
+      ],
+      [
+        107,
+        55,
+        "TOTAL",
+        "61e30172b714f954f36c22f5b18680e9f1e0ab7d2f4b566e616a6130a11de5f6",
+        "2191645edee32c67ed665d8ade269e543eb7a2a7362504d5c99ce90955a90355"
+      ],
+      [
+        242,
+        27,
+        "INDICATED",
+        "1837bc6ac2ba9584457e7bea0ce72330aa2eb4c5edf8e378a99d883d94ca6491",
+        "f198018dad6e2332a11155eadbcc34a746bd63cc4682d4cfde6801584dff17a7"
+      ],
+      [
+        242,
+        27,
+        "INFERRED",
+        "973cd47fe4980bcaa2e1178f8923a88f17cafc24dbe87a778ccc2c432e39589c",
+        "13758a9e051ef0410145903ee413897ed5ab3f1ce77d194162dddb8c04d1ee56"
+      ],
+      [
+        242,
+        27,
+        "TOTAL",
+        "502077c7104bbc5adc76ce179d2d7372dd984ea56c1411e0fa67f12c466a2fce",
+        "ec472d30df91c06a50ca93b3c911716ef050c7b5abe9a233df2994a901bcd623"
+      ],
+      [
+        242,
+        28,
+        "INDICATED",
+        "72aabb8720bbbc6665a0b0013d19db3da0e87bb06494a28c8498775e5398e7b7",
+        "d1eb12b2e645831d3d416d71574de0a56e2a50598fdb0c2d15119fc98ca6fbd7"
+      ],
+      [
+        242,
+        28,
+        "INFERRED",
+        "11b68d80bb47740f61c8c5aeaf115179f45a8d5ccd5ebe4b97e40037d6ef73ab",
+        "c19db60700f31bfcfabc4c5a04de362470deffb9b955f948cd0934ddac5b2206"
+      ],
+      [
+        242,
+        28,
+        "TOTAL",
+        "76f99b64ea4df1dff4763a19f5f58696c862946c12fb009b92647b023b70af44",
+        "cc5afc5c2d4433ec2626893ab894f70dd8d0818ab7e762b776e4d6a7b83e06eb"
+      ],
+      [
+        242,
+        29,
+        "INDICATED",
+        "37f2b383e0cc19817a5053f57f95139bb5797d4773f0be54bd98c4e7f9fe1c7b",
+        "34fe4f2cabb758c14999c3b2e1f8116f850d77460344aebe120d231cf1ac1a66"
+      ],
+      [
+        242,
+        29,
+        "INFERRED",
+        "d1fa20be856045d8a966b3e41d181d44cd8a217827786de95341f0265aba8893",
+        "baa2f8086c82204ff920fdfb9520ee37b887c3385ee4a5d7266a9d7afbeffb20"
+      ],
+      [
+        242,
+        29,
+        "TOTAL",
+        "df11b8ff44160fb9686f98eb7aaf9ca1d8d3026a943d941c4b5cbf042dad7a5b",
+        "fdda41bee2c7ce5faa9b032cea07b22de9cd073f94106c8f9a898e14e2974eeb"
+      ],
+      [
+        242,
+        30,
+        "INDICATED",
+        "8ac8f42c031cbeda5b984d64e02a46998c00219d117ba9e5c7fa8aed1bbc5d45",
+        "bab7a795f8f82075fbad41c09105a0fa7d06e2360bc3921d9a7031ae9d85e9c4"
+      ],
+      [
+        242,
+        30,
+        "INFERRED",
+        "7bcd29eb002bc44a1385b3b21314819c0f9929eb6d7d0fc9230e028dec605cbe",
+        "dea98133396dcca7bf1941077ca7aabaef097eb6829ab0ac7b6304c393ce84f3"
+      ],
+      [
+        242,
+        30,
+        "TOTAL",
+        "6e1c587db99ff7e3743be2e202152120a39a618ab3e5974f0b05c9ad97048d45",
+        "56935b718e96c6c825ab658e952ef3896c80ad664a9f5e5368e48c04c2846811"
+      ],
+      [
+        242,
+        31,
+        "INFERRED",
+        "1bba311ce94a1c37aa94affd2ca835de9e5ae641a59449b2ea0a7afdc485dd25",
+        "e810dead9da2508e6f2004b88dda0c18769aee10d3e26f5aa513c085c61232da"
+      ],
+      [
+        242,
+        31,
+        "TOTAL",
+        "a8b2824f7a4565864ab31b029ba092be7825367cc1b749023f188a1f99ab07fb",
+        "af5d27ca67ed3ec198bd90fd11691d67d2f635da5d383206c8ae299e3140b724"
+      ],
+      [
+        242,
+        32,
+        "INFERRED",
+        "f793e3ec38e6143f9c57da55670604c2864712e681dd5b6560737619cbd4a7ec",
+        "075d44fdaa29dc229d9cfe43d59b5667d5d8a8832724db194a3f5751634de77d"
+      ],
+      [
+        242,
+        32,
+        "TOTAL",
+        "29630ad3aab95773b79eae4e5f7ece83184e6512bc798693d4ccb76b7cf8a87d",
+        "de9ad40f347c843c1673f7e6efd8f9f1981ffccc6aec83d2c03efc65fc9b0be5"
+      ]
+    ],
+    "671159b1b3e0c2681ed74fa18f1fb3e3857b260d5fbe73a87ba56aee5f532aed": [
+      [
+        13,
+        23,
+        "MEASURED",
+        "d47bf8fe5f24513741ffff6a227ff7c000f84e11ebbe9d1377195d3c5aee6acd",
+        "6cd363f946c211cb39fd026ccae3b8a50958d6c629e92ccff93f66327aa15555"
+      ],
+      [
+        13,
+        24,
+        "INDICATED",
+        "da392c94e95c791cadb2d5b0ee461aa8c5319e50674c3e15d5aa10bd4749e45a",
+        "1cf8717f9096f95c292644abc82fa04180face99aa4e85a90280b3c66474286f"
+      ],
+      [
+        13,
+        25,
+        "INFERRED",
+        "9fb7e6741179c3872d4d672fe420578c54614c90fdc7b61462b0b73f30a92cbc",
+        "44354befa9484d623e4fb6f092ba0fbd46da39966eb5e4516a0b65f5ccaeb50b"
+      ],
+      [
+        13,
+        27,
+        "TOTAL",
+        "11d5682d50c2a4d8e98131bb242efc7f39c4cfdbb9b552dcbf4e2bb97e7721a0",
+        "8f1c158d20816e399210229a35bc37e6a51a0b4cdc0f89e7395f1710ed61bbda"
+      ]
+    ],
+    "2ebbf9f69c57f7323ccdd9b799c2027bffa6864fd582d92f6ac7a10996e0180a": [
+      [
+        17,
+        20,
+        "MEASURED",
+        "b69993ac00ea61997fa38f369c232f60b4036d6d416401666a2935af445cf8e0",
+        "118a7f3685cba7a42f57767f393d2fa606a2c92e6f403f0a373231d5795b36ec"
+      ],
+      [
+        17,
+        21,
+        "SUBTOTAL",
+        "fad231909b7a1dd6dadd6675a31e42312a54accff60dc55b7c9994720bd90cc0",
+        "1144b678b69ca6c61418f13f7111b2a32d1e562cafd7c893d32fb9feb4740f7f"
+      ],
+      [
+        17,
+        22,
+        "INDICATED",
+        "f0997699ab72f15272e642816a266739e5d4ee5605410af033e2991a17efebea",
+        "65d0bf46184875d3831131d8e2d8327eacb68bf793b3b75d820ebbcf51308517"
+      ],
+      [
+        17,
+        23,
+        "INDICATED",
+        "3fdba546e67e94132b2e5660c610cc13824783c2cb7a2d3e0af3a16d30583764",
+        "905f1600fb477befd617d0bd6911b2bb38d9be45c9c538c56fcdfeb549a9320b"
+      ],
+      [
+        17,
+        25,
+        "INDICATED",
+        "b9b433fca65feb06ae6f18a8f80d78bdeaff4e02bc6ee99ac36f73a231c23b76",
+        "15d1589dfdbe6156a0d5963d0d02536a3af04997fafad3167fda669d5dd023fc"
+      ],
+      [
+        17,
+        26,
+        "INDICATED",
+        "24289c8b87fb348ae3b672e4db62a0f592c6a4289ee330d4eec5659680344ba6",
+        "2657bb7b7bef7a9e27a81784ffd296987b9f45bdff346fb7940ccbf99f8f6988"
+      ],
+      [
+        17,
+        27,
+        "SUBTOTAL",
+        "a942097dceb23d84ac4fe5bcb879c8e1b530edb6f15ea5931ce0bd07bb548042",
+        "80458f84ddc50363a8a19a81cc13e295ecd3f2f2d8fddf7059a97d79f5055be6"
+      ],
+      [
+        17,
+        28,
+        "INFERRED",
+        "7e5a2e6e988f8b1d0f2063fe325cf584ca6f77276a225b4558065e49e7e66818",
+        "1110f5bc296571220e8167e46e763a893a2c7f5c1cc6c88c9f557a06cdd556fd"
+      ],
+      [
+        17,
+        29,
+        "INFERRED",
+        "9eb912c249ac68e729e4af99b1365a2b6bdaa3156e5451efe94c103c9fe2a517",
+        "a7edd277d390e679987213df21a13973c508e7673a6763ff2444cc25c08840a1"
+      ],
+      [
+        17,
+        30,
+        "INFERRED",
+        "4b4ac6073ec0e11b16ce6e494542ff9c3bb4033e4bbc82950601153c7af648ab",
+        "e32faf1633e667a255487f2a99ad990225c48c4ce86d230f73fe2c1f81904187"
+      ],
+      [
+        17,
+        31,
+        "INFERRED",
+        "67305f4146811948d8070ecf519b3d362549d122f5f7d86d40bccf842ef6a39f",
+        "eda15d1258d638380451e9b2c89e7a2d633e5c770a43915e00616b24fa105e52"
+      ],
+      [
+        17,
+        32,
+        "INFERRED",
+        "47a37e8549b893f516229c515a0d7202f56c491f62231767d767944b843f457f",
+        "944d0be20c152eabe8d73c1c81153a81dc6e199b080c274328207c4c4f4ee454"
+      ],
+      [
+        17,
+        33,
+        "SUBTOTAL",
+        "d81571f5a6cd65fc2ee2dbc2f22a114366f15e19b2bcf114ba3368ff02df2816",
+        "abddf58eee38f0427a9a103f1786210cd8adf682f4a5fe76f1a1196de64dfda7"
+      ],
+      [
+        17,
+        34,
+        "TOTAL",
+        "c881878e8fef382ae80956c3255af8247df05a5ff60bfe10bcd6b87e33953a10",
+        "d97b81f84ffefeb90200db3750e39fedfd640bd903c38fcc578be8be76da1f6e"
+      ]
+    ],
+    "279009b457c57c489bc3715b8ff6f144c700035e25c4e7944221224832d6016b": [
+      [
+        44,
+        6,
+        "MEASURED",
+        "5868288096169f166615d5f47ab4ce8cec7a7c69de5c3502f2b2a618b08e765e",
+        "b0b047cc53dc106d741f1797ffa0e414cebd91ec553719f7639508f15ab38982"
+      ],
+      [
+        44,
+        7,
+        "INDICATED",
+        "f2f209af05565611a1ef8a07ae1dafa09d0c31a17acd3a260f549620439e7933",
+        "199193bb4f6eca1d54aa887cbc95c7745b41b5aef983312869ec396f227d7852"
+      ],
+      [
+        44,
+        8,
+        "MEASURED_INDICATED",
+        "3dd5845211416b22879779fc99e527bc0b8a33f369d15cfdb28f47a6a7fc5ca7",
+        "f9720e4ca22c2eaf088cd4c75ceee32b093196e47db3c26d0d5ab97d7a504c8e"
+      ],
+      [
+        44,
+        9,
+        "INFERRED",
+        "253f42e4a1615a1a817e7c614b6cfbd1583e164dd19efc9bf70e2aecd1f14694",
+        "3400599e0484baa4f14693dc56d071a334dde42647996ea861f727fbcaff9611"
+      ],
+      [
+        44,
+        11,
+        "MEASURED",
+        "a45cfe49d525fe0c1f5089ca50c22e32bec2f2786a3af47f410d4300cb743730",
+        "e8541236160125a8a90c1b391b756a75341bcd92a482ee4827e9c30b4c554709"
+      ],
+      [
+        44,
+        12,
+        "INDICATED",
+        "f674f8b9489e91cd15eb2194bc69af376398f311e9bfc5f32089c32d1366ba12",
+        "4bb21bb97e3b1f4121220144046f45920207dd2b6eeafa2a45048bd85eb758a7"
+      ],
+      [
+        44,
+        13,
+        "MEASURED_INDICATED",
+        "8143117b83609cd31f8d7c70d7244e3fb5254b346b51ede668456a819c2e350f",
+        "71ebf794df0a7b40ec2ca2a8da2c8afe1a71f27276bf54da368ffb9b3ea79104"
+      ],
+      [
+        44,
+        14,
+        "INFERRED",
+        "5106d4caab871e3ee96dc0c912bb143dd92ac369565d9540faf0d62824b74e0e",
+        "d3ac2ee703207f37c75d70aa41b9aacec4bc2ae002a0e05dc83d34068eb4dda2"
+      ],
+      [
+        44,
+        16,
+        "MEASURED",
+        "4cf9221bf09f17380ae03271b9996fbd54b38f2fb0ee898cab5a60541d799f5e",
+        "e280407da09361deba912c7b8be0fed4c8bff54acdf15997eaae75d66a1a71ad"
+      ],
+      [
+        44,
+        17,
+        "INDICATED",
+        "9902e8ab14b8bdb10cb737d379b252dee76a7b83b9323a782781ef0acf707385",
+        "17673c57ea352bc28f2005d7a81d3766041752b7f9389818cf5c7eabe1e4dedf"
+      ],
+      [
+        44,
+        18,
+        "MEASURED_INDICATED",
+        "dfe8711dc4621208c7ba56ac0e060cb8b399c92ecb98bdfbaaf68a470f9d3a36",
+        "b0177e6e43452a7fa2e2119c3b920c3bd8bf2768ae8d5f3e8a28885ee35760cd"
+      ],
+      [
+        44,
+        19,
+        "INFERRED",
+        "dc110c07c507400fe117e372b70dbb1b8dc36cdcc2dfa6c809b123833b61c859",
+        "c418cf84e0e4a7f18fafdc9248688d844e3b6ffee7ad09139213af7fd8384178"
+      ],
+      [
+        252,
+        7,
+        "MEASURED_INDICATED",
+        "a4d99dfd35107e84ddc27399704b84cc868baf29c4a8da1188f9eaa64b274baa",
+        "a0be9af3963326f7f792eed4b5667a3e5e3100d4ea56010b7f0d2fcd1f224d69"
+      ],
+      [
+        252,
+        9,
+        "MEASURED",
+        "d79f7033c9c9e799b1e28ca491994a02aad2b4e17ce68e7cca143acf93dbfd6c",
+        "f889489540164637360b1beef156f9e57448d5c7feada2e265ecb9506a887e93"
+      ],
+      [
+        252,
+        10,
+        "INDICATED",
+        "62631d9de6cb7cb4f58c555ccbebb71ec7dae7001dbb05fc5d70c1e03c7e4ffd",
+        "551ef48cf591ba28a6647f4474fb01989745490259d3b8569f3168f521deb0f9"
+      ],
+      [
+        252,
+        11,
+        "MEASURED_INDICATED",
+        "1b1820f62d40872a270938a914b27683ecdc8caf86cc0504593026e7e173f425",
+        "affa382647d426076340d9661da1eec54aa081b3368ee290df45173829d2e3bd"
+      ],
+      [
+        252,
+        12,
+        "INFERRED",
+        "0b158ce9f4d0e2b549d3c00e901804cd4d4945b15a230453fa0af798789fd784",
+        "a3f558211af8d96cf9afb7bc3058f65ded19f6cb7dc3017407be887b2a7d9568"
+      ],
+      [
+        252,
+        13,
+        "MEASURED",
+        "d30a746245fd8823e2dfcc18711e1b28fa80de37aea8f1b034929a9cf900cedc",
+        "2bfbfc545c1a997226632e9b13b642f6d2a6b71013084ba6bbd231fb10513bd8"
+      ],
+      [
+        252,
+        14,
+        "INDICATED",
+        "ed14a982cfb62dd0e30402ac3c25fdb371b1d4a8535fce301822577929e5c985",
+        "33db26fc649adae00f3d93f338c2f7c185d5426e0dd4746cf3918c251197dea3"
+      ],
+      [
+        252,
+        16,
+        "MEASURED_INDICATED",
+        "75803482b9fb7bedaaf3f842516445bd84d1141c8e4d20f492311c131bd8aa5f",
+        "48817230188617f9726ba667bc4b4a5890227a1e5c2d4947576218c457f5b2c7"
+      ],
+      [
+        252,
+        17,
+        "INFERRED",
+        "db4f7def14046f4f0ab12f137ca462184cfdc826c7c3e72a88cdca1c5fb58ca3",
+        "840a375c68f1a44c1ccb45771b2304166c3e8234e61fc27b1196c6446025a7f4"
+      ],
+      [
+        252,
+        5,
+        "MEASURED",
+        "a9715854ab82b6f2607261410474692fc1b61f0acb3a5bcca36568bad148ae99",
+        "e70b62c5a09280ffbb588786ab6b24ab06df9e91e21bcad4d80d3463c84851c1"
+      ],
+      [
+        252,
+        6,
+        "INDICATED",
+        "cc02b21ddc1101c69af21a63625cb0fc50da6899f05f53a3bc67e45591dacd13",
+        "222240070dc44975c40c4c636983c1b55a76183841d152e08a7f5df0fa28adeb"
+      ],
+      [
+        252,
+        8,
+        "INFERRED",
+        "df7aebcec4e7c582a4a00bb5965d297c1b2875d41aee9e8fcba82608b836e747",
+        "3c05a081797e4c688fbb0540c1fe76bb6e90b45448f92dbe5113480cac90f648"
+      ]
+    ],
+    "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293": [],
+    "3eebea6cf5b1772e0cdf9d80c033d3e8ae3f5749d34c8d1e628c1c682d68b0b2": []
+  }
+}

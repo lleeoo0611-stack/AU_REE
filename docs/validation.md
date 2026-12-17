@@ -6,7 +6,7 @@
 
 ## 研究文件取得、引用追蹤與專案缺口（2026-12-17）
 
-P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tree/87efe739f3499c64ffe6f6425976c21c4ddf05e2/tests/evaluation)。P5.3 是全文資源表候選抽取及交叉核對，P5.4 是跨專案留出評測，P5.5 是混合版面候選回歸。三者只用於研究。未新增正式資源量或排名。
+P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tree/87efe739f3499c64ffe6f6425976c21c4ddf05e2/tests/evaluation)。P5.3 是全文資源表候選抽取及交叉核對，P5.4 是跨專案留出評測，P5.5 是混合版面候選回歸，P5.6 驗證資源分類、單位與估計情境。P5.3 至 P5.6 只用於研究。未新增正式資源量或排名。
 
 ### P5.1　逐案缺口
 
@@ -99,6 +99,35 @@ uv run --offline --frozen python "$script" "${inputs[@]}" --stage score \
   --validation-rights "$GRANTS" --output "$D/layout_metrics.json"
 ```
 
+
+### P5.6　資源表語義與單位回歸
+
+[評測工具](../tests/evaluation/vertify_table_semantics.py)先核對 P5.5 的七份逐文件版面證據雜湊，再以 P5.4 的原始評分規則檢查文件、頁、實體行、分類、數字精度、來源單位、標準化值與目標單位。先完成判讀，再讀取封存標註核對未配對項。每個位置只計一次，錯值同時計 FP 和 FN。保留 P5.4 的獨立評測，未以本次開發回歸改寫舊分數。
+
+|[回歸結果](../tests/evaluation/semantic_metrics.json)|候選|完整命中列|欄位 TP|FP|FN|
+|---|---:|---:|---:|---:|---:|
+|4 份 JORC|169|137／137|274|0|0|
+|1 份 NI 43-101|24|24／24|48|0|0|
+|2 份負對照|0|無分母|0|0|0|
+|合計|193|161／161|322|0|0|
+
+- 在這組開發資料內，兩個受檢欄位的 Precision、Recall、F1 均為 100%，322 個單位及數值指紋無差異。13／13 個標註頁命中，先前完整命中的 51 列全數保留。32 個未配對提案分為同業比較 26、儲量總計 4、增減量 2。候選及其判讀全部保存。
+- 161 列包含 105 列分類明細、6 列合併分類、3 列小計及 47 列總計。明細仍可能是礦區彙總，且重刊會按不同位置計分。6 列有明示期間，155 列未辨識出特定情境。原始情境線索只供查證，本次未驗證主情境、唯一專案歸屬、估計版本或可加總性。
+- **外推限制。** 這組資料已參與規則開發，單一專案佔 107／161 列，沒有新的 WA／SA 正樣本。不能將這次結果視為 KPI-02 至 KPI-05 的新獨立驗收。未呼叫外部 LLM，未發布資源量或排名。
+
+**澳洲驗證文件。** 另外重播五份既有驗證文件的全頁 Docling 與 PaddleOCR 證據，共 372 頁。10 組候選中 8 組未解決、2 組排除，沒有符合嚴格文字行定位的讀值。Splinter Rock 掃描表的 7 列均可對齊分行單位，與 14 個既有數字位置探針比對命中 14／14。因缺少 Poppler 行號而全數隔離，其中總計列另有多重分類標籤。探針只測位置及數字，沒有完整的專案級標註。
+
+**試點純文字批次。** 使用 P5.3 同一組 154 份已註冊原件（6,160 頁）與獨立帳本副本，執行 README 的 `--native-semantics`。涵蓋 337 列原有候選及 2 組行內複合數值。339 組中，32 份文件合計保留 264 組研究讀值，58 組未解決，17 組排除（16 組跨期比較、1 組增減量）。原有 38 筆質量平衡異常與 9 筆零噸位標記均保留，其中 5 筆也屬跨期比較。原始列、逐文件及逐專案輸出的 SHA-256 均未變。未在這批文件執行全量 OCR，亦沒有足以計算 Precision 或 Recall 的逐列標註。
+
+**重播。** 需要上節相同的合法原件、原封存標註及私有頁面快取。`VALIDATION_RUN` 是五份驗證文件先前完成的全頁版面與 OCR 目錄，`$D/text` 為純文字批次的輸出。兩個 Python 版本在相同輸入下產生逐位元組一致的統計檔。公開檔只含統計與綁定來源的指紋。未持有原件時可用 `pytest -q tests/test_semantic_metrics.py` 離線核算分數。
+
+```bash
+PYTHONPATH=src:tests uv run --offline --frozen python tests/evaluation/vertify_table_semantics.py \
+  --mode live --local-rights-confirmed --directory "$TRANSFER" --cache "$D/page-cache" \
+  --annotations "$ANNOTATIONS" --validation-directory "$VALIDATION" \
+  --validation-rights "$GRANTS" --validation-run "$VALIDATION_RUN" \
+  --native-output "$D/text" --output "$D/semantic_metrics.json"
+```
 
 ### 研究重播條件
 

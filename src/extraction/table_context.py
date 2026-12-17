@@ -1,0 +1,346 @@
+"""Table-local resource semantics. No project identity, evaluation label or ranking."""
+
+import re
+from dataclasses import dataclass
+
+from domain.headers import source_units
+
+from .ocr_router import Word
+from .table_grid import Witness
+from .table_parser import Cell, Table
+
+_CLASS = re.compile(
+    r"\b(measured\s*(?:and|&|\+)\s*indicated|m\s*\+\s*i|measured|indicated|inferred|sub[ -]?total|total)\b",
+    re.I,
+)
+_CLASS_HEADER = re.compile(r"\b(?:class(?:ification)?|category|categories|confidence)\b", re.I)
+_RESERVE = re.compile(
+    r"\b(?:(?:ore|mineral) reserves?|reserve estimates?|proved|proven|probable)\b", re.I
+)
+_RESOURCE = re.compile(
+    r"\b(?:mineral resources?|resources? estimates?|MRE|JORC resources?)\b", re.I
+)
+_PEER = re.compile(
+    r"\b(?:peers?|benchmark(?:ing)?|comparative projects?|project comparison|other companies|competitors?)\b",
+    re.I,
+)
+_TARGET = re.compile(
+    r"\b(?:exploration targets?|exploration results?|drill results?|assays?)\b", re.I
+)
+_DELTA = re.compile(
+    r"\b(?:changes?|delta|difference|variance|movement|increase|decrease)\b|Δ", re.I
+)
+_CUTOFF = re.compile(r"\bcut[ -]?offs?\b", re.I)
+_SENSITIVE = re.compile(
+    r"\b(?:sensitivit(?:y|ies)|grade[ -]tonnage|(?:alternative|varying|multiple|different|range of) cut[ -]?offs?)\b",
+    re.I,
+)
+_ALT = re.compile(
+    r"\b(?:alternative|alternate|upside|downside|optimistic|pessimistic)\s+(?:case|scenario)\b",
+    re.I,
+)
+_PERIOD = re.compile(
+    r"\b(?:FY\s*\d{2,4}|(?:19|20)\d{2}|previous|current|prior|historic(?:al)?)\b", re.I
+)
+_SCOPE = re.compile(
+    r"\b(?:domain|deposit|prospect|licen[cs]e|material|zone|region|area|period|scenario|year|date|resource|case)\b",
+    re.I,
+)
+
+
+@dataclass(frozen=True)
+class Clue:
+    source: str
+    text: str
+    row: int | None = None
+    col: int | None = None
+
+
+@dataclass(frozen=True)
+class Context:
+    kind: str
+    category: str | None
+    row_type: str | None
+    aggregate: bool
+    scenario: str
+    period: tuple[str, ...]
+    cutoffs: tuple[str, ...]
+    evidence: tuple[Clue, ...]
+    table_ref: str
+    header_page: int
+
+
+def _matches(text: str) -> set[str]:
+    labels = set()
+    for m in _CLASS.finditer(text.replace("_", " ")):
+        s = re.sub(r"[- ]", "", m[0].upper())
+        labels.add(
+            s
+            if s in {"TOTAL", "SUBTOTAL", "INFERRED", "MEASURED", "INDICATED"}
+            else "MEASURED_INDICATED"
+        )
+    return labels
+
+
+def _category(labels: set[str]) -> tuple[str | None, str | None]:
+    detail = labels - {"TOTAL", "SUBTOTAL"}
+    if len(detail) > 1 or {"TOTAL", "SUBTOTAL"} <= labels:
+        return None, None
+    if "SUBTOTAL" in labels:
+        return next(iter(detail), "UNCLASSIFIED"), "SUBTOTAL"
+    if detail:
+        value = next(iter(detail))
+        return value, "COMBINED_CATEGORY" if value == "MEASURED_INDICATED" else "DETAIL"
+    if "TOTAL" in labels:
+        return "TOTAL", "TOTAL"
+    return None, None
+
+
+def _label(t: Table, c: Cell) -> str:
+    return t.headers[c.col].split(" | ")[-1]
+
+
+def _classes(t: Table, w: Witness, body: list[Cell]) -> list[Clue]:
+    if w.ore.col == w.grade.col and w.ore.col is not None:
+        return [Clue("COLUMN_CLASS", w.ore.header.split(" | ")[-1], col=w.ore.col)]
+    columns = {i for i, h in enumerate(t.headers) if _CLASS_HEADER.search(h.split(" | ")[-1])}
+    cells = [c for c in body if not columns or any(c.col <= i < c.end_col for i in columns)]
+    direct = [Clue("CLASS_CELL", c.text, c.row, c.col) for c in cells if _matches(c.text)]
+    if direct or len(columns) != 1 or any(c.text.strip() for c in cells):
+        return direct
+    # A vertically centred category may appear only once. Infer it only in a
+    # contiguous group with an explicit agreeing class AND named closing subtotal.
+    col = next(iter(columns))
+    group: list[Cell] = []
+    for c in sorted(t.cells, key=lambda x: x.row):
+        if c.header or not c.col <= col < c.end_col or not c.text.strip():
+            continue
+        found = _matches(c.text)
+        if c.row_section or not found or _RESERVE.search(c.text) or "TOTAL" in found:
+            if c.row >= w.row:
+                break
+            group = []
+        elif "SUBTOTAL" in found:
+            if c.row > w.row:
+                if group and all(_matches(x.text) == found - {"SUBTOTAL"} for x in group):
+                    return [Clue("CLASS_BLOCK", x.text, x.row, x.col) for x in group] + [
+                        Clue("CLOSING_SUBTOTAL", c.text, c.row, c.col)
+                    ]
+                break
+            group = []
+        else:
+            group.append(c)
+    return []
+
+
+def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> str:
+    heading = title + " " + headers
+    if _PEER.search(heading) or (
+        re.search(r"\b(?:company|issuer|operator)\b", headers, re.I)
+        and re.search(r"\b(?:project|asset|source|ticker)\b", headers, re.I)
+    ):
+        return "PEER_COMPARISON"
+    if re.search(r"\b(?:comparison|comparative|vs\.?)\b", heading, re.I):
+        if len(set(_PERIOD.findall(heading))) > 1:
+            return "PERIOD_COMPARISON"
+        return "AMBIGUOUS_COMPARISON"
+    if _RESERVE.search(heading) or _RESERVE.search(body):
+        return "ORE_RESERVE"
+    if _TARGET.search(heading):
+        return "EXPLORATION_TARGET"
+    if _DELTA.search(labels) or re.search(
+        r"\b(?:change in|changes in|movement in|reconciliation of)\b", title, re.I
+    ):
+        return "CHANGE"
+    if _SENSITIVE.search(heading):
+        return "CUTOFF_SENSITIVITY"
+    if variable:
+        return "MULTIPLE_CUTOFFS"
+    if _ALT.search(heading + " " + labels):
+        return "ALTERNATIVE"
+    if _RESOURCE.search(heading):
+        return "MINERAL_RESOURCE"
+    return "UNKNOWN"
+
+
+def _heading(lines: list[str], first: int) -> Clue | None:
+    # Last local title only. A preceding table's classification is not a heading.
+    for n in range(first - 1, max(0, first - 11), -1):
+        line = lines[n - 1].strip()
+        if not line:
+            continue
+        if any(p.search(line) for p in (_RESOURCE, _TARGET, _PEER, _SENSITIVE, _RESERVE)):
+            return Clue("TEXT_HEADING", line, n)
+        if re.search(r"^\s*(?:table|figure)\s+\d", line, re.I) or (
+            _CLASS.search(line) and re.search(r"\d", line)
+        ):
+            break
+    return None
+
+
+def ocr_clues(w: Witness, words: tuple[Word, ...]) -> list[Clue]:
+    """Read units from the next header band only, never from the nearest data row."""
+    for token in (w.ore, w.grade):
+        i = token.col
+        if (
+            i is None
+            or not 0 <= i < len(words)
+            or words[i].box != token.box
+            or words[i].text[token.start : token.end] != token.raw
+        ):
+            raise ValueError("Unbound OCR cell")
+    if w.ore.col == w.grade.col:
+        return []
+    ref = w.ref.removeprefix("ocr/")
+    if not ref.isdecimal() or int(ref) >= len(words):
+        raise ValueError("Unbound OCR header")
+    anchor = words[int(ref)].box
+    height = anchor.bottom - anchor.top
+    if height <= 0:
+        return []
+    clues = []
+    local = [(i, item) for i, item in enumerate(words) if item.confidence >= 0.6]
+    titles = [
+        (v.box.bottom, i, v.text)
+        for i, v in local
+        if 0 <= anchor.top - v.box.bottom <= 4 * height
+        and any(p.search(v.text) for p in (_RESOURCE, _RESERVE, _SENSITIVE, _TARGET, _PEER))
+    ]
+    if titles:
+        _, index, title = max(titles)
+        clues.append(Clue("OCR_TITLE", title, col=index))
+    for token in (w.ore, w.grade):
+        if not token.box or source_units(token.header):
+            continue
+        x = (token.box.left + token.box.right) / 2
+        headers = [
+            v
+            for i, v in local
+            if v.text == token.header
+            and v.box.left <= x <= v.box.right
+            and abs(v.box.top - anchor.top) <= height * 0.65
+        ]
+        if len(headers) != 1:
+            continue
+        header = headers[0]
+        hits = [
+            (i, v)
+            for i, v in local
+            if v.box.left <= x <= v.box.right
+            and header.box.top + height * 0.5 <= v.box.top <= header.box.bottom + height
+            and v.box.top < token.box.top
+            and re.fullmatch(r"[(\[]?\s*(?:Mt|kt|t|ppm|%|wt%|g/t)\s*[)\]]?", v.text.strip())
+        ]
+        if len(hits) == 1:
+            i, unit = hits[0]
+            clues.append(Clue("OCR_UNIT", unit.text, token.col, i))
+    return clues
+
+
+def context(
+    t: Table | None,
+    w: Witness,
+    lines: list[str],
+    first: int | None,
+    extra: tuple[Clue, ...] = (),
+    header_page: int | None = None,
+) -> Context:
+    clues: list[Clue] = list(extra)
+    labels = []
+    cutoffs = []
+    variable = False
+    headers = ""
+    body_flags = ""
+    if t:
+        clues.extend(Clue("CAPTION", x) for x in t.captions)
+        headers = " ".join(t.headers)
+        body = [c for c in t.cells if not c.header and c.row <= w.row < c.end_row]
+        classes = _classes(t, w, body)
+        for c in body:
+            if c.col in (w.ore.col, w.grade.col) or not c.text.strip():
+                continue
+            name = _label(t, c)
+            if any(
+                _CUTOFF.search(part) and len(part.split()) <= 6
+                for part in t.headers[c.col].split(" | ")
+            ):
+                name = t.headers[c.col]
+                cutoffs.append(name + " = " + c.text)
+                values = {
+                    v.text.strip()
+                    for v in t.cells
+                    if not v.header and v.col == c.col and v.text.strip()
+                }
+                variable |= len(values) > 1
+                clues.append(Clue("CUTOFF_CELL", c.text, c.row, c.col))
+            elif _SCOPE.search(name) or c.row_header or _DELTA.search(c.text):
+                labels.append(c.text)
+                clues.append(Clue("SCOPE", c.text, c.row, c.col))
+        for c in t.cells:
+            if c.header:
+                continue
+            if _RESERVE.search(c.text) and len(c.text) < 80:
+                clues.append(Clue("RESERVE_CLASS", c.text, c.row, c.col))
+                body_flags = c.text
+                break
+        clues.extend(
+            Clue("HEADER", h, col=i)
+            for i, h in enumerate(t.headers)
+            if _RESOURCE.search(h)
+            or _RESERVE.search(h)
+            or _PEER.search(h)
+            or _SENSITIVE.search(h)
+            or re.search(r"\b(?:company|project|source|issuer)\b", h, re.I)
+        )
+        clues.extend(Clue("NOTE", x) for x in t.notes if _CUTOFF.search(x))
+    else:
+        classes = [Clue("ROW_LABEL", w.label, w.row)] if w.ref != "inline" else []
+        if w.line and w.engine == "POPPLER":
+            prefix = lines[w.line - 1][: min(w.ore.start, w.grade.start)].strip()
+            labels.append(prefix)
+            clues.append(Clue("ROW_PREFIX", prefix, w.line))
+        headers = " ".join(c.text for c in clues if c.source == "NATIVE_HEADER")
+    title_sources = {"CAPTION", "OCR_TITLE", "PARENT_CAPTION", "TEXT_HEADING", "NATIVE_HEADER"}
+    if (
+        first
+        and not any(c.source in title_sources or c.source == "HEADER" for c in clues)
+        and (heading := _heading(lines, first))
+    ):
+        clues.append(heading)
+    title = " ".join(c.text for c in clues if c.source in title_sources)
+    kind = _kind(title, headers, " ".join(labels), body_flags, variable)
+    for clue in clues:
+        if (clue.source in title_sources or clue.source == "NOTE") and _CUTOFF.search(clue.text):
+            cutoffs.append(clue.text)
+    periods = tuple(s for s in labels if _PERIOD.search(s))
+    scenario = "UNSPECIFIED"
+    if kind in {
+        "ALTERNATIVE",
+        "CUTOFF_SENSITIVITY",
+        "MULTIPLE_CUTOFFS",
+        "PERIOD_COMPARISON",
+        "CHANGE",
+    }:
+        scenario = kind
+    elif re.search(r"\b(?:historic(?:al)?|prior|previous)\b", title + " " + " ".join(labels), re.I):
+        scenario = "HISTORICAL"
+    elif periods:
+        scenario = "PERIOD"
+    elif re.search(r"\b(?:base case|primary scenario)\b", title + " " + " ".join(labels), re.I):
+        scenario = "BASE_CASE"
+    codes = {code for c in classes if c.source != "CLOSING_SUBTOTAL" for code in _matches(c.text)}
+    # A mixed OCR band has no resolved label column. Its raw numbers remain auditable.
+    category, role = (None, None) if w.engine == "OCR" and " | " in w.label else _category(codes)
+    aggregate = bool({"SUBTOTAL", "TOTAL"} & codes) or any("TOTAL" in _matches(x) for x in labels)
+    return Context(
+        kind,
+        category,
+        role,
+        aggregate,
+        scenario,
+        periods,
+        tuple(cutoffs),
+        tuple(clues + classes),
+        w.ref,
+        header_page or w.page,
+    )

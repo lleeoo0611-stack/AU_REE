@@ -225,7 +225,10 @@ def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> l
             categories = []
             anchors = {}
         headings = [w for _, w in band if _CLASS.fullmatch(w.text.strip())]
-        if len(headings) > 1:
+        # A summary line can carry both a domain Total and a class label.
+        # Only retain it as data when both numeric columns are already anchored.
+        numbers = sum(bool(_SINGLE.fullmatch(w.text)) for _, w in band)
+        if len(headings) > 1 and not (anchors and numbers >= 2):
             categories = headings
             anchors = {}
             ref = f"ocr/{band[0][0]}"
@@ -259,7 +262,7 @@ def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> l
         if not anchors:
             continue
         labels = [w.text for _, w in band if _CLASS.search(w.text)]
-        if not labels and not any(_SINGLE.fullmatch(w.text) for _, w in band):
+        if not labels and not numbers:
             continue
         matched = []
         for key in ("tonnage_mt", "treo_ppm"):
@@ -272,8 +275,12 @@ def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> l
                     tokens.append(Token(m[1], h.text, *m.span(1), i, w.box))
             if len(tokens) == 1:
                 matched.extend(tokens)
-        if len(matched) != 2 or matched[0].col == matched[1].col or len(labels) != 1:
+        if len(matched) != 2 or matched[0].col == matched[1].col or not labels:
             issues.append(Issue(page, ref, band[0][0], "UNRESOLVED_OCR_ROW"))
             continue
-        found.append(Witness("OCR", page, ref, band[0][0], matched[0], matched[1], labels[0]))
+        if len(labels) > 1:
+            issues.append(Issue(page, ref, band[0][0], "AMBIGUOUS_OCR_CLASS"))
+        found.append(
+            Witness("OCR", page, ref, band[0][0], matched[0], matched[1], " | ".join(labels))
+        )
     return found
