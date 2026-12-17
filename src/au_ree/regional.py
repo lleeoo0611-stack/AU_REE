@@ -82,8 +82,17 @@ def main(argv: list[str]) -> None:
         action="store_true",
         help="Also screen eligible local reports by project and page",
     )
+    parser.add_argument(
+        "--audit-layout-cache",
+        type=Path,
+        help="Read existing Docling/OCR evidence during offline --audit only",
+    )
     parser.add_argument("--observations", type=Path)
     args = parser.parse_args(argv)
+    if args.audit_layout_cache and (
+        not args.audit or args.mode != "offline" or not args.audit_layout_cache.is_dir()
+    ):
+        parser.error("An existing --audit-layout-cache requires offline --audit")
     plan = load_plan()
     roster = load_roster()
     validate_claims(plan, roster)
@@ -112,7 +121,7 @@ def main(argv: list[str]) -> None:
     if args.audit:
         from .research_audit import audit
 
-        audit(registry, roster, report, args.output)
+        audit(registry, roster, report, args.output, layout_cache=args.audit_layout_cache)
     (args.output / "regional_observations.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     )

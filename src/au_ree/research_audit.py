@@ -3,18 +3,23 @@
 import csv
 import json
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from extraction.native_resources import scan
+from extraction.document_layout import LayoutReader
+from extraction.native_resources import Observation, scan
 from ingestion.coverage_planner import FIELDS, GIS
 from ingestion.documents import poppler
 from ingestion.local_importer import Rights, read_pdf
 from ingestion.national_documents import gaps
-from ingestion.national_roster import RESERVE, NationalRoster, words
+from ingestion.national_roster import RESERVE, NationalRoster
 from ingestion.registry import Registry
+from resolution.row_projects import matches
+
+from .row_audit import audit_rows
 
 
 def research_sources(
@@ -42,18 +47,22 @@ def research_sources(
 
 
 def page_signals(
-    pages: list[str], linked: set[UUID], roster: NationalRoster
+    pages: list[str],
+    linked: set[UUID],
+    roster: NationalRoster,
+    *,
+    observations: list[Observation] | None = None,
 ) -> list[dict[str, Any]]:
-    """Keep ambiguous pages out of all project totals. This screen has no publication path."""
+    """Backward-compatible page screen. Row attribution is independently audited."""
+    by_page: dict[int, list[Observation]] = defaultdict(list)
+    for item in observations or []:
+        by_page[item.page].append(item)
     result = []
     names = {p.project_id: p.names for p in roster.projects}
     for number, text in enumerate(pages, 1):
         if not all(FIELDS[k].search(text) for k in ("category", "tonnage", "treo")):
             continue
-        body = f" {words(text)} "
-        found = {
-            pid for pid, aliases in names.items() if any(f" {name} " in body for name in aliases)
-        }
+        found = matches(text, names)
         project = None
         if len(found) > 1:
             status = "AMBIGUOUS_PROJECT"
@@ -61,7 +70,7 @@ def page_signals(
             status = "NO_UNIQUE_LINK"
         else:
             project = str(next(iter(found)))
-            rows = scan(text)
+            rows = scan(text) if observations is None else by_page[number]
             flags = {row.status() for row in rows}
             if flags - {"LITERAL_ONLY", "MASS_PASS"}:
                 status = "CONFLICT"
@@ -75,8 +84,21 @@ def page_signals(
     return result
 
 
-def audit(registry: Registry, roster: NationalRoster, report: dict[str, Any], folder: Path) -> None:
+def audit(
+    registry: Registry,
+    roster: NationalRoster,
+    report: dict[str, Any],
+    folder: Path,
+    *,
+    layout_cache: Path | None = None,
+) -> None:
     sources = research_sources(registry, roster)
+    names = {p.project_id: p.names for p in roster.projects}
+    reader = LayoutReader(layout_cache) if layout_cache else None
+    evidence = []
+    levels: Counter[str] = Counter()
+    by_project: dict[str, Counter[str]] = defaultdict(Counter)
+    unassigned: Counter[str] = Counter()
     details: list[dict[str, Any]] = []
     counts: dict[str, Counter[str]] = defaultdict(Counter)
     for digest, (rights, ids) in sorted(sources.items()):
@@ -84,7 +106,18 @@ def audit(registry: Registry, roster: NationalRoster, report: dict[str, Any], fo
         if sha256(data).hexdigest() != digest:
             raise ValueError("Changed input")
         pages = poppler(data)
-        signals = page_signals(pages, ids, roster)
+        observations = scan("\f".join(pages))
+        signals = page_signals(pages, ids, roster, observations=observations)
+        review = audit_rows(
+            pages, digest, names, ids, data=data, layout=reader, observations=observations
+        )
+        for item in review.rows:
+            levels[item.level] += 1
+            if item.project_id is not None:
+                by_project[item.project_id][item.level] += 1
+            else:
+                unassigned[item.level] += 1
+        evidence.append(dict(sha256=digest, **asdict(review)))
         for s in signals:
             if s["project_id"]:
                 counts[s["project_id"]][s["status"]] += 1
@@ -124,6 +157,18 @@ def audit(registry: Registry, roster: NationalRoster, report: dict[str, Any], fo
         output = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         output.writeheader()
         output.writerows(rows)
+    row_report = dict(
+        use="RESEARCH_ONLY",
+        eligible_for_mcda=False,
+        layout="CACHE_ONLY" if reader else "NATIVE",
+        levels=levels,
+        by_project=by_project,
+        unassigned=unassigned,
+        documents=evidence,
+    )
+    (folder / "row_evidence.json").write_text(
+        json.dumps(row_report, sort_keys=True, indent=2) + "\n"
+    )
     (folder / "document_signals.json").write_text(json.dumps(details, indent=2) + "\n")
     prior = json.loads(GIS.read_bytes())["projects"]
     inputs = dict(report["controls"])

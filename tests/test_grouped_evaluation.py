@@ -117,3 +117,33 @@ def test_repaired_rows_do_not_change_independent_results():
     assert all(d["reference"] == previous["documents"][k]["reference"] for k, d in docs.items())
     assert report["pooled"]["exact"] == report["pooled"]["reference"] == 3
     assert report["pooled"]["layers"]["cell"]["fp"] == 0 and report["published"] == 0
+
+
+def test_layout_fingerprints_connect_across_unrelated_companies():
+    template = "a" * 64
+    a = entry(1, template_sha256=template)
+    b = entry(2, template_sha256=template)
+    c = entry(3, issuer="ZZ2", template_sha256="b" * 64)
+    d = entry(4, template_sha256="c" * 64)
+    with pytest.raises(ValueError, match="overlap"):
+        check_split([a], [b, c])
+    with pytest.raises(ValueError, match="Incomplete template"):
+        check_split([a], [entry(9)])
+    check_split([a], [d])
+    result = folds([a, b, c, d], 2)
+    assert result[a.document_sha256] == result[b.document_sha256] == result[c.document_sha256]
+    assert result[d.document_sha256] != result[a.document_sha256]
+
+
+def test_engine_gains_keep_regressions_and_duplicates_visible():
+    from validation.grouped import reader_delta
+    from validation.transfer import Reading
+
+    a = Reading("1" * 64, 1, 5, "MEASURED", "a" * 64, "b" * 64)
+    b = Reading("1" * 64, 1, 6, "INFERRED", "c" * 64, "d" * 64)
+    wrong = Reading("1" * 64, 1, 5, "MEASURED", "a" * 64, "c" * 64)
+    assert reader_delta([a, b], [a, wrong], [b, b]) == dict(
+        gained=1, lost=1, extra_added=1, extra_removed=1
+    )
+    assert reader_delta([], [], [b]) == dict(gained=0, lost=0, extra_added=1, extra_removed=0)
+    assert reader_delta([a], [a], [a]) == dict(gained=0, lost=0, extra_added=0, extra_removed=0)

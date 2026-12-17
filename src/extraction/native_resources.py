@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from domain.checks import check_cerium, mass_balance
-from domain.headers import header_field, source_units
+from domain.headers import header_field, research_column, source_units
 
 _NUMBER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?"
 _CLASS = r"Indicated|Measured|Inferred|Total"
@@ -65,24 +65,26 @@ def _columns(text: str) -> list[str]:
 
 
 def _key(header: str) -> str | None:
-    units = source_units(header)
-    if len(units) != 1:
+    # Keep mixed bases isolated as search leads. They cannot confirm total TREO.
+    if "+" in header and header_field(header, "TREO+Y2O3") == "treo_ppm":
+        return "treo_y_ppm" if source_units(header) == {"ppm"} else None
+    if re.fullmatch(r"contained\s+REO[\s|(]+(?:[‘’']000 tonnes|kt|t)\)?", header, re.I):
+        units = source_units(header)
+        if units == {"kt"}:
+            return "contained_kt"
+        return "contained_t" if units == {"t"} else None
+    mapped = research_column(header)
+    if mapped is None:
         return None
-    unit = units.pop()
-    if header_field(header, "TREO+Y2O3") == "treo_ppm" and "+" in header:
-        return "treo_y_ppm" if unit == "ppm" else None
-    if re.fullmatch(r"contained\s+REO[\s|]+[‘’']000 tonnes", header, re.I):
-        return "contained_kt"
-    field = header_field(header, "TREO")
     return {
-        ("tonnage_mt", "Mt"): "tonnage_mt",
-        ("tonnage_mt", "t"): "tonnage_t",
-        ("treo_ppm", "%"): "treo_pct",
-        ("treo_ppm", "ppm"): "treo_ppm",
-        ("treo_no_ce_ppm", "ppm"): "treo_no_ce_ppm",
-        ("contained_treo_kt", "t"): "contained_t",
-        ("contained_treo_kt", "kt"): "contained_kt",
-    }.get((field or "", unit))
+        ("tonnage", "Mt"): "tonnage_mt",
+        ("tonnage", "t"): "tonnage_t",
+        ("treo", "%"): "treo_pct",
+        ("treo", "ppm"): "treo_ppm",
+        ("treo_no_ce", "ppm"): "treo_no_ce_ppm",
+        ("contained_treo", "t"): "contained_t",
+        ("contained_treo", "kt"): "contained_kt",
+    }.get(mapped)
 
 
 def _schema(headers: list[str]) -> dict[str, str]:

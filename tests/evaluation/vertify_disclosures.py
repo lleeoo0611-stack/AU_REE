@@ -11,7 +11,7 @@ from contracts.snapshot import config
 from evaluation.vertify_australian_transfer import DEPENDENCIES, GENERALIZATION, ROOT, panels
 from evaluation.vertify_table_semantics import prediction
 from evaluation.vertify_table_transfer import identity, validate_set
-from extraction.disclosures import disclosures
+from extraction.disclosures import evaluate_rows
 from extraction.document_layout import LayoutReader
 from extraction.pipeline import approved_pdf, save
 from extraction.resource_tables import locate
@@ -20,7 +20,7 @@ from extraction.table_semantics import interpret
 from ingestion.documents import poppler
 from ingestion.intake import read_json
 from ingestion.local_importer import Rights
-from validation.grouped import CohortEntry, check_split, folds, six_layers
+from validation.grouped import CohortEntry, check_split, folds, reader_delta, six_layers
 from validation.transfer import Reading, assess
 from validation.units import UnitNormalizer
 
@@ -49,9 +49,14 @@ def frozen_reader():
     ).hexdigest()
 
 
-def groups(items):
+def groups(items, templates=None):
     return [
-        CohortEntry(**identity(p).model_dump(), family=p.get("family", p["project"])) for p in items
+        CohortEntry(
+            **identity(p).model_dump(),
+            family=p.get("family", p["project"]),
+            template_sha256=templates[p["document_sha256"]] if templates is not None else None,
+        )
+        for p in items
     ]
 
 
@@ -62,14 +67,22 @@ def validate_trial(dataset, *, development=False):
     ):
         raise ValueError("Unfrozen trial")
     new = dataset["projects"]
-    check_split(groups(past["projects"]), groups(new))
+    templates = dataset.get("template_index")
+    if templates is not None and (
+        not isinstance(templates, dict)
+        or not all(templates.values())
+        or set(templates) != {r["document_sha256"] for r in past["projects"] + new}
+    ):
+        raise ValueError("Incomplete template inventory")
+    trial = groups(new, templates)
+    check_split(groups(past["projects"], templates), trial)
     for p in new:
         if p["cohort"] not in {"JORC", "CONTROL"} or not p["family"]:
             raise ValueError("Unknown disclosure scope")
         validate_set(dict(past, projects=past["projects"] + [p]))
         if {a[0] for a in p["reference"]} != {a[0] for a in p["table_anchors"]}:
             raise ValueError("Missing table reference")
-    return folds(groups(new), 3)
+    return folds(trial, 3)
 
 
 def _labels(rows, pages, tables, structure):
@@ -198,8 +211,7 @@ def execute(args):
         if args.stage != "all":
             continue
         words = reader.candidate_words(result)
-        decisions = interpret(result.recovery, pages, units, ocr=words, native=native)
-        checks = disclosures(result.recovery, decisions, units, native)
+        decisions, checks = evaluate_rows(result.recovery, pages, units, native, words)
         selected = [g for g, d in zip(checks, decisions, strict=True) if d.status == "READING"]
         rows = prediction(data, digest, decisions)
         doc = measure(case, result, rows, selected)
@@ -217,24 +229,32 @@ def execute(args):
             "hybrid": result.recovery,
         }
         engines = {}
+        variants = {}
+        reference = [Reading(digest, *r) for r in case["reference"]]
         for name, inventory in options.items():
             pred = (
                 rows
                 if name == "hybrid"
                 else prediction(data, digest, interpret(inventory, pages, units, native=native))
             )
-            engines[name] = assess(
-                [identity(case)],
-                [Reading(digest, *r) for r in case["reference"]],
-                [Reading(digest, *r) for r in pred],
-            )["overall"]
+            variants[name] = [Reading(digest, *r) for r in pred]
+            engines[name] = assess([identity(case)], reference, variants[name])["overall"]
+        changes = {
+            "layout": reader_delta(reference, variants["text"], variants["layout"]),
+            "ocr": reader_delta(reference, variants["layout"], variants["hybrid"]),
+        }
         documents[digest] = dict(
-            doc, fold=allocation[digest], issuer=case["issuer"], engines=engines
+            doc,
+            fold=allocation[digest],
+            issuer=case["issuer"],
+            engines=engines,
+            row_changes=changes,
         )
     if args.stage == "all":
         report = summarize(documents)
         report.update(
             reader=frozen_reader(),
+            template_isolated=not args.regression and dataset.get("template_index") is not None,
             published=0,
             use="DEVELOPMENT" if args.regression or args.recheck else "UNSEEN_RESEARCH",
             manifest_sha256=sha256(source.read_bytes()).hexdigest(),
@@ -247,7 +267,17 @@ def summarize(documents):
     by_fold = defaultdict(list)
     for d in documents.values():
         by_fold[str(d["fold"])].append(d)
+    changes = {}
+    if any("row_changes" in d for d in documents.values()):
+        changes["row_changes"] = {
+            engine: {
+                metric: sum(d["row_changes"][engine][metric] for d in documents.values())
+                for metric in ("gained", "lost", "extra_added", "extra_removed")
+            }
+            for engine in ("layout", "ocr")
+        }
     return dict(
+        **changes,
         documents=documents,
         pooled=pool(list(documents.values())),
         groups={key: pool(items) for key, items in sorted(by_fold.items())},

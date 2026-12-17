@@ -368,6 +368,28 @@ python "${run[@]}" --output "$D/metrics.json"
 - [htmldate](https://github.com/adbar/htmldate/blob/648a8ae3ba96cc8a08df2fdb722c1f0e3060295f/htmldate/core.py)區分發布及修改時間。限可驗證的公告 ID、發布欄位或同一清單項的唯一連結與日期。Weblink 交叉比對發行人、頁數、大小及固定雜湊。無法只靠年份或檔名定日。見[發行人測試](../tests/test_issuer_releases.py)。
 - [uv 依賴分組](https://github.com/astral-sh/uv/blob/main/docs/concepts/projects/dependencies.md)用於分開開發工具與選配讀取器。以[架構測試](../tests/test_architecture.py)比對直接匯入、延遲匯入及宣告，另以[跨專案測試](../tests/test_research_audit.py)核對凍結的計數、保留組及輸入雜湊。
 
+### P5.18　逐列證據、跨表歸屬及獨立評測
+
+本輪只使用合成案例驗證程式。既有跨州統計與歷史研究結果維持原樣。未重播真實 PDF、GIS 或模型，未寫入研究及正式資料庫。此處沒有新增的真實命中率、可用專案數或套件效益結論。
+
+|工作|改動與測試重點|
+|---|---|
+|P5.18.1|[全澳逐列檢查](../src/au_ree/row_audit.py)同時保留快速掃描及進階表格讀取結果。舊的三項關鍵字條件不再排除進階表格。只合併同一位置且一對一的候選。同一文字來源的兩種讀法不構成獨立證明。|
+|P5.18.2|分開記錄文件、頁面、可定位的表格及資料列。部分衝突、總計列和拒讀都保留，不把單列通過擴大成整頁完成。|
+|P5.18.3|[共用表頭規則](../src/domain/headers.py)在完整欄名內辨識噸位、品位、含量與比例。合成反例涵蓋 Mt 地名、氧化物混合基準、不同單位及缺欄。Codex 只協助撰寫可測的通用規則。|
+|P5.18.4|[共用證據分級](../src/extraction/disclosures.py)將可核對且驗算符合的明細列列為 A，完整欄位證明未揭露含量才列為 B。證據不足為 C，衝突為 D。只靠文字掃描無法確認缺欄。INV-01 至 INV-05、INV-11 及原有 2% 規則不放寬。|
+|P5.18.5|[專案歸屬](../src/resolution/row_projects.py)比對本列、表名、章節及已核對的續表。不同局部證據指向不同專案時保留衝突。僅同頁提及不能取得 A 或 B，公司名稱不能代替專案。|
+|P5.18.6|[分組測試](../tests/test_grouped_evaluation.py)維持六層評測。可於候選集提供 `template_index`，以文件 SHA-256 對應事先固定的版型 SHA-256。須完整涵蓋歷史與新樣本，跨組同版型或間接相連時拒絕。無版型清單的舊試驗只能聲明既有身分分組。|
+
+[逐列測試](../tests/test_row_evidence.py)使用合成表頭、資料列與模擬版面，包含兩張相同表頭、同頁多專案、錯誤單位、快取不符及混合結果。工程回歸不代表新文件的準確率。`row_evidence.json` 只供診斷，所有列均為 `publishable=false`。
+
+[套件比較](../tests/evaluation/vertify_disclosures.py)固定相同的文件、標準答案及版本。`row_changes.layout` 比較原生文字與加入版面，`row_changes.ocr` 比較版面與再加入 OCR。`gained`、`lost` 分別記錄新增及消失的完整正確列。`extra_added`、`extra_removed` 計算新增與減少的錯列或重複列。即使命中總數不變也能看到退步。缺少標註的評測層保持空值。
+
+#### 施作前查核的公開案例
+
+- [Docling 的跨頁表格問題](https://github.com/docling-project/docling/issues/2976)與 [pdfplumber 的缺格處理](https://github.com/jsvine/pdfplumber/blob/stable/pdfplumber/table.py#L421-L450)說明需要保留表頭來源與空格。沿用已有的續表核對，使用合成錯頁與缺格案例檢查，避免把同頁或相鄰頁視為同表。
+- [Microsoft GriTS](https://github.com/microsoft/table-transformer/blob/main/src/grits.py#L373)分開衡量結構與內容。[GroupKFold](https://github.com/scikit-learn/scikit-learn/blob/main/sklearn/model_selection/_split.py#L530)隔離相關群組。沿用本專案六層評測及連通分組，沒有安裝這些專案或宣稱取得 GriTS 分數。
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

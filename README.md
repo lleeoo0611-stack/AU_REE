@@ -81,6 +81,8 @@ T=data/research/tables
 
 ### 跨州研究重播
 
+**開發期間僅用合成資料測試。** 本節真實資料操作需另有明確授權。Codex 審閱真實文件和圖層僅供系統開發評估對照，禁止記錄座標、入庫或擅自運算。詳見 [AGENTS.md](AGENTS.md)。下列 `cmp` 指令是原始基線 `f814acb` 的重播方式。表頭規則變更後，須分開保留不同版本的結果。
+
 先複製上述研究登錄庫至獨立的私有工作目錄。另需系統提供的 Poppler（`pdftotext`），以原有 [WA／SA 與全澳基礎設施快照](tests/evaluation/pilot_layers.json)及[五州與領地的礦權查詢](config/regional_sources.json)重播。新圖層快取使用 SHA-256 作為檔名。每個快照保留原有時間與範圍。
 
 - [發行人清單](tests/evaluation/issuer_releases.json)的公告索引放在 `index-pages/<index_sha256>`，授權 PDF 放在 `drop/<sha256>.pdf`。授權檔格式同 `collect`，鍵為 `CompanyWebsite/代碼/事件`、`InvestorHub/代碼/事件` 或 `Local/代碼/事件`。EXISTING 複用原始收據和權限。命令僅讀本機資料。
@@ -102,6 +104,21 @@ cmp "$R/spatial/research_controls.json" tests/evaluation/research_controls.json
 `national spatial` 預設離線。省略 `--audit` 可只重播 GIS，另以 `--mode live --cache "$R/new-layers" --output "$R/refresh"` 取得官方查詢的候選快照。服務範圍、物件 ID、版本和日期需重新核對，候選快照不會取代研究基線。其餘命令按原本環境需求安裝。
 
 `regional_observations.json` 保留每筆礦權的判定與最近設施。距離為到圖層幾何的直線距離，無法表示運輸或併網可行性。`--audit` 逐頁篩選具授權及專案關聯的 PDF，私有 `document_signals.json` 記錄雜湊、頁碼及理由。公開 CSV 的零只代表該類訊號的計數。任何訊號都不能直接發布或排名。
+
+### 逐列證據與套件評估
+
+全澳研究的 `national spatial --audit` 保留逐頁輸出，另產生 `row_evidence.json`。新報表不含原文、數值、幾何或座標。決定資料是否適合研究時要看各列的理由，頁面標籤只用來找線索。相同數值在不同列出現仍保留各自的來源識別碼，不代表有多筆獨立估計。
+
+|欄位|用途|
+|---|---|
+|`documents[].rows`|依文件、頁碼、行號及候選識別碼，列出讀取方式、專案歸屬依據、驗算狀態、證據等級及問題|
+|`documents[].tables`|有表頭依據的每張表分開統計 A～D 級，無法定位表格的文字線索保留在列清單|
+|`documents[].pages`|保留同頁不同等級與拒讀原因。`MIXED` 表示同頁有不同結果或仍有結構問題|
+|`levels`、`by_project`、`unassigned`|分開統計全部候選、已有歸屬線索及無法歸屬的候選。`PAGE_ONLY` 只屬弱線索|
+
+預設使用兩種本機文字讀取方式。選填 `--audit-layout-cache` 時，另讀既有 Docling 及必要的 OCR 快取並核對來源。缺少指定快取會停止，不下載模型。逐列報表沒有正式發布或評分權限。
+
+離線合成測試可用 `uv run --offline --frozen pytest -q tests/test_row_evidence.py tests/test_grouped_evaluation.py`。分組測試和閱讀器效益的判讀方式見[研究驗收紀錄](docs/validation.md)。
 
 ### 專案缺口、研究文件與公告引用
 
