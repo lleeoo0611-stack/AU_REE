@@ -12,6 +12,8 @@
 
 [最新分組評測](tests/evaluation/grouped_metrics.json)的六份新文件只有一份含正例。首次獨立測試漏掉 3／3 列。修正多層原礦品位後，[事後回歸](tests/evaluation/grouped_regression.json)命中 3／3 列。尚無足夠獨立樣本估計全澳準確率。
 
+[跨州缺口表](tests/evaluation/cross_state_gaps.csv)列出 59 個候選項目，含 50 個專案。其中 37 個專案有文件關聯，29 個有可計算距離的空間觀測。文件、幾何與資源量驗證分開統計。詳見[判讀與限制](docs/validation.md)。
+
 ## 快速開始
 
 使用 Python 3.11 或 3.12、uv 及支援檔案鎖與硬連結的 POSIX 環境。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
@@ -76,6 +78,30 @@ T=data/research/tables
 - 預設只讀 `<sha256>.pdf` 或已登錄的同雜湊檔案。另設 `--mode live` 才可從已授權的 URL 串流，拒絕重導、非 PDF、超過 100 MiB 和雜湊不符。每次實際請求後隨機暫停 2 至 5 秒。MarkitDigital 與 InvestorHub 依既有 Listing 核對，Local 限本機。CompanyWebsite、SARIG、WAMEX、GEMIS 和 StateGeological 可匯入指定檔案，WAMEX 及一般州政府入口仍需事先取得確切資源網址。變更內容或權利須附 `revision_of` 與 `revision_reason`。
 - `sarig` 重播已固定的 CKAN 分頁與兩層 WFS，輸出逐筆 `links.json`、稽核表及符合條件的 `requests.json`。可將後者交給 `collect --manifest`，仍須獨立的授權檔。`gemis` 改用 `--mode live` 並省略 `--index` 才會向 NT 官方 DSpace 查詢。只接受未保留的北領地專案與清冊名稱或別名。回應可能含個資，目錄快取、PDF 與權限檔都不得上傳。
 - 查閱 `results.json` 的逐筆結果及 `summary.json` 的本批狀態。未取得文件時仍會輸出缺口。`gaps.csv` 依每個來源最新版本計算每案不同 PDF 數、來源事件數、尚未連結的清冊 PDF 數和缺少的標題類型。L1 至 L6 依序表示資源量、研究報告、冶金、定期報告、勘探及簡報。無法分類用 UNKNOWN。缺口中的零只代表文件計數，不能當作品位、礦量或地理覆蓋值。
+
+### 跨州研究重播
+
+先複製上述研究登錄庫至獨立的私有工作目錄。另需系統提供的 Poppler（`pdftotext`），以原有 [WA／SA 與全澳基礎設施快照](tests/evaluation/pilot_layers.json)及[五州與領地的礦權查詢](config/regional_sources.json)重播。新圖層快取使用 SHA-256 作為檔名。每個快照保留原有時間與範圍。
+
+- [發行人清單](tests/evaluation/issuer_releases.json)的公告索引放在 `index-pages/<index_sha256>`，授權 PDF 放在 `drop/<sha256>.pdf`。授權檔格式同 `collect`，鍵為 `CompanyWebsite/代碼/事件`、`InvestorHub/代碼/事件` 或 `Local/代碼/事件`。EXISTING 複用原始收據和權限。命令僅讀本機資料。
+- `--observations` 選填。未核實發布日的舊報告只可支援清冊已引用的礦權觀測。例如 Dubbo 2024，將 PDF 放在權限檔同目錄，授權檔以雜湊為鍵，值含原 URL 與 rights。缺少時記 `MISSING_DOCUMENT`，不能借用其他年度的日期。
+
+```bash
+R=data/research/cross_state
+uv sync --locked --no-dev --extra sources --extra gis
+export PYTHONPATH=src
+.venv/bin/python -m au_ree.cli national releases --root "$R/index" \
+  --directory "$R/drop" --cache "$R/index-pages" --grants "$R/grants.json" --output "$R/documents"
+.venv/bin/python -m au_ree.cli national spatial --audit --root "$R/index" \
+  --layers data/research/layers --cache "$R/layers" --observations "$R/observed/rights.json" \
+  --output "$R/spatial"
+cmp "$R/spatial/cross_state_gaps.csv" tests/evaluation/cross_state_gaps.csv
+cmp "$R/spatial/research_controls.json" tests/evaluation/research_controls.json
+```
+
+`national spatial` 預設離線。省略 `--audit` 可只重播 GIS，另以 `--mode live --cache "$R/new-layers" --output "$R/refresh"` 取得官方查詢的候選快照。服務範圍、物件 ID、版本和日期需重新核對，候選快照不會取代研究基線。其餘命令按原本環境需求安裝。
+
+`regional_observations.json` 保留每筆礦權的判定與最近設施。距離為到圖層幾何的直線距離，無法表示運輸或併網可行性。`--audit` 逐頁篩選具授權及專案關聯的 PDF，私有 `document_signals.json` 記錄雜湊、頁碼及理由。公開 CSV 的零只代表該類訊號的計數。任何訊號都不能直接發布或排名。
 
 ### 專案缺口、研究文件與公告引用
 
@@ -176,7 +202,7 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 
 ### 比較版面與表格引擎
 
-先備妥以 SHA-256 命名的授權 PDF、原始 Docling 版面快取與權重。解析環境選用 `uv sync --locked --extra documents --extra table-engines`，另按平台準備 PaddlePaddle。除[原有模型](config/extraction_assets.json)外，PP-TableMagic 需按[表格模型清單](config/table_assets.json)準備每個版本的檔案，資料夾名用 `--` 取代模型 ID 的 `/`。後端會逐檔核對 SHA-256。可用不同的 Python 環境分別執行三次。
+先備妥以 SHA-256 命名的授權 PDF、原始 Docling 版面快取與權重。舊的 `table-engines` 已分開。按用途選用 `uv sync --locked --extra documents`、`--extra pdf-tables` 或 `--extra table-magic`。最後一項另按平台準備 PaddlePaddle。除[原有模型](config/extraction_assets.json)外，PP-TableMagic 需按[表格模型清單](config/table_assets.json)準備每個版本的檔案，資料夾名用 `--` 取代模型 ID 的 `/`。後端會逐檔核對 SHA-256。可用不同的 Python 環境分別執行三次。
 
 ```bash
 PYTHONPATH=src python -m au_ree.cli table-compare --mode live --local-rights-confirmed \

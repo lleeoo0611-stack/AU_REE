@@ -70,13 +70,20 @@ def _geographic(geom: BaseGeometry) -> None:
         raise ValueError("Unexpected Australian bounds or axis order")
 
 
+class InvalidProjectedGeometry(ValueError):
+    """A valid 7844 input lost topology when projected to 9473."""
+
+
 def albers(geom: BaseGeometry) -> BaseGeometry:
     _valid(geom)
     if geom.geom_type not in ("Polygon", "MultiPolygon"):
         raise ValueError("Area requires a polygon")
     _geographic(geom)
     projected = _convert(geom, STORAGE, ALBERS)
-    _valid(projected)
+    try:
+        _valid(projected)
+    except ValueError as exc:
+        raise InvalidProjectedGeometry(str(exc)) from exc
     return projected
 
 

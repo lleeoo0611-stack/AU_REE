@@ -8,7 +8,8 @@ from pathlib import Path
 
 import httpx
 
-from evaluation.vertify_pilot_gis import CONFIG, LOCK, title_id, title_index
+from evaluation.vertify_pilot_gis import CONFIG, LOCK
+from gis.research_layers import title_id, title_index
 
 MODEL = "gpt-5.4-mini"
 

@@ -6,7 +6,8 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from evaluation.vertify_pilot_gis import CONFIG, LOCK, evaluate, layer, title_index
+from evaluation.vertify_pilot_gis import CONFIG, LOCK, evaluate
+from gis.research_layers import layer, title_index
 
 
 def export(directory: Path, destination: Path):

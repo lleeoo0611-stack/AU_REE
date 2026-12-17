@@ -10,26 +10,26 @@ dependencies = [
     "pyyaml>=6.0.2,<7",
 ]
 
-# Week 1 uses only the core and dev dependencies. Opt in per task.
+# Keep optional adapters independent of the offline core.
 [project.optional-dependencies]
-sources = ["httpx>=0.27,<1", "owslib>=0.32,<1"]
+sources = ["httpx>=0.27,<1"]
 announcements = ["httpx>=0.27,<1", "scrapling[fetchers]>=0.5.4,<0.6"]
 gis = [
-    "geopandas>=1.0,<2",
+    "numpy>=1.26,<3",
     "pyogrio>=0.10,<1",
     "pyproj>=3.6,<4",
     "shapely>=2.1,<3",
 ]
-documents = ["docling>=2.30,<3"]
-ocr = ["paddleocr>=3.0,<4"]
-table-engines = ["paddleocr==3.8.0", "paddlex[ocr]==3.8.0", "pdfplumber>=0.11,<0.12"]
+documents = ["docling>=2.30,<3", "pypdfium2>=5,<6"]
+ocr = ["paddleocr>=3.0,<4", "pypdfium2>=5,<6"]
+pdf-tables = ["pdfplumber>=0.11,<0.12"]
+table-magic = ["paddleocr==3.8.0", "paddlex[ocr]==3.8.0", "pypdfium2>=5,<6"]
 llm = ["openai>=2.0,<3"]
 graph = ["networkx>=3.3,<4"]
-mcda = ["numpy>=1.26,<3", "pandas>=2.2,<3", "pymcdm>=1.3,<2"]
-dashboard = ["streamlit>=1.40,<2", "leafmap>=0.40,<1"]
 
 [dependency-groups]
 dev = [
+    "numpy>=1.26,<3",
     "networkx>=3.3,<4",
     "httpx>=0.27,<1",
     "pytest>=8.3,<10",

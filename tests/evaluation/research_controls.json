@@ -1,0 +1,31 @@
+{
+  "document_signals_sha256": "1129fbef36cb3ce6ee9d73445cd6b1f230d1643d88ff781536f44103164a9223",
+  "documents_scanned": 169,
+  "eligible_for_mcda": false,
+  "inputs": {
+    "cross_state_gaps.csv": "84d95f6342f5c3664bc13920b17a0f1ea2ea7a82ec1a3fc69b13a59c9a30c0ea",
+    "national_roster.json": "cea77dbfe949311389f74905e90c99a979179edf7e14b02add0af045c94dbb7d",
+    "pilot_evidence.json": "316230b56e81947b21b20b90f34f3b036ddd463ffe72b1a3d5d2504042a6ed0b",
+    "pilot_layers.json": "61d372d15a137497534a8db46eb2a29904a2333f1f76fbfa956e508f4b4b6452",
+    "pilot_observations.json": "7457be6ea4247acf811cd027fa0eb14826d6004ba78d6bf7338ca8903721a317",
+    "regional_sources.json": "76e7c496711fc2c8496fd7e50ac5487457c5fa19194e32ebf1586cc06a28837b",
+    "reserved_projects.json": "fbdd73958c86125d0f11f27cc8498af87e9ba9bd56340d8059431f272388b83c"
+  },
+  "observations_sha256": "d59b08060f47b7f1d17f9cc183c90ab48f29319c33074e3b412bb54f271f3a4d",
+  "pages": 7184,
+  "pilot_nearest_agree": 17,
+  "signals": {
+    "AMBIGUOUS_PROJECT": 38,
+    "CONFLICT": 6,
+    "LITERAL_ONLY": 26,
+    "MASS_PASS": 8,
+    "MENTION_ONLY": 143,
+    "NO_UNIQUE_LINK": 46
+  },
+  "title_status": {
+    "DATE_CONFLICT": 1,
+    "HOLDER_CONFLICT": 1,
+    "IN_TERM": 27,
+    "NO_MATCH": 1
+  }
+}

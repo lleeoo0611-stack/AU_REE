@@ -110,6 +110,14 @@ class NationalRoster(StrictModel):
     def index(self) -> dict[UUID, ResearchProject]:
         return {r.project_id: r for r in self.projects}
 
+    @property
+    def protected_sources(self) -> tuple[set[str], set[str]]:
+        projects = self.index
+        protected = [
+            self.sources[c.source] for pid in self.reserved for c in projects[pid].evidence
+        ]
+        return {s.sha256 for s in protected}, {s.url for s in protected}
+
     @model_validator(mode="after")
     def distinct(self) -> Self:
         if set(self.authorities) != set(STATES) or not all(self.authorities.values()):

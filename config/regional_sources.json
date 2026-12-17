@@ -1,0 +1,249 @@
+{
+  "as_of": "2026-12-17",
+  "assets": {
+    "nsw": {
+      "state": "NSW",
+      "url": "https://public-gs.geoscience.nsw.gov.au/geoserver/ows?service=WFS&request=GetFeature&version=2.0.0&typeNames=mining-and-exploration:titles_title_granted&outputFormat=application%2Fjson&srsName=EPSG%3A7844&CQL_FILTER=title%20IN%20('ML1724'%2C'EL5548'%2C'EL7631')&propertyName=title%2Cgrant_date%2Cexpiry_date%2Cholder%2Cgeom",
+      "licence": "CC BY",
+      "captured": "2026-12-17",
+      "sha256": "ecf21a24c7307152bfb9ee296d5227b26aa0732192bb58172f458c4b3c6b48dc"
+    },
+    "vic-el": {
+      "state": "VIC",
+      "url": "https://opendata.maps.vic.gov.au/geoserver/ows?service=WFS&request=GetFeature&version=2.0.0&typeNames=open-data-platform:el&outputFormat=application%2Fjson&srsName=EPSG%3A7844&CQL_FILTER=tno%20IN%20('EL6419'%2C'EL006419'%2C'EL6664'%2C'EL006664'%2C'EL6666'%2C'EL006666'%2C'EL5278'%2C'EL005278'%2C'EL6769'%2C'EL006769')&propertyName=tno%2Cstatus%2Cgrant1_dt%2Cexpl_dt%2Cown_name%2Cgeom",
+      "licence": "CC BY",
+      "captured": "2026-12-17",
+      "sha256": "caf8a5c9759922436a3e3fd0e2a69cd7e38f4bab7353252cf0337380f1fee403"
+    },
+    "vic-min": {
+      "state": "VIC",
+      "url": "https://opendata.maps.vic.gov.au/geoserver/ows?service=WFS&request=GetFeature&version=2.0.0&typeNames=open-data-platform:min&outputFormat=application%2Fjson&srsName=EPSG%3A7844&CQL_FILTER=tno%20IN%20('MIN5532'%2C'MIN005532'%2C'MIN7256'%2C'MIN007256')&propertyName=tno%2Cstatus%2Cgrant1_dt%2Cexpl_dt%2Cown_name%2Cgeom",
+      "licence": "CC BY",
+      "captured": "2026-12-17",
+      "sha256": "3f51cbbd2ca08545478e726013cd910a8db01af6a76cddd0aeb4cfa837ce4441"
+    },
+    "vic-rl": {
+      "state": "VIC",
+      "url": "https://opendata.maps.vic.gov.au/geoserver/ows?service=WFS&request=GetFeature&version=2.0.0&typeNames=open-data-platform:rl&outputFormat=application%2Fjson&srsName=EPSG%3A7844&CQL_FILTER=tno%20IN%20('RL2002'%2C'RL002002'%2C'RL6806'%2C'RL006806')&propertyName=tno%2Cstatus%2Cgrant1_dt%2Cexpl_dt%2Cown_name%2Cgeom",
+      "licence": "CC BY",
+      "captured": "2026-12-17",
+      "sha256": "1e383061c9cbc17343484a6f2a357a7d4e26330a0533612f85ce7c8904675c02"
+    },
+    "nt": {
+      "state": "NT",
+      "url": "https://geoscience.nt.gov.au/contents/prod/Downloads/NT_MineralTitles_shp.zip",
+      "licence": "CC BY",
+      "captured": "2026-12-17",
+      "sha256": "da8c7fe91ad455efc4952aa4f7f404aa6f0925ec0100ee20625b754264fccdb1"
+    },
+    "qld": {
+      "state": "QLD",
+      "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Economy/CurrentQldResourceAuthorities/FeatureServer/40/query?objectIds=947&outFields=objectid%2Cdisplayname%2Cpermitnumber%2Cpermitstatus%2Cpermitstate%2Capprovedate%2Cexpirydate%2Cauthorisedholdername&outSR=7844&f=geojson",
+      "licence": "CC BY 4.0",
+      "captured": "2026-12-17",
+      "sha256": "e8fd655db85c183bc561fe4ff7fde1d5b6a26f4416ef6f2a6b4ca07eb0a10980"
+    },
+    "qld-ids": {
+      "state": "QLD",
+      "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Economy/CurrentQldResourceAuthorities/FeatureServer/40/query?where=permitnumber%3D28001&returnIdsOnly=true&f=json",
+      "licence": "CC BY 4.0",
+      "captured": "2026-12-17",
+      "sha256": "a1392345254e030d2a2199081623562557cc79df489cefbe20b28821717990bf"
+    },
+    "wa": {
+      "state": "WA",
+      "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?objectIds=7560%2C7627%2C7635%2C7639%2C7687%2C8020%2C8047%2C8136%2C22121&outFields=fmt_tenid%2Coid%2Ctenstatus%2Cstartdate%2Cenddate%2Cholder1&outSR=7844&f=geojson",
+      "licence": "CC BY 4.0",
+      "captured": "2026-12-17",
+      "sha256": "4059c9fb8b70be993f709bddd6797dca99ec3e812228bd062410cf3f8b2f4c84"
+    },
+    "wa-ids": {
+      "state": "WA",
+      "url": "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/3/query?where=fmt_tenid%20IN%20('E%2059%2F2463'%2C'E%2063%2F1972'%2C'E%2063%2F2063'%2C'E%2059%2F2234'%2C'E%2059%2F2435'%2C'E%2059%2F2482'%2C'E%2059%2F2700'%2C'P%2059%2F2822'%2C'M%2059%2F796'%2C'E%2063%2F2447')&returnIdsOnly=true&f=json",
+      "licence": "CC BY 4.0",
+      "captured": "2026-12-17",
+      "sha256": "e417bd3267f73e7c29561e3365415d4d25c7238c8d8c9fce7ec099066c98467a"
+    }
+  },
+  "claims": [
+    {
+      "project_id": "9021ae77-983e-5dfb-ba95-7686bd03b1e2",
+      "state": "VIC",
+      "titles": [
+        "MIN7256"
+      ],
+      "page": 111,
+      "holder_page": 111,
+      "holder": "VHM Ltd",
+      "anchor": "Goschen",
+      "source_sha256": "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293",
+      "same_row": true
+    },
+    {
+      "project_id": "4a6fdb20-a8b3-5ba1-b382-6a9b94ae67b8",
+      "state": "VIC",
+      "titles": [
+        "EL6666"
+      ],
+      "page": 111,
+      "holder_page": 111,
+      "holder": "VHM Ltd",
+      "anchor": "Nowie",
+      "source_sha256": "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293",
+      "same_row": true
+    },
+    {
+      "project_id": "e6621fb4-6acd-5b4d-8e4e-01e315b379d4",
+      "state": "VIC",
+      "titles": [
+        "EL6419",
+        "EL6664"
+      ],
+      "page": 111,
+      "holder_page": 111,
+      "holder": "VHM Ltd",
+      "anchor": "Cannie",
+      "source_sha256": "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293",
+      "same_row": true
+    },
+    {
+      "project_id": "d76602bd-5e9d-5225-b7da-3767a2c07eef",
+      "state": "VIC",
+      "titles": [
+        "MIN5532",
+        "RL2002"
+      ],
+      "page": 1,
+      "holder_page": 18,
+      "holder": "Donald Project Pty Ltd",
+      "anchor": "Donald",
+      "source_sha256": "38cca45b3b4a1da7b221b629025142b90fa47be1477eebaf52083529658c1294"
+    },
+    {
+      "project_id": "54d8d7ff-92e6-571a-b366-4eb705fdac0e",
+      "state": "QLD",
+      "titles": [
+        "EPM28001"
+      ],
+      "page": 20,
+      "holder_page": 20,
+      "holder": "Sybella Minerals Pty Ltd",
+      "anchor": "Sybella",
+      "source_sha256": "ee8e98819638ddc9dd5e535def8babcedd1bc102f73cef39d54099ff654d73b5"
+    },
+    {
+      "project_id": "094a6c5a-c4ac-5475-bf76-cc50605f8799",
+      "state": "NT",
+      "titles": [
+        "ML26659",
+        "ML30702",
+        "ML30703",
+        "ML30704",
+        "ML32411",
+        "ML32412"
+      ],
+      "page": 97,
+      "holder_page": 89,
+      "holder": "Arafura Nolans Project Pty Ltd",
+      "anchor": "Nolans",
+      "source_sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92"
+    },
+    {
+      "project_id": "3d014901-1be3-55c9-89a7-9ed2f8c76ee9",
+      "state": "NT",
+      "titles": [
+        "EL23655",
+        "EL23888",
+        "EL28083",
+        "EL33881"
+      ],
+      "page": 29,
+      "holder_page": 29,
+      "holder": "iTech Energy Pty Ltd",
+      "anchor": "Reynolds Range",
+      "source_sha256": "536f364577caa57e9d83ae67c69e9451710679694222f11036bcdba6e75a17ce",
+      "same_row": true
+    },
+    {
+      "project_id": "555e5339-6847-5bb9-bf50-3ae5671c622c",
+      "state": "NSW",
+      "titles": [
+        "EL5548",
+        "EL7631",
+        "ML1724"
+      ],
+      "page": 127,
+      "holder_page": 108,
+      "holder": "Australian Strategic Materials (Holdings) Ltd",
+      "anchor": "Dubbo",
+      "source_sha256": "8f897b234fb6422933d4888d01d3d1cc5042188cce1703290804d08a47b5f450"
+    },
+    {
+      "project_id": "aff0a02a-deca-551a-a055-5c9d15e40e2c",
+      "state": "WA",
+      "titles": [
+        "E63/1972"
+      ],
+      "page": 4,
+      "holder_page": 1,
+      "holder": "Heavy Rare Earths Limited",
+      "anchor": "Cowalinya",
+      "source_sha256": "97d7177470d5cdd79aa885f6ac28be24368f7beb2f26b5b68bf7a46ce6d07ab3"
+    },
+    {
+      "project_id": "d25e2be0-c55e-5740-96c9-cc74a9b608f4",
+      "state": "WA",
+      "titles": [
+        "E59/2463"
+      ],
+      "page": 5,
+      "holder_page": 5,
+      "holder": "Tasmanian Rare Earth Pty Ltd",
+      "anchor": "Jupiter",
+      "source_sha256": "5ef4cfbdc2008d405f793cf5de4eb212a4560b8f66f31fc1697b47af1f9c206e"
+    },
+    {
+      "project_id": "3cfcb617-d492-50a1-a8e1-e1e280041064",
+      "state": "WA",
+      "titles": [
+        "E63/2063"
+      ],
+      "page": 26,
+      "holder_page": 1,
+      "holder": "West Cobar Metals Limited",
+      "anchor": "Salazar",
+      "source_sha256": "6fc10fc0475c5572ae75a4b36099526c8ecea7ecfe790f07a80e495487fbad7e"
+    },
+    {
+      "project_id": "8a9b086e-2df0-5619-8a21-6acbaf1cc955",
+      "state": "WA",
+      "titles": [
+        "E59/2234",
+        "E59/2435",
+        "E59/2482",
+        "E59/2700",
+        "P59/2822",
+        "M59/796"
+      ],
+      "page": 83,
+      "holder_page": 83,
+      "holder": "Terrain Minerals Ltd",
+      "anchor": "Smokebush",
+      "source_sha256": "cb408c448cc37002a4be3db47fbb1f1ed825b444900d98f86b6a599943e16a71",
+      "same_row": true
+    },
+    {
+      "project_id": "48116668-b830-5988-b34a-da29d5c99dd0",
+      "state": "WA",
+      "titles": [
+        "E63/2447"
+      ],
+      "page": 83,
+      "holder_page": 83,
+      "holder": "Terrain Minerals Ltd",
+      "anchor": "Lort River",
+      "source_sha256": "cb408c448cc37002a4be3db47fbb1f1ed825b444900d98f86b6a599943e16a71",
+      "same_row": true
+    }
+  ]
+}

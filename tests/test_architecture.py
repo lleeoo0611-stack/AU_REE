@@ -79,3 +79,31 @@ def test_provider_registration_has_no_implicit_fallback():
     assert provider("WA").layer == "wa"
     with pytest.raises(ValueError, match="Unsupported jurisdiction"):
         provider("NT")
+
+
+def test_runtime_requirements_match_imports():
+    """Check both eager and lazy adapters. Keep tooling in dependency-groups."""
+    import re
+    import sys
+    import tomllib
+
+    root = Path("src")
+    project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+    groups = [project["dependencies"], *project["optional-dependencies"].values()]
+    direct = {re.split(r"[\[<>=!~; ]", spec)[0].lower() for group in groups for spec in group}
+    imports = set()
+    for path in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                imports.update(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                imports.add(node.module.split(".")[0])
+            elif (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", None) == "import_module"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                imports.add(node.args[0].value.split(".")[0])
+    external = imports - sys.stdlib_module_names - {p.name for p in root.iterdir()}
+    assert direct == {{"yaml": "pyyaml"}.get(name, name) for name in external}
