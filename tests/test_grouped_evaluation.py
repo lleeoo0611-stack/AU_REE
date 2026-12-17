@@ -88,3 +88,27 @@ def test_archived_groups_are_complete_and_count_missed_tables():
     counts = report["pooled"]["layers"]
     assert counts["page"]["fn"] == 0 and counts["table"]["fn"] == 1
     assert counts["cell"]["fn"] == 6 and counts["cell"]["precision"] is None
+
+
+def test_repaired_rows_do_not_change_independent_results():
+    from copy import deepcopy
+    from hashlib import sha256
+
+    from evaluation.vertify_disclosures import SET, summarize, validate_trial
+    from ingestion.intake import read_json
+
+    manifest = read_json(SET)
+    wrong = deepcopy(manifest)
+    wrong["reader"] = "0" * 64
+    with pytest.raises(ValueError, match="Unfrozen"):
+        validate_trial(wrong)
+    report = read_json(SET.with_name("grouped_regression.json"))
+    previous = read_json(SET.with_name("grouped_metrics.json"))
+    assert report["use"] == "DEVELOPMENT" and report["reader"] != previous["reader"]
+    assert report["manifest_sha256"] == sha256(SET.read_bytes()).hexdigest()
+    docs = report["documents"]
+    assert {k: d["fold"] for k, d in docs.items()} == validate_trial(manifest, development=True)
+    assert all(report[k] == v for k, v in summarize(docs).items())
+    assert all(d["reference"] == previous["documents"][k]["reference"] for k, d in docs.items())
+    assert report["pooled"]["exact"] == report["pooled"]["reference"] == 3
+    assert report["pooled"]["layers"]["cell"]["fp"] == 0 and report["published"] == 0

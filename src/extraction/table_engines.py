@@ -193,6 +193,32 @@ def proposals(
     ]
 
 
+def compare_evidence(original: list[Disclosure], proposed: list[Disclosure]) -> list[Disclosure]:
+    """Only compare inside one crop. A shifted header may anchor to a real but wrong number."""
+    checked = []
+    for d in proposed:
+        same = [v for v in original if (v.category, v.ore) == (d.category, d.ore)]
+        unique = sum((v.category, v.ore) == (d.category, d.ore) for v in proposed) == 1
+        if d.category and d.ore and unique and len(same) == 1:
+            prior = same[0]
+            if (prior.treo, prior.reported_kt, prior.basis) != (d.treo, d.reported_kt, d.basis):
+                checked.append(
+                    replace(d, level="D", reasons=(*d.reasons, "ENGINE_READING_CONFLICT"))
+                )
+                continue
+            if prior.level in {"A", "B"}:
+                checked.append(d)
+                continue
+        checked.append(
+            replace(
+                d,
+                level="D" if d.level == "D" else "C",
+                reasons=(*d.reasons, "UNCONFIRMED_ENGINE_READING"),
+            )
+        )
+    return checked
+
+
 def plumber(data: bytes, page: int, box: Box) -> list[Table]:
     """Read native vector rules in the same PDF crop, without a raster OCR pass."""
     tables = []

@@ -55,9 +55,11 @@ def groups(items):
     ]
 
 
-def validate_trial(dataset):
+def validate_trial(dataset, *, development=False):
     past = panels(read_json(GENERALIZATION))
-    if dataset["use"] != "UNSEEN_RESEARCH" or dataset["reader"] != frozen_reader():
+    if dataset["use"] != "UNSEEN_RESEARCH" or (
+        not development and dataset["reader"] != frozen_reader()
+    ):
         raise ValueError("Unfrozen trial")
     new = dataset["projects"]
     check_split(groups(past["projects"]), groups(new))
@@ -171,7 +173,7 @@ def execute(args):
         cases = panels(dataset)["projects"]
         allocation = folds(groups(cases), 3)
     else:
-        allocation = validate_trial(dataset)
+        allocation = validate_trial(dataset, development=args.recheck)
         cases = dataset["projects"]
     reader = LayoutReader(args.cache, args.assets)
     units = UnitNormalizer(config().domain)
@@ -234,7 +236,7 @@ def execute(args):
         report.update(
             reader=frozen_reader(),
             published=0,
-            use="DEVELOPMENT" if args.regression else "UNSEEN_RESEARCH",
+            use="DEVELOPMENT" if args.regression or args.recheck else "UNSEEN_RESEARCH",
             manifest_sha256=sha256(source.read_bytes()).hexdigest(),
         )
         save(args.output, report)
@@ -256,7 +258,13 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mode", choices=["live"], required=True)
     p.add_argument("--local-rights-confirmed", action="store_true", required=True)
-    p.add_argument("--regression", action="store_true")
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--regression", action="store_true", help="Replay the original 13 development documents"
+    )
+    scope.add_argument(
+        "--recheck", action="store_true", help="Replay opened groups as development data only"
+    )
     p.add_argument("--stage", choices=["layout", "ocr", "all"], default="all")
     for name in ("directory", "cache", "output", "assets", "diagnostics"):
         p.add_argument("--" + name, type=Path, required=name in ("directory", "cache"))

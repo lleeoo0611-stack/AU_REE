@@ -1,0 +1,759 @@
+{
+  "documents": {
+    "88fbd32c474e69177d8b3c260601c9f12e321010fafb474a95345d0a796292f9": {
+      "pages": 14,
+      "layout": 1,
+      "ocr": 1,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "levels": {},
+      "grid": {},
+      "contained": {},
+      "reported_rows": 0,
+      "fold": 2,
+      "issuer": "IDA",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "layout": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "hybrid": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      }
+    },
+    "22016f67e614f73963e5a2252e0ec78184ed3906d668649e0dbdb17c365dba59": {
+      "pages": 26,
+      "layout": 26,
+      "ocr": 21,
+      "candidates": 3,
+      "exact": 3,
+      "rows": 3,
+      "reference": 3,
+      "layers": {
+        "page": {
+          "tp": 1,
+          "fp": 25,
+          "fn": 0,
+          "precision": 0.038461538461538464,
+          "recall": 1.0,
+          "f1": 0.07407407407407407
+        },
+        "table": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "structure": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "cell": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "semantic": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "publication": null
+      },
+      "levels": {
+        "B": 2,
+        "C": 1
+      },
+      "grid": {
+        "ROW_COMPATIBLE": 3
+      },
+      "contained": {
+        "NOT_REPORTED": 3
+      },
+      "reported_rows": 0,
+      "fold": 1,
+      "issuer": "ADC",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 6,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "layout": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "hybrid": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "b3aa56c4d43c5be3947b0c689f1a887e6e8f6a60e16d64f47b3e3caf878c900e": {
+      "pages": 30,
+      "layout": 8,
+      "ocr": 4,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "levels": {},
+      "grid": {},
+      "contained": {},
+      "reported_rows": 0,
+      "fold": 1,
+      "issuer": "ADC",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "layout": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "hybrid": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      }
+    },
+    "ec0efd208ab43933e3c96d8b2eb4724be4d0364d3befcc2ec6b0f440a6524838": {
+      "pages": 31,
+      "layout": 31,
+      "ocr": 20,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 31,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "levels": {},
+      "grid": {},
+      "contained": {},
+      "reported_rows": 0,
+      "fold": 0,
+      "issuer": "WA1",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "layout": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "hybrid": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      }
+    },
+    "3c9fe870b7e861bba94ce005000240ecda961c580a5892bae660ba49da455c8f": {
+      "pages": 36,
+      "layout": 36,
+      "ocr": 11,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 36,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "levels": {},
+      "grid": {},
+      "contained": {},
+      "reported_rows": 0,
+      "fold": 0,
+      "issuer": "WA1",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "layout": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "hybrid": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      }
+    },
+    "9bed015d006e3c1cbb31c4a9e0c906b1e21882cefe499e13aafa84c27a320ed6": {
+      "pages": 39,
+      "layout": 39,
+      "ocr": 12,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 39,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "levels": {},
+      "grid": {},
+      "contained": {},
+      "reported_rows": 0,
+      "fold": 0,
+      "issuer": "WA1",
+      "engines": {
+        "text": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "layout": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "hybrid": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      }
+    }
+  },
+  "pooled": {
+    "layers": {
+      "page": {
+        "tp": 1,
+        "fp": 140,
+        "fn": 0,
+        "precision": 0.0070921985815602835,
+        "recall": 1.0,
+        "f1": 0.014084507042253521
+      },
+      "table": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "structure": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "cell": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "semantic": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "publication": null
+    },
+    "pages": 176,
+    "layout": 141,
+    "ocr": 69,
+    "candidates": 3,
+    "exact": 3,
+    "rows": 3,
+    "reference": 3,
+    "reported_rows": 0,
+    "levels": {
+      "B": 2,
+      "C": 1
+    },
+    "grid": {
+      "ROW_COMPATIBLE": 3
+    },
+    "contained": {
+      "NOT_REPORTED": 3
+    }
+  },
+  "groups": {
+    "0": {
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 106,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "pages": 106,
+      "layout": 106,
+      "ocr": 43,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "reported_rows": 0,
+      "levels": {},
+      "grid": {},
+      "contained": {}
+    },
+    "1": {
+      "layers": {
+        "page": {
+          "tp": 1,
+          "fp": 33,
+          "fn": 0,
+          "precision": 0.029411764705882353,
+          "recall": 1.0,
+          "f1": 0.05714285714285714
+        },
+        "table": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "structure": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "cell": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "semantic": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "publication": null
+      },
+      "pages": 56,
+      "layout": 34,
+      "ocr": 25,
+      "candidates": 3,
+      "exact": 3,
+      "rows": 3,
+      "reference": 3,
+      "reported_rows": 0,
+      "levels": {
+        "B": 2,
+        "C": 1
+      },
+      "grid": {
+        "ROW_COMPATIBLE": 3
+      },
+      "contained": {
+        "NOT_REPORTED": 3
+      }
+    },
+    "2": {
+      "layers": {
+        "page": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "table": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "structure": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "cell": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "semantic": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "publication": null
+      },
+      "pages": 14,
+      "layout": 1,
+      "ocr": 1,
+      "candidates": 0,
+      "exact": 0,
+      "rows": 0,
+      "reference": 0,
+      "reported_rows": 0,
+      "levels": {},
+      "grid": {},
+      "contained": {}
+    }
+  },
+  "reader": "dec92525439b6efd5bcbea19ed445badd8a032bed4ddcfd441659f2c810543d7",
+  "published": 0,
+  "use": "DEVELOPMENT",
+  "manifest_sha256": "d7424c8f1cf352c42365453690dd99acf701414efa78729dface2a3d148745a1"
+}

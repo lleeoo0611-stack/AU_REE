@@ -18,6 +18,7 @@ from extraction.pipeline import approved_pdf, bind, save
 from extraction.table_engines import (
     ASSET_PATH,
     TableMagic,
+    compare_evidence,
     from_html,
     plumber,
     proposals,
@@ -169,6 +170,8 @@ def compare(
                 candidates = [
                     d for t in grids for d in proposals(t, pages, digest, units, engine=engine)
                 ]
+                baseline = proposals(grid, pages, digest, units, engine="DOCLING")
+                candidates = compare_evidence(baseline, candidates)
                 before = Counter((w.ore.raw, w.grade.raw) for w in original)
                 after = Counter(
                     (w.ore.raw, w.grade.raw)
@@ -179,6 +182,7 @@ def compare(
                 row.update(
                     status="COMPARED",
                     matched=(before & after).total(),
+                    conflicts=sum("ENGINE_READING_CONFLICT" in d.reasons for d in candidates),
                     missing=(before - after).total(),
                     additional=(after - before).total(),
                     candidates=[asdict(x) for x in candidates],

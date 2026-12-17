@@ -415,6 +415,27 @@ def context(
     title = " ".join(c.text for c in clues if c.source in title_sources)
     title += " " + " ".join(c.text for c in classes if c.source == "CLASS_SECTION")
     kind = _kind(title, headers, " ".join(labels), body_flags, variable)
+    # A JORC category with an actual resource class can identify an assemblage
+    # table. Never let this fallback override a reserve, target or alternative.
+    if t and kind == "UNKNOWN":
+        category_columns = [
+            i
+            for i, h in enumerate(t.headers)
+            if re.fullmatch(r"JORC\s*\|\s*(?:category|classification)", h, re.I)
+        ]
+        if len(category_columns) == 1:
+            col = category_columns[0]
+            category_cells = [
+                c
+                for c in t.cells
+                if not c.header
+                and c.col == col
+                and c.end_col == col + 1
+                and re.fullmatch(r"measured|indicated|inferred", c.text.strip(), re.I)
+            ]
+            if category_cells:
+                kind = "MINERAL_RESOURCE"
+                clues.append(Clue("JORC_CLASS", category_cells[0].text, category_cells[0].row, col))
     for clue in clues:
         if (clue.source in title_sources or clue.source == "NOTE") and _CUTOFF.search(clue.text):
             cutoffs.append(clue.text)

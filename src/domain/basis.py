@@ -7,7 +7,13 @@ from unicodedata import normalize
 
 Inclusion = Literal["INCLUDED", "EXCLUDED", "UNSPECIFIED", "CONFLICT"]
 Sample = Literal[
-    "WHOLE_ORE", "HEAVY_MINERAL_FRACTION", "CONCENTRATE", "LEACHABLE", "RECOVERED", "UNKNOWN"
+    "WHOLE_ORE",
+    "TREO_SHARE",
+    "HEAVY_MINERAL_FRACTION",
+    "CONCENTRATE",
+    "LEACHABLE",
+    "RECOVERED",
+    "UNKNOWN",
 ]
 GRADE_MARK = re.compile(r"(?<=\bTREO)\s*([*†‡]+)(?=\s|$|\()", re.I)
 NUMBERED_TOTAL = re.compile(
@@ -126,3 +132,51 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     if sample != "WHOLE_ORE":
         issues.append("MEASUREMENT_BASIS_CONFLICT")
     return GradeBasis(ce, y, sc, sample, definition, tuple(issues))
+
+
+# Parse the complete path. A final "ppm" on its own says nothing about the sample.
+_IN_SITU = re.compile(
+    r"(?:in[ -]situ|whole[ -]ore)(?: grades?)?(?:\s*[-–]\s*(?:magnetic )?rare earth oxides?)?",
+    re.I,
+)
+_OXIDES = {
+    v.casefold(): v
+    for v in (
+        "TREO",
+        "MREO",
+        "NdPr",
+        "La2O3",
+        "CeO2",
+        "Pr6O11",
+        "Nd2O3",
+        "Sm2O3",
+        "Eu2O3",
+        "Gd2O3",
+        "Tb4O7",
+        "Dy2O3",
+        "Ho2O3",
+        "Er2O3",
+        "Tm2O3",
+        "Yb2O3",
+        "Lu2O3",
+        "Y2O3",
+        "Sc2O3",
+    )
+}
+
+
+def oxide_path(header: str) -> tuple[str, Sample] | None:
+    """Only explicit analyte / scale paths. Basket shares retain their denominator."""
+    parts = [_fold(x) for x in header.split("|")]
+    if len(parts) == 3 and _IN_SITU.fullmatch(parts[0]):
+        parts = parts[1:]
+    if len(parts) != 2 or not (oxide := _OXIDES.get(parts[0])):
+        return None
+    scale = parts[1]
+    if re.fullmatch(r"%\s*(?:of\s+)?treo", scale):
+        return oxide, "TREO_SHARE"
+    if re.fullmatch(r"%\s*(?:of\s+)?(?:thm|hm|heavy minerals?)", scale):
+        return oxide, "HEAVY_MINERAL_FRACTION"
+    if scale in {"ppm", "g/t", "%", "wt%"}:
+        return oxide, "WHOLE_ORE"
+    return None

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
 
-from domain.basis import GradeBasis
+from domain.basis import GradeBasis, Sample, oxide_path
 from domain.checks import component_conflicts, mass_balance
 from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
@@ -29,6 +29,12 @@ class Report:
 
 
 @dataclass(frozen=True)
+class OxideCell(Report):
+    oxide: str
+    denominator: Sample
+
+
+@dataclass(frozen=True)
 class Disclosure:
     candidate_id: str
     page: int
@@ -41,6 +47,7 @@ class Disclosure:
     ore: Measurement | None
     treo: Measurement | None
     components: tuple[Report, ...]
+    oxide_cells: tuple[OxideCell, ...]
     reports: tuple[Report, ...]
     reported_raw: str | None
     reported_kt: Decimal | None
@@ -104,6 +111,21 @@ def _reports(t: Table, w: Witness, problems: list[str]) -> list[Report]:
                 )
             )
     return reports
+
+
+def _oxides(t: Table, w: Witness) -> list[OxideCell]:
+    cells = []
+    paths = header_paths(t)
+    for c in t.cells:
+        if c.header or (c.row, c.end_row, c.end_col) != (w.row, w.row + 1, c.col + 1):
+            continue
+        path = oxide_path(paths[c.col])
+        if path is None:
+            continue
+        units = source_units(paths[c.col], c.text)
+        unit = next(iter(units)) if len(units) == 1 else None
+        cells.append(OxideCell(t.headers[c.col], c.text, unit, c.col, w.engine, *path))
+    return cells
 
 
 def _components(
@@ -172,6 +194,7 @@ def disclosures(
         basis = grade_basis(w, t, d.context)
         problems = [*d.reasons, *basis.issues]
         components: list[Report] = []
+        oxides: list[OxideCell] = []
         reports = []
         complete = False
         for v in cells:
@@ -181,6 +204,7 @@ def disclosures(
                 if roles.count("tonnage_mt") == roles.count("treo_ppm") == 1:
                     complete = True
                 reports.extend(_reports(grid, v, problems))
+                oxides.extend(_oxides(grid, v))
                 components.extend(_components(grid, v, d, units, problems))
             elif (
                 v.engine == "POPPLER"
@@ -248,6 +272,7 @@ def disclosures(
                 d.ore,
                 d.treo,
                 tuple(components),
+                tuple(oxides),
                 tuple(reports),
                 reports[0].raw if reports else None,
                 reported,

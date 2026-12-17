@@ -188,3 +188,64 @@ def test_non_total_columns_cannot_bypass_shared_consistency_checks(header, reaso
     )
     assert r.level == "D" and reason in r.reasons and r.reported_kt == Decimal("0.5")
     assert r.components[0].raw == "900" and r.components[0].unit == "ppm"
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_nested_in_situ_column_is_distinct_from_hm_and_proportions(reverse):
+    from extraction.llm_mapper import grid_record
+    from extraction.source_rows import literal_values
+
+    parent = "In-situ grades - Rare Earth Oxides | "
+    fields = [
+        ("JORC | Category", "Inferred"),
+        ("Tonnes | Mt", "15"),
+        ("TREO | % of HM", "3.8"),
+        (parent + "Nd₂O₃ | % TREO", "22%"),
+        (parent + "Nd₂O₃ | ppm", "110"),
+        (parent + "TREO | ppm", "500"),
+    ]
+    if reverse:
+        fields.reverse()
+    h, row = zip(*fields, strict=True)
+    t = table(h, [row], title="Rare earth assemblage at 2% cut-off")
+    [r] = inspect(t)
+    assert r.level == "B" and r.treo.normalized_value == 500
+    assert r.basis.sample == "WHOLE_ORE"
+    assert {(c.oxide, c.denominator, c.raw) for c in r.oxide_cells} == {
+        ("Nd2O3", "TREO_SHARE", "22%"),
+        ("Nd2O3", "WHOLE_ORE", "110"),
+        ("TREO", "HEAVY_MINERAL_FRACTION", "3.8"),
+        ("TREO", "WHOLE_ORE", "500"),
+    }
+    cells, _ = grid_record(t, 1, "TREO")
+    assert {f.field: f.value for f in literal_values(cells, "TREO")} == {
+        "tonnage_mt": "15",
+        "treo_ppm": "500",
+    }
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        "Concentrate",
+        "In-situ grades - leachable",
+        "Recovered",
+        "HM",
+        "In-Situ Grades - excluding CeO2",
+    ],
+)
+def test_parent_qualifiers_cannot_be_dropped_to_infer_whole_ore(group):
+    from domain.headers import grid_field
+
+    assert grid_field(group + " | TREO | ppm", "TREO") is None
+
+
+def test_jorc_category_alone_is_not_evidence_of_resource_kind():
+    [d] = read(
+        table(
+            ("JORC | Category", "Tonnes | Mt", "TREO | ppm"),
+            [("Total", "7", "600")],
+            title="Inventory",
+        )
+    )
+    assert d.status != "READING"

@@ -80,3 +80,21 @@ def test_variant_rejects_payload_changes_and_other_regions(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="Corrupt"):
         _read(path, "xyz")
+
+
+def test_shifted_header_must_not_receive_independent_credit_even_when_number_exists():
+    from extraction.table_engines import compare_evidence
+
+    text = ["", "Mineral Resource\nMeasured 10 500 30"]
+    t = from_html(HTML, 2, BOX, "doc", [])
+    counts = proposals(t, text, "c" * 64, UNITS, engine="DOCLING")
+    pp = from_html(HTML.replace("500", "30"), 2, BOX, "pp", [])
+    shifted = proposals(pp, text, "c" * 64, UNITS)
+    [disputed] = compare_evidence(counts, shifted)
+    assert disputed.level == "D" and "ENGINE_READING_CONFLICT" in disputed.reasons
+    assert disputed.treo.raw_value == "30" and not disputed.publishable
+    [unknown] = compare_evidence([], shifted)
+    assert unknown.level == "C" and "UNCONFIRMED_ENGINE_READING" in unknown.reasons
+    [unambiguous] = compare_evidence(counts, counts)
+    assert unambiguous.level == "B" and not unambiguous.publishable
+    assert all(x.level == "C" for x in compare_evidence(counts, counts * 2))

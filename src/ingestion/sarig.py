@@ -14,6 +14,8 @@ import httpx
 from .gis_client import catalog
 
 ENDPOINT = "https://data.sa.gov.au/data/api/3/action/package_search"
+CATALOGUE = "https://catalog.sarig.sa.gov.au/api/3/action/package_search"
+PAGE_SIZE = 50
 AGENCY = "department-for-energy-and-mining"
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -28,6 +30,73 @@ class Record:
     links: tuple[str, ...]
     source: str
     name: str | None = None
+    record_no: str | None = None
+    tenements: tuple[str, ...] = ()
+    publication_date: str | None = None
+
+
+@dataclass(frozen=True)
+class SearchPage:
+    term: str
+    start: int
+    count: int
+    next_start: int | None
+
+
+def _parameters(term: str, start: int) -> dict[str, str]:
+    if (
+        not isinstance(term, str)
+        or not re.fullmatch(r"[\w][\w /.-]{0,99}", term)
+        or type(start) is not int
+        or start < 0
+    ):
+        raise ValueError("Expected a literal catalogue term and nonnegative offset")
+    return dict(q=f'"{term}"', sort="name asc", start=str(start), rows=str(PAGE_SIZE))
+
+
+def _catalogue(data: bytes) -> tuple[list[Record], SearchPage]:
+    envelope = json.loads(data)
+    start, term = envelope["start"], envelope["term"]
+    _parameters(term, start)
+    doc = json.loads(envelope["response"])
+    if doc.get("success") is not True:
+        raise ValueError("SARIG service error")
+    count = doc["result"]["count"]
+    results = doc["result"]["results"]
+    if type(count) is not int or start > count or len(results) != min(count - start, PAGE_SIZE):
+        raise ValueError("Invalid catalogue window")
+    items = []
+    for e in results:
+        titles = e.get("tenement", [])
+        if (
+            e.get("private") is not False
+            or e.get("state") != "active"
+            or (e.get("organization") or {}).get("name") != AGENCY
+            or not isinstance(titles, list)
+            or any(not isinstance(t, str) or not t.strip() for t in titles)
+        ):
+            raise ValueError("Unconfirmed public SARIG record")
+        items.append(
+            Record(
+                e["id"],
+                e["title"],
+                e.get("abstract") or e.get("notes") or "",
+                e.get("metadata_modified"),
+                e.get("license_url"),
+                tuple(
+                    r["url"]
+                    for r in e.get("resources", [])
+                    if (r.get("url") or "").startswith("https://")
+                ),
+                "SARIG_CKAN",
+                e["name"],
+                e.get("record_no"),
+                tuple(titles),
+                e.get("publication_date") or None,
+            )
+        )
+    end = start + len(results)
+    return items, SearchPage(term, start, count, end if end < count else None)
 
 
 def _iso(data: bytes) -> list[Record]:
@@ -75,36 +144,46 @@ def _iso(data: bytes) -> list[Record]:
     return found
 
 
-def records(data: bytes) -> list[Record]:
+def _decode(data: bytes) -> tuple[list[Record], SearchPage | None]:
+    page = None
     if not data or len(data) > MAX_BYTES:
         raise ValueError("Invalid catalogue size")
     if data.lstrip().startswith(b"{"):
         raw = json.loads(data)
-        if raw.get("success") is not True:
-            raise ValueError("Catalogue error")
-        result = raw["result"]
-        entries = result["results"]
-        if len(entries) != result["count"]:
-            raise ValueError("Partial catalogue")
-        items = [
-            Record(
-                e["id"],
-                e["title"],
-                e.get("notes") or "",
-                e.get("metadata_modified"),
-                e.get("license_url"),
-                tuple(r["url"] for r in e["resources"] if r.get("url", "").startswith("https://")),
-                "DATA_SA",
-                e["name"],
-            )
-            for e in entries
-            if (e.get("organization") or {}).get("name") == AGENCY
-        ]
+        if raw.get("endpoint") == CATALOGUE:
+            items, page = _catalogue(data)
+        else:
+            if raw.get("success") is not True:
+                raise ValueError("Catalogue error")
+            result = raw["result"]
+            entries = result["results"]
+            if len(entries) != result["count"]:
+                raise ValueError("Partial catalogue")
+            items = [
+                Record(
+                    e["id"],
+                    e["title"],
+                    e.get("notes") or "",
+                    e.get("metadata_modified"),
+                    e.get("license_url"),
+                    tuple(
+                        r["url"] for r in e["resources"] if r.get("url", "").startswith("https://")
+                    ),
+                    "DATA_SA",
+                    e["name"],
+                )
+                for e in entries
+                if (e.get("organization") or {}).get("name") == AGENCY
+            ]
     else:
         items = _iso(data)
     if len({r.id for r in items}) != len(items) or any(not r.id or not r.title for r in items):
         raise ValueError("Duplicate or missing catalogue identity")
-    return items
+    return items, page
+
+
+def records(data: bytes) -> list[Record]:
+    return _decode(data)[0]
 
 
 def title_service(r: Record) -> str | None:
@@ -134,9 +213,13 @@ def _store(directory: Path, data: bytes) -> str:
     return digest
 
 
-def search(client: httpx.Client, directory: Path) -> str:
+def _request(client: httpx.Client, url: str, params: dict[str, str]) -> bytes:
     with client.stream(
-        "GET", ENDPOINT, params={"q": "sarig", "rows": "100"}, follow_redirects=False
+        "GET",
+        url,
+        params=params,
+        headers={"User-Agent": "AU-REE/1.0 (research metadata discovery)"},
+        follow_redirects=False,
     ) as response:
         response.raise_for_status()
         body = bytearray()
@@ -144,16 +227,30 @@ def search(client: httpx.Client, directory: Path) -> str:
             if len(body) + len(chunk) > MAX_BYTES:
                 raise ValueError("Catalogue too large")
             body.extend(chunk)
-    return _store(directory, bytes(body))
+    return bytes(body)
 
 
-def replay(directory: Path, digest: str) -> list[Record]:
+def search(client: httpx.Client, directory: Path) -> str:
+    return _store(directory, _request(client, ENDPOINT, {"q": "sarig", "rows": "100"}))
+
+
+def catalogue_search(client: httpx.Client, directory: Path, term: str, start: int = 0) -> str:
+    response = _request(client, CATALOGUE, _parameters(term, start))
+    envelope = dict(endpoint=CATALOGUE, term=term, start=start, response=response.decode("utf-8"))
+    return _store(directory, json.dumps(envelope, ensure_ascii=False, sort_keys=True).encode())
+
+
+def _load(directory: Path, digest: str) -> tuple[list[Record], SearchPage | None]:
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("Invalid digest")
     data = (directory / digest).read_bytes()
     if sha256(data).hexdigest() != digest:
         raise ValueError("Catalogue digest mismatch")
-    return records(data)
+    return _decode(data)
+
+
+def replay(directory: Path, digest: str) -> list[Record]:
+    return _load(directory, digest)[0]
 
 
 def main(argv: list[str]) -> None:
@@ -161,27 +258,39 @@ def main(argv: list[str]) -> None:
     options = p.add_mutually_exclusive_group(required=True)
     options.add_argument("--sha256")
     options.add_argument("--import-file", type=Path)
-    options.add_argument("--mode", choices=["live"], help="Query Data.SA once")
+    options.add_argument(
+        "--mode", choices=["live"], help="Query Data.SA or search the SARIG Catalogue with --term"
+    )
     p.add_argument("--directory", type=Path, required=True)
-    p.add_argument("--query", default="")
+    p.add_argument("--query", default="", help="Local text filter")
+    p.add_argument("--term", help="Live SARIG CKAN phrase search, one page at a time")
+    p.add_argument("--start", type=int, default=0)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
     if args.output.exists():
         raise FileExistsError(args.output)
+    if (args.term is not None and not args.mode) or (args.start and not args.term):
+        p.error("--term needs --mode live, --start needs --term")
     if args.mode:
         with httpx.Client(timeout=30) as client:
-            digest = search(client, args.directory)
+            digest = (
+                catalogue_search(client, args.directory, args.term, args.start)
+                if args.term is not None
+                else search(client, args.directory)
+            )
     elif args.import_file:
         digest = _store(args.directory, args.import_file.read_bytes())
     else:
         digest = args.sha256
-    rows = replay(args.directory, digest)
+    rows, page = _load(args.directory, digest)
     matches = [
         dict(asdict(r), sa_wfs=title_service(r))
         for r in rows
         if args.query.casefold() in (r.title + " " + r.abstract).casefold()
     ]
     result = dict(sha256=digest, discovery_only=True, query=args.query, matches=matches)
+    if page:
+        result["page"] = asdict(page)
     with args.output.open("x", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
     print(json.dumps(dict(source=digest, records=len(rows), matches=len(matches), published=0)))

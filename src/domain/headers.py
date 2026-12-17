@@ -2,7 +2,7 @@ import re
 from typing import Literal
 from unicodedata import normalize
 
-from .basis import GRADE_MARK, NUMBERED_TOTAL
+from .basis import GRADE_MARK, NUMBERED_TOTAL, oxide_path
 from .checks import treo_columns
 
 FieldName = Literal[
@@ -73,6 +73,11 @@ def header_field(header: str, basis: str) -> FieldName | None:
 
 def grid_field(header: str, basis: str) -> FieldName | None:
     """Candidate only. A marked grade still needs the matching local definition."""
+    if (path := oxide_path(header)) is not None:
+        oxide, denominator = path
+        if denominator != "WHOLE_ORE":
+            return None
+        return header_field(oxide, basis)
     if NUMBERED_TOTAL.fullmatch(header):
         return "treo_ppm"
     text = re.sub(r"\bgrades?\b", "", GRADE_MARK.sub("", header), flags=re.I)
