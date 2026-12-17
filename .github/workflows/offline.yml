@@ -7,12 +7,9 @@ permissions:
   contents: read
 jobs:
   test:
+    name: test (3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,9 +17,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.9"
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
       - name: Prepare locked dependencies
-        run: uv sync --locked --python "${{ matrix.python }}"
+        run: uv sync --locked
       - name: Offline checks
         env:
           UV_OFFLINE: "1"

@@ -16,7 +16,6 @@ from extraction.document_layout import LayoutReader
 from extraction.pipeline import approved_pdf, save
 from extraction.resource_tables import locate
 from extraction.table_regions import recover
-from extraction.table_semantics import interpret
 from ingestion.documents import poppler
 from ingestion.intake import read_json
 from ingestion.local_importer import Rights
@@ -179,6 +178,31 @@ def pool(items):
     )
 
 
+def reader_counts(reference, proposed, levels):
+    """Whole-row matches and the subset with A/B evidence are distinct measurements."""
+    truth = Counter(reference)
+    strong = Counter(r for r, level in zip(proposed, levels, strict=True) if level in {"A", "B"})
+    exact = (truth & Counter(proposed)).total()
+    return dict(
+        reference=len(reference),
+        proposed=len(proposed),
+        exact=exact,
+        exact_ab=(truth & strong).total(),
+        positive=int(bool(reference)),
+        complete=int(bool(reference) and len(reference) == exact == len(proposed)),
+        alarm=int(not reference and bool(proposed)),
+    )
+
+
+def reader_totals(documents):
+    """Pool disjoint documents without averaging percentages or treating controls as hits."""
+    totals = defaultdict(Counter)
+    for doc in documents.values():
+        for name, counts in doc["reader_counts"].items():
+            totals[name].update(counts)
+    return {name: dict(counts) for name, counts in totals.items()}
+
+
 def execute(args):
     source = GENERALIZATION if args.regression else SET
     dataset = read_json(source)
@@ -211,16 +235,6 @@ def execute(args):
         if args.stage != "all":
             continue
         words = reader.candidate_words(result)
-        decisions, checks = evaluate_rows(result.recovery, pages, units, native, words)
-        selected = [g for g, d in zip(checks, decisions, strict=True) if d.status == "READING"]
-        rows = prediction(data, digest, decisions)
-        doc = measure(case, result, rows, selected)
-        if args.diagnostics:
-            args.diagnostics.mkdir(parents=True, exist_ok=True)
-            save(
-                args.diagnostics / (digest + ".json"),
-                json.loads(json.dumps([asdict(d) for d in checks], default=str)),
-            )
         # Ablate only inputs. Keep identical ground truth and count abstentions.
         layouts = {k: v for k in result.pages if (v := reader.cache.page(digest, k).page)}
         options = {
@@ -230,15 +244,26 @@ def execute(args):
         }
         engines = {}
         variants = {}
+        counts = {}
         reference = [Reading(digest, *r) for r in case["reference"]]
+        target_pages = {r.page for r in reference}
         for name, inventory in options.items():
-            pred = (
-                rows
-                if name == "hybrid"
-                else prediction(data, digest, interpret(inventory, pages, units, native=native))
+            decisions, checks = evaluate_rows(
+                inventory, pages, units, native, words if name == "hybrid" else {}
             )
+            grades = [g for g, d in zip(checks, decisions, strict=True) if d.status == "READING"]
+            pred = prediction(data, digest, decisions)
+            if name == "hybrid":
+                doc = measure(case, result, pred, grades)
+                if args.diagnostics:
+                    args.diagnostics.mkdir(parents=True, exist_ok=True)
+                    save(
+                        args.diagnostics / (digest + ".json"),
+                        json.loads(json.dumps([asdict(d) for d in checks], default=str)),
+                    )
             variants[name] = [Reading(digest, *r) for r in pred]
             engines[name] = assess([identity(case)], reference, variants[name])["overall"]
+            counts[name] = reader_counts(reference, variants[name], [g.level for g in grades])
         changes = {
             "layout": reader_delta(reference, variants["text"], variants["layout"]),
             "ocr": reader_delta(reference, variants["layout"], variants["hybrid"]),
@@ -247,7 +272,13 @@ def execute(args):
             doc,
             fold=allocation[digest],
             issuer=case["issuer"],
+            cohort=case["cohort"],
             engines=engines,
+            reader_counts=counts,
+            ocr_reference_pages=sum(
+                bool(trace.ocr_reasons) and page in target_pages
+                for page, trace in result.pages.items()
+            ),
             row_changes=changes,
         )
     if args.stage == "all":
@@ -268,6 +299,9 @@ def summarize(documents):
     for d in documents.values():
         by_fold[str(d["fold"])].append(d)
     changes = {}
+    if any("reader_counts" in d for d in documents.values()):
+        changes["reader_counts"] = reader_totals(documents)
+        changes["ocr_reference_pages"] = sum(d["ocr_reference_pages"] for d in documents.values())
     if any("row_changes" in d for d in documents.values()):
         changes["row_changes"] = {
             engine: {

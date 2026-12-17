@@ -147,3 +147,41 @@ def test_engine_gains_keep_regressions_and_duplicates_visible():
     )
     assert reader_delta([], [], [b]) == dict(gained=0, lost=0, extra_added=1, extra_removed=0)
     assert reader_delta([a], [a], [a]) == dict(gained=0, lost=0, extra_added=0, extra_removed=0)
+
+
+def test_reader_comparison_distinguishes_exact_rows_from_stronger_evidence():
+    from evaluation.vertify_disclosures import reader_counts
+    from validation.transfer import Reading
+
+    a = Reading("1" * 64, 1, 5, "MEASURED", "a" * 64, "b" * 64)
+    b = Reading("1" * 64, 1, 7, "INFERRED", "c" * 64, "d" * 64)
+    result = reader_counts([a, b], [a, a, b], ["B", "B", "C"])
+    assert (result["exact"], result["proposed"], result["reference"]) == (2, 3, 2)
+    assert result["exact_ab"] == 1
+    assert result["complete"] == 0
+    assert reader_counts([a, b], [b, a], ["B", "A"])["complete"] == 1
+    with pytest.raises(ValueError):
+        reader_counts([a], [a], [])
+
+
+def test_reader_controls_are_not_successful_positive_documents():
+    from evaluation.vertify_disclosures import reader_counts
+    from validation.transfer import Reading
+
+    a = Reading("1" * 64, 1, 5, "MEASURED", "a" * 64, "b" * 64)
+    empty = reader_counts([], [], [])
+    false_alarm = reader_counts([], [a], ["A"])
+    assert empty["positive"] == empty["complete"] == empty["alarm"] == 0
+    assert false_alarm["positive"] == false_alarm["exact_ab"] == 0
+    assert false_alarm["alarm"] == 1
+    assert reader_counts([a], [], [])["positive"] == 1
+
+
+def test_pooled_reader_counts_keep_all_documents_and_false_alarms():
+    from evaluation.vertify_disclosures import reader_totals
+
+    docs = {
+        "a": {"reader_counts": {"layout": {"reference": 5, "exact": 3, "alarm": 0}}},
+        "b": {"reader_counts": {"layout": {"reference": 0, "exact": 0, "alarm": 1}}},
+    }
+    assert reader_totals(docs) == {"layout": {"reference": 5, "exact": 3, "alarm": 1}}

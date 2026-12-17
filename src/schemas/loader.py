@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypeVar
 
 import yaml
 from pydantic import ValidationError
@@ -57,10 +56,7 @@ def _read_node(loader: yaml.SafeLoader, node: Node, path: str, seen: set[Node]) 
     raise ValueError(f"{path}: unsupported YAML tag")
 
 
-T = TypeVar("T", bound=Versioned)
-
-
-def _load(file: Path, model: type[T]) -> T:
+def _load[T: Versioned](file: Path, model: type[T]) -> T:
     try:
         loader = yaml.SafeLoader(file.read_text(encoding="utf-8"))
         try:
