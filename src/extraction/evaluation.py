@@ -59,11 +59,18 @@ _GRADE = re.compile(r"\b(?:TREO|MREO|ppm)\b", re.I)
 def key_page(page: Page, words: tuple[Word, ...] = ()) -> bool:
     """High-recall candidate screen. Never use the reference labels or fixed page numbers."""
     source = " ".join([page.text, *(w.text for w in words if w.confidence >= 0.6)])
-    text = " ".join(source.split())
-    return bool(
+    return (
         page.section in (3, 4)
         or any(t.section in (3, 4) for t in page.tables)
-        or (
+        or resource_text(source)
+    )
+
+
+def resource_text(source: str) -> bool:
+    """Same high-recall text signals before or after conversion."""
+    text = " ".join(source.split())
+    return bool(
+        (
             _RESOURCE.search(text)
             and (_AMOUNT.search(text) or re.search(r"\d\s*%|resource estimate|\bMRE\b", text, re.I))
         )

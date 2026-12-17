@@ -13,7 +13,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid5
 
 from pydantic import TypeAdapter
@@ -21,6 +21,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from contracts.snapshot import config
+from extraction.document_layout import LayoutReader
 from extraction.native_resources import scan
 from extraction.pipeline import approved_pdf
 from extraction.resource_tables import TableRow, locate
@@ -138,12 +139,24 @@ def _flag(queue: ReviewQueue, digest: str, page: int, line: int, code: str, raw:
     )
 
 
-def _document(
-    data: bytes, digest: str, events: list[Event], units: UnitNormalizer, queue: ReviewQueue
-) -> tuple[list[str], list[TableRow], dict[int, str], list[dict[str, Any]]]:
+def _source(registry: Registry, digest: str, events: list[Event]) -> bytes:
+    first = events[0].occurrence_id
+    if first is None:
+        raise PermissionError("Unregistered source")
+    return approved_pdf(registry.raw, digest, registry.get(first).publication.rights, digest)
+
+
+def _text(data: bytes, events: list[Event]) -> list[str]:
     pages = poppler(data)
     if any(len(pages) != event.pages for event in events):
         raise ValueError("Page count mismatch")
+    return pages
+
+
+def _document(
+    data: bytes, digest: str, events: list[Event], units: UnitNormalizer, queue: ReviewQueue
+) -> tuple[list[str], list[TableRow], dict[int, str], list[dict[str, Any]]]:
+    pages = _text(data, events)
     discovery = locate(pages, units)
     try:
         native = native_pages(data, {row.page for row in discovery.rows}) if discovery.rows else {}
@@ -329,9 +342,18 @@ def _project_lookup(
     return lead
 
 
-def analyze(root: Path, report_path: Path, rights: Path, output: Path, catalog: Path) -> None:
+def analyze(
+    root: Path,
+    report_path: Path,
+    rights: Path,
+    output: Path | None,
+    catalog: Path,
+    *,
+    layout: LayoutReader | None = None,
+    prepare: Literal["layout", "ocr"] | None = None,
+) -> None:
     """Read only registered occurrences and issue research diagnostics. Never publish."""
-    if output.exists():
+    if output is not None and output.exists():
         raise FileExistsError(output)
     if not (root / "intake.sqlite").is_file():
         raise ValueError("Coverage ledger missing")
@@ -342,18 +364,49 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path, catalog: 
     if not isinstance(report, dict):
         raise ValueError("Expected coverage report")
     groups = _inputs(report, rights, registry, catalog)
+    if prepare:
+        if not layout or output is not None:
+            raise ValueError("Preparation is cache-only")
+        for digest, events in sorted(groups.items()):
+            data = _source(registry, digest, events)
+            pages = _text(data, events)
+            rows = locate(pages, UnitNormalizer(config().domain)).rows
+            layout.analyze(data, digest, pages, rows, stage=prepare)
+        print(json.dumps(dict(prepared=prepare, documents=len(groups), published=0)))
+        return
+    if output is None:
+        raise ValueError("Missing research output")
     roster, _ = baseline()
     match = scanner(roster)
     queue = ReviewQueue(root / "review/review_queue.json")
     units = UnitNormalizer(config().domain)
     project_docs: dict[str, set[str]] = defaultdict(set)
     documents = []
+    recovered: dict[str, Any] = {}
     evidence: dict[str, dict[str, Any]] = {}
     for digest, events in sorted(groups.items()):
-        first = events[0].occurrence_id
-        assert first
-        data = approved_pdf(registry.raw, digest, registry.get(first).publication.rights, digest)
+        data = _source(registry, digest, events)
         pages, rows, native, rejected = _document(data, digest, events, units, queue)
+        if layout is not None:
+            result = layout.analyze(data, digest, pages, rows)
+            recovered[digest] = asdict(result)
+            for issue in result.recovery.issues:
+                code = issue.code
+                key = f"layout:{issue.page}:{issue.ref}:{issue.row}:{code}"
+                doc = content_id(digest)
+                queue.append(
+                    Review(
+                        review_id=uuid5(doc, key),
+                        document_id=doc,
+                        source_hash=digest,
+                        page_number=issue.page,
+                        field_name="table_region",
+                        original_value=None,
+                        error_code=code,
+                        review_reason=key,
+                    ),
+                    expected=0,
+                )
         symbols = {e.uid.split("/")[1] for e in events}
         ids = {pid for symbol in symbols for pid in match(symbol, pages)}
         for pid in ids:
@@ -390,6 +443,18 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path, catalog: 
         (path / "resource_rows.json").write_text(
             json.dumps(evidence, default=str, sort_keys=True) + "\n"
         )
+        if layout is not None:
+            (path / "layout_candidates.json").write_text(
+                json.dumps(recovered, sort_keys=True, allow_nan=False) + "\n"
+            )
+            metrics["layout"] = dict(
+                selected_pages=sum(len(d["pages"]) for d in recovered.values()),
+                candidates=sum(len(d["recovery"]["candidates"]) for d in recovered.values()),
+                verified_spans=sum(d["recovery"]["verified_spans"] for d in recovered.values()),
+                issues=Counter(
+                    i["code"] for d in recovered.values() for i in d["recovery"]["issues"]
+                ),
+            )
         metrics["files"] = {
             p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(path.iterdir())
         }
@@ -402,7 +467,33 @@ def analyze(root: Path, report_path: Path, rights: Path, output: Path, catalog: 
 
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="au-ree tables", description=__doc__)
-    for key in ("root", "report", "rights", "output", "catalog"):
+    operation = parser.add_mutually_exclusive_group(required=True)
+    operation.add_argument("--output", type=Path)
+    operation.add_argument(
+        "--prepare", choices=["layout", "ocr"], help="Prepare only this part of the page cache"
+    )
+    for key in ("root", "report", "rights", "catalog"):
         parser.add_argument("--" + key, required=True, type=Path)
+    parser.add_argument(
+        "--layout-cache", type=Path, help="Opt in to structural recovery from a private page cache"
+    )
+    parser.add_argument(
+        "--layout-assets",
+        type=Path,
+        help="Fill missing pages locally with verified Docling/Paddle weights",
+    )
     args = parser.parse_args(argv)
-    analyze(args.root, args.report, args.rights, args.output, args.catalog)
+    if args.prepare and not args.layout_assets:
+        parser.error("--prepare requires --layout-assets")
+    if args.layout_assets and not args.layout_cache:
+        parser.error("--layout-assets requires --layout-cache")
+    layout = LayoutReader(args.layout_cache, args.layout_assets) if args.layout_cache else None
+    analyze(
+        args.root,
+        args.report,
+        args.rights,
+        args.output,
+        args.catalog,
+        layout=layout,
+        prepare=args.prepare,
+    )

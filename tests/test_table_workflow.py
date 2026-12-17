@@ -342,3 +342,82 @@ def test_unattributed_readings_are_quarantined_even_with_good_arithmetic(tmp_pat
     assert summary["corroborated_mass_details"] == 1
     assert summary["without_unique_project"] == 2
     assert summary["corroborated_mass_project_leads"] == summary["published"] == 0
+
+
+def test_opt_in_recovery_is_read_only_and_keeps_existing_results(tmp_path, monkeypatch):
+    from extraction.document_layout import LayoutCache
+
+    args = setup(tmp_path, monkeypatch)
+    main([*args, str(tmp_path / "baseline")])
+    cache = tmp_path / "cache"
+    target = tmp_path / "hybrid"
+    with pytest.raises(FileNotFoundError):
+        main([*args, str(target), "--layout-cache", str(cache)])
+    assert not target.exists()
+    digest = sha256((tmp_path / "event.pdf").read_bytes()).hexdigest()
+    doc = {
+        "origin": {"binary_hash": int(digest[-16:], 16)},
+        "pages": {"1": {"page_no": 1, "size": {"width": 400, "height": 400}}},
+        "texts": [],
+        "tables": [],
+        "pictures": [],
+        "au_ree_grade": "poor",
+    }
+    store = LayoutCache(cache)
+    store.save_page(digest, 1, doc, ())
+    with pytest.raises(FileNotFoundError):
+        main([*args, str(target), "--layout-cache", str(cache)])
+    store.save_words(digest, 1, store.page(digest, 1).checksum, ())
+    main([*args, str(target), "--layout-cache", str(cache)])
+    result = json.loads((target / "layout_candidates.json").read_bytes())[digest]
+    assert not result["recovery"]["publishable"]
+    assert len(result["recovery"]["candidates"]) == 2
+    assert result["pages"]["1"]["ocr_reasons"]
+    assert (target / "resource_rows.json").read_bytes() == (
+        tmp_path / "baseline/resource_rows.json"
+    ).read_bytes()
+    assert not list(tmp_path.rglob("*.gpkg"))
+
+
+def test_separate_layout_ocr_workers_then_replay_without_assets(tmp_path, monkeypatch):
+    from extraction import document_layout
+
+    calls = []
+
+    class Parser:
+        def __init__(self, assets):
+            calls.append("docling")
+
+        def convert(self, data, page_range):
+            return {
+                "origin": {"binary_hash": int(sha256(data).hexdigest()[-16:], 16)},
+                "pages": {"1": {"page_no": 1, "size": {"width": 400, "height": 400}}},
+                "texts": [],
+                "tables": [],
+                "pictures": [],
+            }
+
+    class OCR:
+        def __init__(self, assets):
+            calls.append("paddle")
+
+        def read(self, data, n):
+            return []
+
+    monkeypatch.setattr(document_layout, "DoclingParser", Parser)
+    monkeypatch.setattr(document_layout, "PaddleReader", OCR)
+    monkeypatch.setattr(document_layout, "include_images", lambda data, pages: pages)
+    base = setup(tmp_path, monkeypatch)[:-1] + ["--layout-cache", str(tmp_path / "cache")]
+    prepare = [*base, "--layout-assets", str(tmp_path / "assets"), "--prepare"]
+    with pytest.raises(FileNotFoundError):
+        main([*prepare, "ocr"])
+    main([*prepare, "layout"])
+    assert calls == ["docling"]
+    main([*prepare, "ocr"])
+    assert calls == ["docling", "paddle"]
+    main([*base, "--output", str(tmp_path / "final")])
+    assert calls == ["docling", "paddle"]
+    assert not list(tmp_path.rglob("*.gpkg"))
+    assert (tmp_path / "final/layout_candidates.json").exists()
+    assert len(list(tmp_path.rglob("*.layout.json"))) == 1
+    assert len(list(tmp_path.rglob("*.words.json"))) == 1

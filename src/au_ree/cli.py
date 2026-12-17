@@ -7,17 +7,6 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import UUID
 
-from contracts.snapshot import Snapshot, validate
-from extraction import extract_resource
-from gis import pilot
-from gis.coverage import verified
-from ingestion import intake
-from ingestion.registry import Registry
-from storage.approval import approved_copy
-from storage.repository import Repository
-
-from .pipeline import parse, run_pipeline
-
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
@@ -29,6 +18,18 @@ def main(argv: list[str] | None = None) -> None:
         from .coverage import main as coverage
 
         return coverage(argv[1:])
+    # Local document workers do not need the GIS or publication backends.
+    from contracts.snapshot import Snapshot, validate
+    from extraction import extract_resource
+    from gis import pilot
+    from gis.coverage import verified
+    from ingestion import intake
+    from ingestion.registry import Registry
+    from storage.approval import approved_copy
+    from storage.repository import Repository
+
+    from .pipeline import parse, run_pipeline
+
     if argv[:1] == ["ingest"]:
         return intake.main(argv[1:])
     if argv[:1] == ["extract"]:

@@ -47,6 +47,10 @@ def verify_assets(root: Path, engine: Literal["docling", "paddle"]) -> None:
                     raise ValueError(f"Model checksum mismatch: {relative}")
 
 
+class IncompleteLayout(RuntimeError):
+    """The engine ran but returned only part of the requested document."""
+
+
 class DoclingParser:
     def __init__(self, root: Path, threads: int = 1) -> None:
         verify_assets(root, "docling")
@@ -75,8 +79,11 @@ class DoclingParser:
         kwargs = {"page_range": page_range} if page_range else {}
         result = self.converter.convert(source, raises_on_error=False, **kwargs)
         if result.status.value != "success" or result.errors:
-            raise RuntimeError(f"Docling conversion incomplete: {result.status}")
-        return dict(result.document.export_to_dict())
+            raise IncompleteLayout(f"Docling conversion incomplete: {result.status}")
+        export = dict(result.document.export_to_dict())
+        if page_range is not None and page_range[0] == page_range[1]:
+            export["au_ree_grade"] = result.confidence.low_grade.value
+        return export
 
 
 class PaddleReader:

@@ -6,7 +6,7 @@
 
 ## 研究文件取得、引用追蹤與專案缺口（2026-12-17）
 
-P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tree/87efe739f3499c64ffe6f6425976c21c4ddf05e2/tests/evaluation)。P5.3 是全文資源表候選抽取及交叉核對，P5.4 是跨專案留出評測。後兩項只用於研究。未新增正式資源量或排名。
+P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tree/87efe739f3499c64ffe6f6425976c21c4ddf05e2/tests/evaluation)。P5.3 是全文資源表候選抽取及交叉核對，P5.4 是跨專案留出評測，P5.5 是混合版面候選回歸。三者只用於研究。未新增正式資源量或排名。
 
 ### P5.1　逐案缺口
 
@@ -65,6 +65,40 @@ P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tr
 有候選的參考頁 7／13。噸位與 TREO 各為 51 TP、8 FP、110 FN。正樣本專案平均 F1 為 38.23%。依序移除一份報告再算整體 F1 的範圍為 39.11%～58.97%，不涉及重新訓練。Rocha da Rocha 單案佔 107／161 列。Longonjo 與 Colossus 的並排正文和合併分類完全漏抽。8 筆多餘提案中 4 筆為同業比較，4 筆將 Total 與明細分類混淆。
 
 本次未達 KPI-02～04 的 95% 目標，亦不能推論 KPI-05 全域零換算錯誤。後加的分類與比較表警示只用於試點的風險隔離，未回改留出分數。此測試集下次僅可作為回歸資料。下一次獨立驗收應另備未參與開發的澳洲專案，涵蓋跨欄表頭、跨頁續表、同業比較及不同計量基準。
+
+### P5.5　混合版面候選回歸
+
+[評測工具](../tests/evaluation/vertify_layout_recovery.py)分開檢查選頁、數值組合、舊讀取器回歸與來源格位。沿用已公開結果的七份報告進行開發回歸，包含兩份負對照。原留出分數與固定讀取器保持原樣，這組資料不能再次用作獨立驗收。
+
+- **選頁。** 逐頁掃描完整 Poppler 文字，只有在決定是否傳給 Docling 時使用頁面訊號。未提供目標頁、專案、分類、原始行號或答案。選頁後另讀前後文、短文字及亂碼頁。既有五份驗證文件共 372 頁，選出 122 頁，涵蓋 25／25 個標註頁。未量測新 WA／SA 專案的泛化能力。
+- **候選。** 同一 PDF 的頁碼、Poppler 原始行號、噸位與 TREO 數字字串（含原有精度）須同時吻合，每個參考位置只可配對一次。同一行的複合欄位按實際出現次數比對。無唯一行號亦計入未配對提案。重刊按物理位置計數，不能據此加總資源量。分類、單位與估計情境未列入此結構指標。
+- **舊版與來源。** 比對舊讀取器相依檔案、全文版面及完整預測指紋，確認舊候選全部保留，另以原有嚴格規則重算舊版完整命中列。逐解析器將字元範圍切回 Poppler 行、Docling 儲存格或 Paddle 文字框，包含衝突與重複偵測的證據。異常依頁面、表格與來源列保存。即使兩種解析器相符也可能共用錯誤的文字層。
+- **試點成本。** 以 P5.3 相同的清單、收據與授權檔逐份重跑 `poppler`、`route` 和 `locate`，154 份已註冊 PDF 共 6,160 頁，146 份合計選出 2,197 頁，涵蓋舊版 337／337 列候選的頁面。未納入三份僅供觀測的文件。這批只做選頁檢查，未將 2,197 頁全部送入 Docling。
+
+|[回歸統計](../tests/evaluation/layout_metrics.json)|標註頁命中|數值組合命中|候選總數|未配對|
+|---|---:|---:|---:|---:|
+|4 份 JORC|11／11|137／137|169|32|
+|1 份 NI 43-101|2／2|24／24|24|0|
+|2 份負對照|無分母|無分母|0|0|
+|全部|13／13|161／161|193|32|
+
+共 1,000 頁，396 頁進入 Docling，辨識出 265 個表格區域，102 頁另觸發 PaddleOCR。達到 13／13 頁、至少 153／161 組數值、保留先前 51／51 列完整命中、來源範圍 568／568 可回讀的門檻。284 份來源讀值中，有 16 組候選同時具備三種讀取器的證據。使用相同快取在 Python 3.11 與 3.12 重播計分，統計檔逐位元組一致。
+
+**限制。** 193 組候選僅 161 組能配對（83.42%），其餘 32 組中有 1 組無法唯一定位原始行。仍有 2 個空表格區域，例如 RAN 第 356 頁觸發 OCR 後可讀到文字框，仍無法還原完整格位。數值組合全數命中不代表資源量抽取準確率達 100%。原 P5.4 的分類、單位與標準化結果維持原值。新版輸出僅供研究，正式發布 0 筆。
+
+重播使用 Poppler 25.03.0、Docling 2.159.1、Heron、TableFormer ACCURATE、cell matching 開啟，另以 PaddleOCR 3.8.0、PaddlePaddle 3.3.1 和本機 PP-OCRv5 偵測及英文辨識權重處理觸發頁。只在持有合法原件和本機使用權時執行下列 Bash 命令。`TRANSFER` 存七份以 SHA-256 命名的原件，`ANNOTATIONS` 是原封存標註，`VALIDATION` 與 `GRANTS` 是原五份驗證文件目錄及其權利檔。前兩步需要已校驗的本機資產，最後一步只讀快取與原件。真實資料及快取不隨公開 Repo 再發布。
+
+```bash
+export PYTHONPATH=src:tests HF_HUB_OFFLINE=1
+script=tests/evaluation/vertify_layout_recovery.py
+inputs=(--directory "$TRANSFER" --local-rights-confirmed --cache "$D/page-cache")
+"$DOC_PYTHON" "$script" "${inputs[@]}" --stage layout --assets "$ASSETS"
+"$OCR_PYTHON" "$script" "${inputs[@]}" --stage ocr --assets "$ASSETS"
+uv run --offline --frozen python "$script" "${inputs[@]}" --stage score \
+  --annotations "$ANNOTATIONS" --validation-directory "$VALIDATION" \
+  --validation-rights "$GRANTS" --output "$D/layout_metrics.json"
+```
+
 
 ### 研究重播條件
 

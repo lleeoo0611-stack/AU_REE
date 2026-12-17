@@ -1,0 +1,279 @@
+"""Local, lossless pointers into a text line, Docling cell or Paddle word.
+
+No category, unit conversion or estimate is inferred at this stage. Offsets
+are zero-based, end exclusive. Row and column are local to the source grid.
+"""
+
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import Literal
+
+from domain.headers import header_field
+
+from .ocr_router import Word
+from .resource_tables import TableRow
+from .table_parser import Box, Cell, Table
+
+Engine = Literal["POPPLER", "DOCLING", "OCR"]
+NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_SINGLE = re.compile(rf"\s*({NUMBER})\s*%?\s*")
+_INLINE = re.compile(
+    rf"(?<![\w.,+/-])({NUMBER})\s*(?:Mt|kt|t)\s*(?:at|@)\s*({NUMBER})\s*(?:%|ppm)\s*TREO\b(?!\s*(?:[-−+/]|excluding))",
+    re.I,
+)
+_CLASS = re.compile(r"\b(?:measured|inferred|indicated|total|M\s*\+\s*I)\b", re.I)
+
+
+@dataclass(frozen=True)
+class Token:
+    raw: str
+    header: str
+    start: int
+    end: int
+    col: int | None = None
+    box: Box | None = None
+    raw_unit: str | None = None
+
+
+@dataclass(frozen=True)
+class Witness:
+    engine: Engine
+    page: int
+    ref: str
+    row: int
+    ore: Token
+    grade: Token
+    label: str
+    line: int | None = None
+    inline_start: int | None = None
+
+
+@dataclass(frozen=True)
+class Issue:
+    page: int
+    ref: str
+    row: int | None
+    code: str
+
+
+def primary(row: TableRow) -> Witness:
+    def token(name: str) -> Token:
+        c = row.cells[name]
+        return Token(c.raw, c.header, c.start, c.end, raw_unit=c.raw_unit)
+
+    return Witness(
+        "POPPLER",
+        row.page,
+        row.header_sha256,
+        row.line,
+        token("tonnage"),
+        token("treo"),
+        row.category,
+        row.line,
+    )
+
+
+def inline(page: int, text: str) -> list[Witness]:
+    """One compound value per physical field, never a Cartesian product of a line."""
+    lines = text.splitlines()
+    found = []
+    for i, line in enumerate(lines):
+        matches = list(_INLINE.finditer(line))
+        if not matches:
+            continue
+        band = " ".join(lines[max(0, i - 10) : i])
+        if not _CLASS.search(band) or not re.search(
+            r"\b(?:resources?|MRE)\b", " ".join(lines[:i]), re.I
+        ):
+            continue
+        if len(matches) < 2 and not re.search(r"\S\s{2,}" + NUMBER, line):
+            continue
+        for m in matches:
+            ore = Token(m[1], m[0], *m.span(1))
+            grade = Token(m[2], m[0], *m.span(2))
+            found.append(
+                Witness(
+                    "POPPLER",
+                    page,
+                    "inline",
+                    i + 1,
+                    ore,
+                    grade,
+                    line[: matches[0].start()].strip(),
+                    i + 1,
+                    m.start(1),
+                )
+            )
+    return found
+
+
+def _role(header: str) -> str | None:
+    # Only strip display adornments on a working copy. Never strip Ce, Y or a ratio.
+    text = re.sub(r"\bgrade\b", "", header, flags=re.I)
+    text = re.sub(r"\btonnes?\s*\(million\)", "Tonnes Mt", text, flags=re.I)
+    return header_field(text, "TREO")
+
+
+def _roles(headers: tuple[str, ...]) -> list[str | None]:
+    paths = [h.split(" | ") for h in headers]
+    # Docling sometimes promoted a table-wide caption to a parent column.
+    while (
+        paths
+        and all(len(h) > 1 for h in paths)
+        and len({h[0] for h in paths}) == 1
+        and not re.search(r"TREO|CeO|Y2O|excluding|cut[ -]?off", paths[0][0], re.I)
+        and re.search(r"\b(?:figure|table|resources?|MRE)\b", paths[0][0], re.I)
+    ):
+        paths = [h[1:] for h in paths]
+    return [_role(" | ".join(path)) for path in paths]
+
+
+def _cell_token(c: Cell, h: str) -> Token | None:
+    m = _SINGLE.fullmatch(c.text)
+    if m is None or c.end_col != c.col + 1 or c.end_row != c.row + 1:
+        return None
+    return Token(m[1], h, *m.span(1), c.col, c.box)
+
+
+def _compound(text: str, header: str, col: int, box: Box | None) -> tuple[Token, Token] | None:
+    m = _INLINE.fullmatch(text.strip())
+    if m is None:
+        return None
+    offset = len(text) - len(text.lstrip())
+    return (
+        Token(m[1], header, offset + m.start(1), offset + m.end(1), col, box),
+        Token(m[2], header, offset + m.start(2), offset + m.end(2), col, box),
+    )
+
+
+def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
+    """Collect candidate rows even when a sibling row or table is unusable."""
+    if not any(c.text.strip() for c in table.cells if not c.header):
+        issues.append(Issue(table.page, table.ref, None, "EMPTY_GRID"))
+        return []
+    roles = _roles(table.headers)
+    body: dict[int, list[Cell]] = defaultdict(list)
+    for c in table.cells:
+        if not c.header:
+            body[c.row].append(c)
+    found: list[Witness] = []
+    if not any(table.headers) and any(_CLASS.search(c.text) for c in table.cells):
+        issues.append(Issue(table.page, table.ref, None, "MISSING_HEADER_CONTEXT"))
+    for idx, items in sorted(body.items()):
+        items.sort(key=lambda c: c.col)
+        if any(re.search(r"\b(?:proved|probable)\b", c.text, re.I) for c in items):
+            issues.append(Issue(table.page, table.ref, idx, "RESERVE_CONTEXT"))
+            continue
+        labels = " ".join(c.text for c in items if c.row_header or _CLASS.search(c.text))
+        for c in items:
+            if (
+                c.end_col == c.col + 1
+                and c.end_row == c.row + 1
+                and _CLASS.search(table.headers[c.col])
+            ):
+                pair = _compound(c.text, table.headers[c.col], c.col, c.box)
+                if pair:
+                    found.append(Witness("DOCLING", table.page, table.ref, idx, *pair, labels))
+        if "treo_ppm" not in roles or "tonnage_mt" not in roles:
+            continue
+        if not any(c.text.strip() for c in items):
+            continue
+        pairs = []
+        for role in ("tonnage_mt", "treo_ppm"):
+            cells = [c for c in items if role in roles[c.col : c.end_col]]
+            if roles.count(role) == 1 and len(cells) == 1:
+                c = cells[0]
+                tok = _cell_token(c, table.headers[c.col])
+                if tok:
+                    pairs.append(tok)
+        if len(pairs) != 2:
+            issues.append(Issue(table.page, table.ref, idx, "UNRESOLVED_GRID_ROW"))
+            continue
+        found.append(Witness("DOCLING", table.page, table.ref, idx, pairs[0], pairs[1], labels))
+    if not found and (
+        any(re.search(r"\bTREO\b", c.text, re.I) for c in table.cells)
+        or any("treo" in h.casefold() for h in table.headers)
+    ):
+        issues.append(Issue(table.page, table.ref, None, "UNRESOLVED_TABLE"))
+    return found
+
+
+def _banded(words: tuple[Word, ...]) -> list[list[tuple[int, Word]]]:
+    def mid(w: Word) -> float:
+        return (w.box.top + w.box.bottom) / 2
+
+    bands: list[list[tuple[int, Word]]] = []
+    for i, w in sorted(enumerate(words), key=lambda item: mid(item[1])):
+        if w.confidence < 0.6 or w.box.bottom <= w.box.top or w.box.right <= w.box.left:
+            continue
+        if not bands or abs(mid(w) - mid(bands[-1][0][1])) > (w.box.bottom - w.box.top) * 0.55:
+            bands.append([])
+        bands[-1].append((i, w))
+    return bands
+
+
+def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> list[Witness]:
+    """Separate repeated header bands. Require unique, horizontally aligned numbers."""
+    found = []
+    anchors: dict[str, Word] = {}
+    ref = "ocr"
+    categories: list[Word] = []
+    for band in _banded(words):
+        band.sort(key=lambda item: item[1].box.left)
+        if any(re.search(r"\b(?:table|reserves?|notes?)\b", w.text, re.I) for _, w in band):
+            categories = []
+            anchors = {}
+        headings = [w for _, w in band if _CLASS.fullmatch(w.text.strip())]
+        if len(headings) > 1:
+            categories = headings
+            anchors = {}
+            ref = f"ocr/{band[0][0]}"
+            continue
+        phrases = [(i, w) for i, w in band if _INLINE.fullmatch(w.text.strip())]
+        if phrases:
+            for i, w in phrases:
+                above = [
+                    h
+                    for h in categories
+                    if w.box.left <= (h.box.left + h.box.right) / 2 <= w.box.right
+                ]
+                if len(above) != 1:
+                    issues.append(Issue(page, ref, i, "AMBIGUOUS_OCR_HEADER"))
+                    continue
+                label = above[0].text
+                pair = _compound(w.text, label, i, w.box)
+                if pair:
+                    found.append(Witness("OCR", page, ref, i, *pair, label))
+            continue
+        columns = [(_role(w.text), w) for _, w in band]
+        relevant = [(k, w) for k, w in columns if k in {"tonnage_mt", "treo_ppm"}]
+        if relevant:
+            categories = []
+            anchors = {k: w for k, w in relevant if k}
+            ref = f"ocr/{band[0][0]}"
+            if len(anchors) != 2 or len(relevant) != 2:
+                anchors = {}
+                issues.append(Issue(page, ref, None, "AMBIGUOUS_OCR_HEADER"))
+            continue
+        if not anchors:
+            continue
+        labels = [w.text for _, w in band if _CLASS.search(w.text)]
+        if not labels and not any(_SINGLE.fullmatch(w.text) for _, w in band):
+            continue
+        matched = []
+        for key in ("tonnage_mt", "treo_ppm"):
+            h = anchors[key]
+            tokens = []
+            for i, w in band:
+                x = (w.box.left + w.box.right) / 2
+                m = _SINGLE.fullmatch(w.text)
+                if m and h.box.left <= x <= h.box.right:
+                    tokens.append(Token(m[1], h.text, *m.span(1), i, w.box))
+            if len(tokens) == 1:
+                matched.extend(tokens)
+        if len(matched) != 2 or matched[0].col == matched[1].col or len(labels) != 1:
+            issues.append(Issue(page, ref, band[0][0], "UNRESOLVED_OCR_ROW"))
+            continue
+        found.append(Witness("OCR", page, ref, band[0][0], matched[0], matched[1], labels[0]))
+    return found

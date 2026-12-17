@@ -1,0 +1,256 @@
+{
+  "use": "RESEARCH_ONLY",
+  "published": 0,
+  "manifest_sha256": "792370051b4ab1a827c3501e02302c654d0f0e466d9b94b78930f20dfb5ccfb1",
+  "annotations_sha256": "e02ea58d23a3605ed0e938bd785736212e2c3a3f8d57c94d6f8e01c6d1159131",
+  "assets_sha256": "17beece73fce87aed82393157e789be87d15be5a46324ec911f2ffd67bcd8524",
+  "comparison": "PDF, page, Poppler line, raw tonnage and TREO digits including precision. No category or unit credit.",
+  "previous_exact_retained": 51,
+  "documents": {
+    "BCM": {
+      "pages": 74,
+      "selected": 12,
+      "tables": 9,
+      "ocr_pages": 5,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 42,
+      "witnesses": 21,
+      "issues": {
+        "UNRESOLVED_TABLE": 4,
+        "UNRESOLVED_GRID_ROW": 1,
+        "AMBIGUOUS_OCR_HEADER": 3
+      },
+      "readers": {
+        "POPPLER+DOCLING": 7,
+        "DOCLING": 7
+      },
+      "evidence_sha256": "2106486425edc0d1983a34a755b858f68600effa0415d3b8f98f59d257f278e3",
+      "reference": 12,
+      "candidates": 14,
+      "matched": 12,
+      "unmatched": 2,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 2,
+      "pages_hit": 2
+    },
+    "BRE": {
+      "pages": 262,
+      "selected": 156,
+      "tables": 102,
+      "ocr_pages": 32,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 400,
+      "witnesses": 200,
+      "issues": {
+        "UNRESOLVED_TABLE": 32,
+        "EMPTY_GRID": 1,
+        "UNRESOLVED_GRID_ROW": 15,
+        "MISSING_HEADER_CONTEXT": 1,
+        "RESERVE_CONTEXT": 1,
+        "AMBIGUOUS_OCR_HEADER": 7
+      },
+      "readers": {
+        "POPPLER+DOCLING": 35,
+        "DOCLING": 82,
+        "POPPLER+DOCLING+OCR": 16
+      },
+      "evidence_sha256": "ab52a8756f67ecf398999362803680b68ed1ef50ab3295db4e14a3926879d073",
+      "reference": 107,
+      "candidates": 133,
+      "matched": 107,
+      "unmatched": 26,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 7,
+      "pages_hit": 7
+    },
+    "PRE": {
+      "pages": 78,
+      "selected": 33,
+      "tables": 47,
+      "ocr_pages": 26,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 10,
+      "witnesses": 5,
+      "issues": {
+        "UNRESOLVED_GRID_ROW": 1,
+        "RESERVE_CONTEXT": 2,
+        "UNRESOLVED_TABLE": 1,
+        "AMBIGUOUS_OCR_HEADER": 6
+      },
+      "readers": {
+        "DOCLING": 5
+      },
+      "evidence_sha256": "9d7a483688ebcf54d173082922e0fceab0994499ccdfd654cfab3431dd70715b",
+      "reference": 4,
+      "candidates": 5,
+      "matched": 4,
+      "unmatched": 1,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 1,
+      "pages_hit": 1
+    },
+    "VMM": {
+      "pages": 20,
+      "selected": 11,
+      "tables": 6,
+      "ocr_pages": 4,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 34,
+      "witnesses": 17,
+      "issues": {
+        "RESERVE_CONTEXT": 10,
+        "UNRESOLVED_TABLE": 2,
+        "AMBIGUOUS_OCR_HEADER": 2,
+        "AMBIGUOUS_LINE": 1
+      },
+      "readers": {
+        "DOCLING": 17
+      },
+      "evidence_sha256": "32f6aceedaa18112870d6fbcf382f4f5511331bcaf49b5e6b24feff05844e41e",
+      "reference": 14,
+      "candidates": 17,
+      "matched": 14,
+      "unmatched": 3,
+      "missed": 0,
+      "unanchored": 1,
+      "reference_pages": 1,
+      "pages_hit": 1
+    },
+    "RAN": {
+      "pages": 408,
+      "selected": 145,
+      "tables": 74,
+      "ocr_pages": 27,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 82,
+      "witnesses": 41,
+      "issues": {
+        "MISSING_HEADER_CONTEXT": 4,
+        "UNRESOLVED_TABLE": 22,
+        "UNRESOLVED_GRID_ROW": 3,
+        "EMPTY_GRID": 1
+      },
+      "readers": {
+        "POPPLER+DOCLING": 17,
+        "DOCLING": 7
+      },
+      "evidence_sha256": "eee2f4fcdfc827da5bf39020a5da7ba724288d674bf0a6226be8e0e81a82942b",
+      "reference": 24,
+      "candidates": 24,
+      "matched": 24,
+      "unmatched": 0,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 2,
+      "pages_hit": 2
+    },
+    "VHM": {
+      "pages": 112,
+      "selected": 25,
+      "tables": 13,
+      "ocr_pages": 5,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 0,
+      "witnesses": 0,
+      "issues": {
+        "UNRESOLVED_TABLE": 7,
+        "RESERVE_CONTEXT": 30
+      },
+      "readers": {},
+      "evidence_sha256": "2607a3f0f32b60953e09f35b99ebd1cd91140df5a2002e5eba46c9d0d5ab46fe",
+      "reference": 0,
+      "candidates": 0,
+      "matched": 0,
+      "unmatched": 0,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 0,
+      "pages_hit": 0
+    },
+    "RBW": {
+      "pages": 46,
+      "selected": 14,
+      "tables": 14,
+      "ocr_pages": 3,
+      "ocr_empty": 0,
+      "conflicts": 0,
+      "verified_spans": 0,
+      "witnesses": 0,
+      "issues": {},
+      "readers": {},
+      "evidence_sha256": "1440965d505a26a928506c8ec25d3d2e8194d1b67b49f6baa51e68cc937d3af3",
+      "reference": 0,
+      "candidates": 0,
+      "matched": 0,
+      "unmatched": 0,
+      "missed": 0,
+      "unanchored": 0,
+      "reference_pages": 0,
+      "pages_hit": 0
+    }
+  },
+  "totals": {
+    "pages": 1000,
+    "selected": 396,
+    "tables": 265,
+    "ocr_pages": 102,
+    "ocr_empty": 0,
+    "conflicts": 0,
+    "verified_spans": 568,
+    "witnesses": 284,
+    "reference": 161,
+    "candidates": 193,
+    "matched": 161,
+    "unmatched": 32,
+    "missed": 0,
+    "unanchored": 1,
+    "reference_pages": 13,
+    "pages_hit": 13
+  },
+  "validation_route": {
+    "6173995": {
+      "pages": 41,
+      "selected": 34,
+      "reference": 14,
+      "hit": 14,
+      "missed": []
+    },
+    "6534161": {
+      "pages": 13,
+      "selected": 9,
+      "reference": 0,
+      "hit": 0,
+      "missed": []
+    },
+    "7745313": {
+      "pages": 88,
+      "selected": 36,
+      "reference": 3,
+      "hit": 3,
+      "missed": []
+    },
+    "7754612": {
+      "pages": 54,
+      "selected": 12,
+      "reference": 3,
+      "hit": 3,
+      "missed": []
+    },
+    "ILU-2025": {
+      "pages": 176,
+      "selected": 31,
+      "reference": 5,
+      "hit": 5,
+      "missed": []
+    }
+  }
+}
