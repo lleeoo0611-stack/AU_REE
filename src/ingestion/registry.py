@@ -1,5 +1,6 @@
 """Private, append-only intake ledger. No formal GeoPackage writes."""
 
+import json
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -77,6 +78,20 @@ class Registry:
                 revision INTEGER NOT NULL CHECK(revision>0),
                 receipt TEXT NOT NULL CHECK(json_valid(receipt)),
                 UNIQUE(provider,event_key,revision)
+            );
+            CREATE TABLE IF NOT EXISTS research_sources (
+                occurrence_id TEXT NOT NULL REFERENCES document_occurrences(occurrence_id),
+                trace_sha256 TEXT NOT NULL,
+                trace TEXT NOT NULL CHECK(json_valid(trace)),
+                PRIMARY KEY(occurrence_id,trace_sha256)
+            );
+            CREATE TABLE IF NOT EXISTS research_links (
+                occurrence_id TEXT NOT NULL,
+                trace_sha256 TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                PRIMARY KEY(occurrence_id,trace_sha256,project_id),
+                FOREIGN KEY(occurrence_id,trace_sha256)
+                    REFERENCES research_sources(occurrence_id,trace_sha256)
             );
             """)
 
@@ -195,6 +210,37 @@ class Registry:
                 ),
             )
             return receipt
+
+    def link_research(self, occurrence_id: UUID, project_ids: list[UUID], trace: str) -> None:
+        """Keep each provenance snapshot, including sources with no resolved project."""
+        key = (str(occurrence_id), sha256(trace.encode()).hexdigest())
+        with self._transaction() as db:
+            db.execute(
+                "INSERT INTO research_sources VALUES (?,?,?) ON CONFLICT DO NOTHING", (*key, trace)
+            )
+            db.executemany(
+                "INSERT INTO research_links VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                [(*key, str(pid)) for pid in project_ids],
+            )
+
+    def current_research(self) -> list[tuple[Receipt, str, list[UUID]]]:
+        with self._transaction() as db:
+            rows = db.execute("""
+                SELECT o.receipt, s.trace,
+                    json_group_array(l.project_id) FILTER (WHERE l.project_id IS NOT NULL)
+                FROM document_occurrences o
+                JOIN research_sources s USING(occurrence_id)
+                LEFT JOIN research_links l USING(occurrence_id,trace_sha256)
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM document_occurrences v
+                  WHERE v.provider=o.provider AND v.event_key=o.event_key AND v.revision>o.revision
+                )
+                GROUP BY o.occurrence_id,s.trace_sha256 ORDER BY o.occurrence_id,s.trace_sha256
+            """)
+            return [
+                (Receipt.model_validate_json(r), t, sorted(UUID(k) for k in json.loads(ids)))
+                for r, t, ids in rows
+            ]
 
     def as_of(self, provider: str, event_key: str, at: datetime) -> Receipt | None:
         """Local knowledge time only. Resource selection uses separate effective dates."""

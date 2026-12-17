@@ -1,0 +1,77 @@
+{
+  "use": "PROSPECTIVE_ONLY",
+  "groups": [
+    {
+      "project_id": "0df230cc-5e80-5a1b-95fa-b14a5d8905f1",
+      "identity_sha256": "9354d942ee5b554ef6b2179297b08ea0626c786d02b829a12f288887e072d57c"
+    },
+    {
+      "project_id": "13f2dc50-00d9-5298-8f9b-f0b1c3e203da",
+      "identity_sha256": "69f55fdeff78e0bff0f175aaf1f811156e52faf5db3556353eb83a7c7a4094c4"
+    },
+    {
+      "project_id": "2193e237-acdb-58b3-83c7-b02e3c8bf80b",
+      "identity_sha256": "1d05c3b0006d859f107e57434c5a591ab9127574f2f7413aea8e9cc77ba98de8"
+    },
+    {
+      "project_id": "28510b00-e73b-52f0-8591-7070bb9acc8a",
+      "identity_sha256": "be372efcfdb513bcf2784302d1953e8d9852392f96fbae636312f1c0e219f2e7"
+    },
+    {
+      "project_id": "2aab63ef-b87c-5f83-b9b9-f8b2d3cc6ca8",
+      "identity_sha256": "95b4bf9d831eb149ef649d6249123ead0119823d4bb57b6e657d986d3739e46b"
+    },
+    {
+      "project_id": "3adec6ee-f3c9-5e5b-9e92-58b069004a17",
+      "identity_sha256": "c599424ae093a07b966944198c20993a2a6f9e769e5827572c0e5fa2c7acd524"
+    },
+    {
+      "project_id": "58b56c9d-65bf-5263-81af-370deee9ff84",
+      "identity_sha256": "f2fb2705fe520326cbffcdf72308c54100dd6dfb8595ac462c5adc926d261c04"
+    },
+    {
+      "project_id": "5ceb80e2-78b5-5fdb-bdfc-ff8e4c283ea4",
+      "identity_sha256": "06056672f3aec385ef50bf3a3ccceb799a67db034cd8319957a0c678ecdff3cf"
+    },
+    {
+      "project_id": "66fdcfc1-44a8-5a0e-ac15-2aa3d5fe610e",
+      "identity_sha256": "6cd005fd43282e7fb3243c24ff613b7557b30272c0dcb592d1927aee1ca4cfc8"
+    },
+    {
+      "project_id": "69dce596-5383-5b3d-a116-538f0f8a895c",
+      "identity_sha256": "16561fcf7d4abb5983dce5c4bcb69d96ed1fb4bcbe9bc7a28a94a68045a7ded7"
+    },
+    {
+      "project_id": "6a9ce5b3-cb6d-56bb-84c7-8760b82e2bce",
+      "identity_sha256": "cf17275224246411523d1727fa823785a73595324be9e13ab20b2a6456713a1c"
+    },
+    {
+      "project_id": "736a8cbd-df2b-53cd-a2bb-e780fae1dfe3",
+      "identity_sha256": "d5b470efe9e2a150e28c6d89a8e5a353acafef1ec40a70f91e5f8e57f286683a"
+    },
+    {
+      "project_id": "a0a83b2b-7f70-5189-b824-39f9bd9a1bcb",
+      "identity_sha256": "20a3266761faa78ca7607924d8264b19de432e64000962b5b1a7834270644515"
+    },
+    {
+      "project_id": "a8e56f21-7166-5362-bdce-e35f763ad3de",
+      "identity_sha256": "1f2d91b23330b7a06f43d372f1d468cda7baa10aa8af289118ca639c88710865"
+    },
+    {
+      "project_id": "b72c93ab-b526-5b2a-ae49-c186eab7795f",
+      "identity_sha256": "37647d9eac68bd036ebe32ed0a79b605210f1c07e57890c9e727e8cab72ba2b1"
+    },
+    {
+      "project_id": "bcd36a10-92bf-526b-b45d-237a2c34f93b",
+      "identity_sha256": "9588b2b4c5fc508d1d81d509d33be917c38c1350850e7c76397a87e2f51df695"
+    },
+    {
+      "project_id": "eaa42923-6abd-5c6c-bf02-03c4c2dcaab6",
+      "identity_sha256": "3c4f4e8abf8a10f567ddf9a2adc94774cc7934a3d15a4cbe17fe226ac166b781"
+    },
+    {
+      "project_id": "ecb9b815-4c91-5fbe-9f2b-f49426c01ed6",
+      "identity_sha256": "09ee64c5cd5cd740fef81a4762750824eb191f74c77603e11319fe640b7c8f39"
+    }
+  ]
+}

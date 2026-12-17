@@ -1,0 +1,1622 @@
+{
+  "as_of": "2026-12-17",
+  "authorities": {
+    "WA": [
+      {
+        "provider": "DMPE",
+        "catalogue": "https://www.wa.gov.au/organisation/department-of-mines-petroleum-and-exploration",
+        "access": "PORTAL",
+        "note": "GeoVIEW.WA / titles, verify each licence before reuse"
+      },
+      {
+        "provider": "GSWA",
+        "catalogue": "https://services7.arcgis.com/ewmPU1HI7BJPXAG4/arcgis/rest/services/Critical_Mineral_Resources___Overview_WFL1/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+        "access": "METADATA",
+        "note": "2023 exploration highlights, ArcGIS layer 0"
+      },
+      {
+        "provider": "WAMEX",
+        "catalogue": "https://wamex.dmp.wa.gov.au/",
+        "access": "NOT_VERIFIED",
+        "note": "Report portal returned 403. Local or explicitly authorised sources only."
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "SA": [
+      {
+        "provider": "SARIG",
+        "catalogue": "https://catalog.sarig.sa.gov.au/api/3/action/package_search",
+        "access": "METADATA",
+        "note": "CKAN package and resource identifiers"
+      },
+      {
+        "provider": "Data.SA",
+        "catalogue": "https://data.sa.gov.au/data/api/3/action/package_search",
+        "access": "METADATA",
+        "note": "DEM catalogue metadata only"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "NT": [
+      {
+        "provider": "Resourcing the Territory",
+        "catalogue": "https://resourcingtheterritory.nt.gov.au/minerals/mineral-commodities/critical-minerals",
+        "access": "METADATA",
+        "note": "Critical minerals company and project index"
+      },
+      {
+        "provider": "GEMIS",
+        "catalogue": "https://geoscience.nt.gov.au/gemis/",
+        "access": "PORTAL",
+        "note": "NT Geological Survey archive"
+      },
+      {
+        "provider": "STRIKE",
+        "catalogue": "https://strike.nt.gov.au/",
+        "access": "NOT_VERIFIED",
+        "note": "Spatial service to verify separately"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "QLD": [
+      {
+        "provider": "GeoResGlobe",
+        "catalogue": "https://georesglobe.information.qld.gov.au/",
+        "access": "PORTAL",
+        "note": "Queensland resources viewer"
+      },
+      {
+        "provider": "GSQ Open Data",
+        "catalogue": "https://geoscience.data.qld.gov.au/",
+        "access": "NOT_VERIFIED",
+        "note": "Access unavailable during snapshot"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "NSW": [
+      {
+        "provider": "NSW Resources",
+        "catalogue": "https://www.resources.nsw.gov.au/invest-nsw/investment-pathways/nsw-priority-metals/rare-earth-elements",
+        "access": "METADATA",
+        "note": "Priority metals and rare earth map"
+      },
+      {
+        "provider": "MinView",
+        "catalogue": "https://minview.geoscience.nsw.gov.au/",
+        "access": "PORTAL",
+        "note": "Viewer only"
+      },
+      {
+        "provider": "DIGS",
+        "catalogue": "https://digs.geoscience.nsw.gov.au/",
+        "access": "PORTAL",
+        "note": "Public reports catalogue"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "VIC": [
+      {
+        "provider": "Resources Victoria",
+        "catalogue": "https://resources.vic.gov.au/mineral-sands-and-the-community",
+        "access": "PORTAL",
+        "note": "Mineral sands community information"
+      },
+      {
+        "provider": "GeoVic",
+        "catalogue": "https://geovic.vic.gov.au/",
+        "access": "NOT_VERIFIED",
+        "note": "Access unavailable during snapshot"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "TAS": [
+      {
+        "provider": "Mineral Resources Tasmania",
+        "catalogue": "https://www.mrt.tas.gov.au/",
+        "access": "PORTAL",
+        "note": "Government publications"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ],
+    "ACT": [
+      {
+        "provider": "ACT Environment",
+        "catalogue": "https://www.environment.act.gov.au/",
+        "access": "PORTAL",
+        "note": "No verified REE project in this inventory"
+      },
+      {
+        "provider": "Geoscience Australia",
+        "catalogue": "https://www.ga.gov.au/aimr2025/commodity-summaries",
+        "access": "METADATA",
+        "note": "AIMR 2025. National map of 2024 resources, not a current title register."
+      }
+    ]
+  },
+  "sources": {
+    "gamap": {
+      "url": "https://www.ga.gov.au/__data/assets/image/0010/188803/MEGIS10819-29_RareEarthElements.jpg",
+      "sha256": "bbb41716858a6867d689b41a3f78f6ebd24541b666766d511b7b975ae3ad25fe",
+      "medium": "MAP"
+    },
+    "waexp": {
+      "url": "https://services7.arcgis.com/ewmPU1HI7BJPXAG4/arcgis/rest/services/Critical_Mineral_Resources___Overview_WFL1/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=false&f=json",
+      "sha256": "79eb85f3fc0813d91e36f6f6c9ef37fb164e5b0334f5d88b24d2928529d4169f",
+      "medium": "DATASET"
+    },
+    "ntc": {
+      "url": "https://resourcingtheterritory.nt.gov.au/minerals/mineral-commodities/critical-minerals",
+      "sha256": "938a99d932bc4263a7cc86cfc416ec59655c562fe9ce8ed2021002a369dd4665",
+      "medium": "WEB"
+    },
+    "ntree": {
+      "url": "https://resourcingtheterritory.nt.gov.au/media/docs/commodity-factsheets/NT_REE_facsheet.pdf",
+      "sha256": "4ea0e2ff5ab52a8e59f0f00d71ff3bf4a5bba9f3338a1cdcd883ca9f87ec325d",
+      "medium": "PDF"
+    },
+    "nswmap": {
+      "url": "https://www.resources.nsw.gov.au/sites/default/files/2024-07/REE_map_A4.pdf",
+      "sha256": "38225539afdb9d6a5045b1d706dc479116b155ef5ac57b5e76f6e5f8bbde90ce",
+      "medium": "PDF"
+    },
+    "nswr": {
+      "url": "https://www.resources.nsw.gov.au/invest-nsw/investment-pathways/nsw-priority-metals/rare-earth-elements",
+      "sha256": "df4baa38a11442d5893c99acb966f5234e12c64fa2621cba0fead3cbf2cd78d2",
+      "medium": "WEB"
+    },
+    "iluka": {
+      "url": "https://www.iluka.com/operations-resource-development/resource-development/wimmera/",
+      "sha256": "3932dbaea5866095431000a8f1e513a8ac03def1ebc0b37d3806fe06ccd87817",
+      "medium": "WEB"
+    },
+    "pdf-dde45a819505": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7752458.pdf",
+      "sha256": "dde45a81950590d6c959c2c4f86348a172e228646ae3b361eff5237d88bff458",
+      "medium": "PDF"
+    },
+    "pdf-a861c5b10888": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7763164.pdf",
+      "sha256": "a861c5b1088895ecd45210d6d7d3e3a319deee81dd85853ebdc184fd4c1b8acb",
+      "medium": "PDF"
+    },
+    "pdf-eb91c060ee92": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6173995.pdf",
+      "sha256": "eb91c060ee92ce7e2b6a94111fa970828a478eae56a23283e9ac230ee691a0a4",
+      "medium": "PDF"
+    },
+    "pdf-ac3aa0fec2a5": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6534161.pdf",
+      "sha256": "ac3aa0fec2a595dd9437b80476e5d83e157e96148b8bf58fc247f5706892b8bc",
+      "medium": "PDF"
+    },
+    "pdf-225a2d91c716": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7745313.pdf",
+      "sha256": "225a2d91c716af4c79c9a2299aa5f01b739aa10311642c3b399afb7241f88501",
+      "medium": "PDF"
+    },
+    "pdf-0dab8d32864b": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7754612.pdf",
+      "sha256": "0dab8d32864b19124cf599a0f1c398646497a7e82f1f562b11d0f89322cd0471",
+      "medium": "PDF"
+    },
+    "pdf-f78d0cf14241": {
+      "url": "https://www.iluka.com/media/yhwn2hzi/iluka-ar25-final-single-pages-18226.pdf",
+      "sha256": "f78d0cf142412be89ec65a6726f898a6128cd4cf2a9f1d1a18a29500c0a11ba3",
+      "medium": "PDF"
+    },
+    "pdf-77d5617d94ed": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7813724.pdf",
+      "sha256": "77d5617d94ed0142fa35032306add4285f993b6d9f202990086aefedbca104e3",
+      "medium": "PDF"
+    },
+    "pdf-82f9b0ffff02": {
+      "url": "https://wcsecure.weblink.com.au/pdf/LYC/03126303.pdf",
+      "sha256": "82f9b0ffff029d0581231badaeb5dad662036b4d3987b35fbc965b0e1646303c",
+      "medium": "PDF"
+    },
+    "pdf-90e2a0a8c11b": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7740799.pdf",
+      "sha256": "90e2a0a8c11bd285c8d27bc662c78f10e310cddb7f6df143c746dfbfa3a500a7",
+      "medium": "PDF"
+    },
+    "pdf-da3fd6367662": {
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03155539-6A1352541",
+      "sha256": "da3fd636766201a869ffd80793546b6ab52fc680d08001af30a3d49eb1c0b79d",
+      "medium": "PDF"
+    },
+    "pdf-86e45365f1db": {
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03169885-2A1714387",
+      "sha256": "86e45365f1db318f29346b2687bbae295c14a52c6a93ed0a8906ff6c7f20bf00",
+      "medium": "PDF"
+    },
+    "pdf-1507c41c9d61": {
+      "url": "https://res.cloudinary.com/investorhub/image/upload/v1777540828/leaf-prod/234/documents/2025_Annual_Report_FINAL_WEBSITE_hnpjjp.pdf",
+      "sha256": "1507c41c9d61455c2c26f057140db9b63f42871dec502e90543ccc7a4bd92a94",
+      "medium": "PDF"
+    },
+    "pdf-73a5805561d0": {
+      "url": "https://mtridleymines.com.au/wp-content/uploads/2025/12/03027675.pdf",
+      "sha256": "73a5805561d058c30e9d0ab6ffff1563e349e9946e3f07cc765d0ac5231a03ab",
+      "medium": "PDF"
+    },
+    "pdf-43f7801f5d16": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7172144.pdf",
+      "sha256": "43f7801f5d164d4b99ef9cccdccedf6c06088227749f31bb8dc02c29d1f46f98",
+      "medium": "PDF"
+    },
+    "pdf-bd96ff45cede": {
+      "url": "https://www.iluka.com/media/hlbhtwnj/final-iluka-ar24-25225.pdf",
+      "sha256": "bd96ff45cede25cd3b070b80efc7c4af86572129b00ec89c7d11192dbdd60e38",
+      "medium": "PDF"
+    },
+    "pdf-6477c9c927ab": {
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ARU_2024.pdf",
+      "sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92",
+      "medium": "PDF"
+    },
+    "pdf-8f897b234fb6": {
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ASM_2024.pdf",
+      "sha256": "8f897b234fb6422933d4888d01d3d1cc5042188cce1703290804d08a47b5f450",
+      "medium": "PDF"
+    },
+    "pdf-21885369bd48": {
+      "url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/ASX_ABX_2024.pdf",
+      "sha256": "21885369bd4836f16f62d51c0b3901798a84131288add0a3861dd80df0afc624",
+      "medium": "PDF"
+    },
+    "pdf-62556bfd2bb2": {
+      "url": "https://wcsecure.weblink.com.au/pdf/VHM/03133565.pdf",
+      "sha256": "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293",
+      "medium": "PDF"
+    },
+    "pdf-97d7177470d5": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/4417694.pdf",
+      "sha256": "97d7177470d5cdd79aa885f6ac28be24368f7beb2f26b5b68bf7a46ce6d07ab3",
+      "medium": "PDF"
+    },
+    "pdf-6bc2250be347": {
+      "url": "https://www.itechminerals.com.au/wp-content/uploads/2022/08/20220818ITMExplorationTargetDefinedatCaralueBluff.pdf",
+      "sha256": "6bc2250be34740feb21cc96fadc0885aa21b916aad95bc8234b9380c3c6661f8",
+      "medium": "PDF"
+    },
+    "pdf-ee8e98819638": {
+      "url": "https://wcsecure.weblink.com.au/pdf/RDM/02868906.pdf",
+      "sha256": "ee8e98819638ddc9dd5e535def8babcedd1bc102f73cef39d54099ff654d73b5",
+      "medium": "PDF"
+    },
+    "pdf-5ef4cfbdc200": {
+      "url": "https://critica.limited/wp-content/uploads/JupiterDeliversFirst160MtIndicatedRareEarthResource12Oct26.pdf",
+      "sha256": "5ef4cfbdc2008d405f793cf5de4eb212a4560b8f66f31fc1697b47af1f9c206e",
+      "medium": "PDF"
+    },
+    "pdf-38cca45b3b4a": {
+      "url": "https://astronlimited.com.au/wp-content/uploads/2026/03/Donald-Project-MIN5532-Mineral-Resource-and-Ore-Reserves-Update-February-2026.pdf",
+      "sha256": "38cca45b3b4a1da7b221b629025142b90fa47be1477eebaf52083529658c1294",
+      "medium": "PDF"
+    },
+    "pdf-6fc10fc0475c": {
+      "url": "https://api.investi.com.au/api/announcements/wc1/ea9172ff-a94.pdf",
+      "sha256": "6fc10fc0475c5572ae75a4b36099526c8ecea7ecfe790f07a80e495487fbad7e",
+      "medium": "PDF"
+    },
+    "pdf-88fbd32c474e": {
+      "url": "https://wcsecure.weblink.com.au/pdf/IDA/02565571.pdf",
+      "sha256": "88fbd32c474e69177d8b3c260601c9f12e321010fafb474a95345d0a796292f9",
+      "medium": "PDF"
+    },
+    "pdf-22016f67e614": {
+      "url": "https://wcsecure.weblink.com.au/pdf/ADC/02889628.pdf",
+      "sha256": "22016f67e614f73963e5a2252e0ec78184ed3906d668649e0dbdb17c365dba59",
+      "medium": "PDF"
+    },
+    "pdf-b3aa56c4d43c": {
+      "url": "https://wcsecure.weblink.com.au/pdf/ADC/03011697.pdf",
+      "sha256": "b3aa56c4d43c5be3947b0c689f1a887e6e8f6a60e16d64f47b3e3caf878c900e",
+      "medium": "PDF"
+    },
+    "cannie": {
+      "url": "https://www.vhmltd.com.au/projects/the-cannie-project/",
+      "sha256": "d6144b59633d145f292a82048d144e5c8c8b65ba5271f7fc6bd55c399f779a7f",
+      "medium": "WEB"
+    },
+    "smoke": {
+      "url": "https://terrainminerals.com.au/projects/smokebush-project-galliumree",
+      "sha256": "2c587db18ac19f55a92a8b6cf179f374b4701869e7561cfecaa6fad3ae4ff790",
+      "medium": "WEB"
+    },
+    "itpn": {
+      "url": "https://www.itechminerals.com.au/projects/reynolds-range-ree-lithium-project/",
+      "sha256": "cd7600de6ccb3b5bbb3834d69fbe01e0f829c85158af0af62317c17f4bba53fa",
+      "medium": "WEB"
+    },
+    "ita": {
+      "url": "https://www.itechminerals.com.au/projects-and-commodities/",
+      "sha256": "b6cd14e23dca13a38383ed72d654535de82f963c7860b5d5f844886ee84f80e1",
+      "medium": "WEB"
+    },
+    "khal": {
+      "url": "https://rarex.com.au/khaleesi-exploration",
+      "sha256": "beb9300280055b9723831f45988a12289222e43b2f7d565a2c8cbfc6cd9295f9",
+      "medium": "WEB"
+    },
+    "pdf-e76133860df3": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/7176340.pdf",
+      "sha256": "e76133860df31d3ed9ba8a024a9671566dc585a9444bca562b32f7e564cdcf01",
+      "medium": "PDF"
+    },
+    "pdf-0f8e2a9ffd3f": {
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6554867.pdf",
+      "sha256": "0f8e2a9ffd3fb81f66c8109c3e7a5e2b9b3f474230869b42d3de39f202c9328e",
+      "medium": "PDF"
+    },
+    "lort": {
+      "url": "https://terrainminerals.com.au/projects/lort-river-project-ree",
+      "sha256": "98abb416458b62e8955ab5bd1ee3400cb1481eedb81d665c1df9f9201767e515",
+      "medium": "WEB"
+    },
+    "nowie": {
+      "url": "https://www.vhmltd.com.au/projects/nowie-project/",
+      "sha256": "732a9f407e7698b632ae752dd1e985f983e554671f248ab87067584f83d73558",
+      "medium": "WEB"
+    },
+    "finger": {
+      "url": "https://resources.vic.gov.au/landholders-and-community/key-site-updates/fingerboards-mineral-sands-project",
+      "sha256": "2ee0565c9c4f265af6e8753689dee0f8bf8b407563c86d16178d47215cb81bf6",
+      "medium": "WEB"
+    },
+    "avon": {
+      "url": "https://resources.vic.gov.au/landholders-and-community/key-site-updates/avonbank-mineral-sands-project",
+      "sha256": "c708343cfa1789f295d79fbeda213645a0d273f10ed630c2bf63001bf73fe158",
+      "medium": "WEB"
+    },
+    "enovac": {
+      "url": "https://enovamining.com/projects/charley-creek-rare-earth-project/",
+      "sha256": "c203ae07bf206d66ad17c05ca3f1853104b5031b1cbcb7512202b0fd11d8a968",
+      "medium": "WEB"
+    },
+    "bhp": {
+      "url": "https://www.bhp.com/what-we-do/global-locations/australia/south-australia/olympic-dam",
+      "sha256": "5d7b64a354e9aee3f5724788990849b8210a7a1131f7e5620f117f6620eccb7b",
+      "medium": "WEB"
+    },
+    "atlas": {
+      "url": "https://www.tronox.com/aus_operations/atlas-campaspe-aemr-2018/",
+      "sha256": "9199116dcc399385998cd088ede808438ec170da0835af0544f2c505952ff8b7",
+      "medium": "WEB"
+    },
+    "thund": {
+      "url": "https://www.kmsands.com.au/thunderbird",
+      "sha256": "8809cf18a9bd1883451cd91e7e12c22151a82ead21a3c8da8f5fc3659c079fb0",
+      "medium": "WEB"
+    },
+    "austmin": {
+      "url": "https://www.encounterresources.com.au/",
+      "sha256": "c52c056433a4d566c43b18105e175c5df1d6c3c512c82989c00a286fac9773d9",
+      "medium": "WEB"
+    },
+    "bal": {
+      "url": "https://www.iluka.com/operations-resource-development/operations/balranald/",
+      "sha256": "258a0b824fa7f9b3135f0d8cfe8eba0fbb73c6a79839f6722d59086d8df546fd",
+      "medium": "WEB"
+    },
+    "circle": {
+      "url": "https://meekametals.com.au/",
+      "sha256": "1a065dd834d62c444a1e1c5bee2b15ff5ff9e7dc3afefd6d90751865c7f56cec",
+      "medium": "WEB"
+    },
+    "cobgov": {
+      "url": "https://www.naif.gov.au/our-projects/strandline-resources-coburn-heavy-minerals-project/",
+      "sha256": "c36b78f041fab89f180c116f05894055566104e102eb4a749a8403c7fcbbcb22",
+      "medium": "WEB"
+    }
+  },
+  "projects": [
+    {
+      "name": "Koppamurra",
+      "state": "SA",
+      "key": "pilot/171ffafe-6316-411c-8660-6ad722d5d13c",
+      "family": "Koppamurra",
+      "evidence": [
+        {
+          "source": "pdf-dde45a819505",
+          "locator": "PDF p. 19"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Koppamurra"
+        }
+      ],
+      "project_id": "171ffafe-6316-411c-8660-6ad722d5d13c",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "AR3",
+      "scope": "PROJECT",
+      "history": [
+        {
+          "kind": "SUBSIDIARY",
+          "organization": "RDBD Developments Pty Ltd",
+          "related": "Australian Rare Earths Limited",
+          "start": "2025-06-30",
+          "end": "2025-06-30",
+          "evidence": {
+            "source": "pdf-43f7801f5d16",
+            "locator": "PDF p. 67 / group entities"
+          }
+        },
+        {
+          "kind": "SUBSIDIARY",
+          "organization": "RDBD Developments Pty Ltd",
+          "related": "Australian Rare Earths Limited",
+          "start": "2026-06-30",
+          "end": "2026-06-30",
+          "evidence": {
+            "source": "pdf-dde45a819505",
+            "locator": "PDF p. 69 / group entities"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Yangibana",
+      "state": "WA",
+      "key": "pilot/f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "family": "Yangibana",
+      "evidence": [
+        {
+          "source": "pdf-a861c5b10888",
+          "locator": "PDF p. 14"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Yangibana"
+        }
+      ],
+      "project_id": "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66",
+      "stage": "UNKNOWN",
+      "issuer": "HAS",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Brockman",
+      "state": "WA",
+      "key": "pilot/85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "family": "Brockman",
+      "evidence": [
+        {
+          "source": "pdf-a861c5b10888",
+          "locator": "PDF p. 14"
+        }
+      ],
+      "project_id": "85a84828-706b-4584-8a0a-ce12fd8fd62a",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "HAS",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Cummins Range",
+      "state": "WA",
+      "key": "pilot/cde736cd-50f5-4fbf-af20-3997e5a8445a",
+      "family": "Cummins Range",
+      "evidence": [
+        {
+          "source": "pdf-eb91c060ee92",
+          "locator": "PDF p. 2"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Cummins Range"
+        }
+      ],
+      "project_id": "cde736cd-50f5-4fbf-af20-3997e5a8445a",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "REE",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Mt Mansbridge",
+      "state": "WA",
+      "key": "pilot/f07171ea-9bca-4627-ae6a-dbe5aaab925e",
+      "family": "Mt Mansbridge",
+      "evidence": [
+        {
+          "source": "pdf-ac3aa0fec2a5",
+          "locator": "PDF p. 2"
+        }
+      ],
+      "project_id": "f07171ea-9bca-4627-ae6a-dbe5aaab925e",
+      "stage": "EXPLORATION",
+      "issuer": "REE",
+      "scope": "PROJECT",
+      "aliases": [
+        "Mount Mansbridge"
+      ]
+    },
+    {
+      "name": "Splinter Rock",
+      "state": "WA",
+      "key": "pilot/2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+      "family": "Splinter Rock",
+      "evidence": [
+        {
+          "source": "pdf-225a2d91c716",
+          "locator": "PDF p. 14"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Splinter Rock"
+        }
+      ],
+      "project_id": "2618d4fb-4ea8-4612-a3f7-0541051a32e9",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "ADA",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "North Stanmore",
+      "state": "WA",
+      "key": "pilot/5c05f7a4-a045-418c-ac59-76fc998d00f1",
+      "family": "North Stanmore",
+      "evidence": [
+        {
+          "source": "pdf-0dab8d32864b",
+          "locator": "PDF p. 5"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / North Stanmore"
+        }
+      ],
+      "project_id": "5c05f7a4-a045-418c-ac59-76fc998d00f1",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "VTM",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Eneabba",
+      "state": "WA",
+      "key": "pilot/96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+      "family": "Eneabba",
+      "evidence": [
+        {
+          "source": "pdf-f78d0cf14241",
+          "locator": "PDF p. 23"
+        }
+      ],
+      "project_id": "96b28ed8-aee8-4ea1-aca3-69d67ddc318c",
+      "stage": "UNKNOWN",
+      "issuer": "ILU",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Jacinth-Ambrosia",
+      "state": "SA",
+      "key": "pilot/d1b12432-c9ff-4685-98fd-63513445dbd1",
+      "family": "Jacinth-Ambrosia",
+      "evidence": [
+        {
+          "source": "pdf-f78d0cf14241",
+          "locator": "PDF p. 4"
+        }
+      ],
+      "project_id": "d1b12432-c9ff-4685-98fd-63513445dbd1",
+      "stage": "PRODUCTION",
+      "issuer": "ILU",
+      "scope": "PROJECT",
+      "history": [
+        {
+          "kind": "SUBSIDIARY",
+          "organization": "Iluka (Eucla Basin) Pty Ltd",
+          "related": "Iluka Resources Limited",
+          "start": "2024-12-31",
+          "end": "2024-12-31",
+          "evidence": {
+            "source": "pdf-bd96ff45cede",
+            "locator": "PDF p. 122 / group entities"
+          }
+        },
+        {
+          "kind": "SUBSIDIARY",
+          "organization": "Iluka (Eucla Basin) Pty Ltd",
+          "related": "Iluka Resources Limited",
+          "start": "2025-12-31",
+          "end": "2025-12-31",
+          "evidence": {
+            "source": "pdf-f78d0cf14241",
+            "locator": "PDF p. 140 / group entities"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Browns Range",
+      "state": "WA",
+      "key": "pilot/34b02717-ae5f-4dba-a76d-7d690d869cd6",
+      "family": "Browns Range",
+      "evidence": [
+        {
+          "source": "pdf-77d5617d94ed",
+          "locator": "PDF p. 53"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Browns Range"
+        }
+      ],
+      "project_id": "34b02717-ae5f-4dba-a76d-7d690d869cd6",
+      "stage": "UNKNOWN",
+      "issuer": "NTU",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "John Galt",
+      "state": "WA",
+      "key": "pilot/fdf865f4-6ee4-45d2-a63d-1f65f998f674",
+      "family": "John Galt",
+      "evidence": [
+        {
+          "source": "pdf-77d5617d94ed",
+          "locator": "PDF p. 57"
+        }
+      ],
+      "project_id": "fdf865f4-6ee4-45d2-a63d-1f65f998f674",
+      "stage": "EXPLORATION",
+      "issuer": "NTU",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Mt Weld",
+      "state": "WA",
+      "key": "pilot/f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+      "family": "Mt Weld",
+      "evidence": [
+        {
+          "source": "pdf-82f9b0ffff02",
+          "locator": "PDF p. 136"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Mount Weld"
+        }
+      ],
+      "project_id": "f98b3f8f-d77c-4f10-a573-339b2ec5614c",
+      "stage": "PRODUCTION",
+      "issuer": "LYC",
+      "scope": "PROJECT",
+      "aliases": [
+        "Mount Weld"
+      ]
+    },
+    {
+      "name": "Mangaroon",
+      "state": "WA",
+      "key": "pilot/ad827842-4ab6-4a4d-b699-75095fb46ad9",
+      "family": "Mangaroon",
+      "evidence": [
+        {
+          "source": "pdf-90e2a0a8c11b",
+          "locator": "PDF p. 53"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Mangaroon"
+        }
+      ],
+      "project_id": "ad827842-4ab6-4a4d-b699-75095fb46ad9",
+      "stage": "UNKNOWN",
+      "issuer": "DRE",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Mt Clere",
+      "state": "WA",
+      "key": "pilot/5ea5d23a-8462-4f0b-95a3-d6550ea7d02e",
+      "family": "Mt Clere",
+      "evidence": [
+        {
+          "source": "pdf-da3fd6367662",
+          "locator": "PDF p. 13"
+        }
+      ],
+      "project_id": "5ea5d23a-8462-4f0b-95a3-d6550ea7d02e",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "KTA",
+      "scope": "PROJECT",
+      "aliases": [
+        "Mount Clere"
+      ]
+    },
+    {
+      "name": "Comet",
+      "state": "SA",
+      "key": "pilot/72e5f4c3-01ec-4feb-9d1b-bc56b465c49f",
+      "family": "Comet",
+      "evidence": [
+        {
+          "source": "pdf-86e45365f1db",
+          "locator": "PDF p. 6"
+        }
+      ],
+      "project_id": "72e5f4c3-01ec-4feb-9d1b-bc56b465c49f",
+      "stage": "EXPLORATION",
+      "issuer": "PTR",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Boland",
+      "state": "SA",
+      "key": "pilot/2f1e53d6-15f3-4c62-8ed1-85f816e56eec",
+      "family": "Boland",
+      "evidence": [
+        {
+          "source": "pdf-1507c41c9d61",
+          "locator": "PDF p. 5"
+        }
+      ],
+      "project_id": "2f1e53d6-15f3-4c62-8ed1-85f816e56eec",
+      "stage": "UNKNOWN",
+      "issuer": "COBR",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Grass Patch",
+      "state": "WA",
+      "key": "pilot/815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+      "family": "Grass Patch",
+      "evidence": [
+        {
+          "source": "pdf-73a5805561d0",
+          "locator": "PDF p. 5"
+        }
+      ],
+      "project_id": "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff",
+      "stage": "RESOURCE_DEFINITION",
+      "issuer": "MRD",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Nolans",
+      "state": "NT",
+      "key": "archive/094a6c5a-c4ac-5475-bf76-cc50605f8799",
+      "family": "Nolans",
+      "evidence": [
+        {
+          "source": "pdf-6477c9c927ab",
+          "locator": "PDF p. 15"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Nolans Bore"
+        }
+      ],
+      "project_id": "094a6c5a-c4ac-5475-bf76-cc50605f8799",
+      "issuer": "ARU",
+      "aliases": [
+        "Nolans Bore"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Dubbo",
+      "state": "NSW",
+      "key": "archive/555e5339-6847-5bb9-bf50-3ae5671c622c",
+      "family": "Dubbo",
+      "evidence": [
+        {
+          "source": "pdf-8f897b234fb6",
+          "locator": "PDF p. 21"
+        },
+        {
+          "source": "nswr",
+          "locator": "Dubbo Project / Toongi"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Toongi"
+        }
+      ],
+      "project_id": "555e5339-6847-5bb9-bf50-3ae5671c622c",
+      "issuer": "ASM",
+      "aliases": [
+        "Toongi"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Deep Leads – Rubble Mound – Wind Break",
+      "state": "TAS",
+      "key": "archive/937eb26a-03e5-5531-bc3b-78d9c0251fd8",
+      "family": "Deep Leads – Rubble Mound – Wind Break",
+      "evidence": [
+        {
+          "source": "pdf-21885369bd48",
+          "locator": "PDF p. 6"
+        }
+      ],
+      "project_id": "937eb26a-03e5-5531-bc3b-78d9c0251fd8",
+      "issuer": "ABX",
+      "aliases": [],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Goschen",
+      "state": "VIC",
+      "key": "archive/9021ae77-983e-5dfb-ba95-7686bd03b1e2",
+      "family": "Goschen district",
+      "evidence": [
+        {
+          "source": "pdf-62556bfd2bb2",
+          "locator": "Goschen / issuer report"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Goschen"
+        }
+      ],
+      "project_id": "9021ae77-983e-5dfb-ba95-7686bd03b1e2",
+      "issuer": "VHM",
+      "aliases": [],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Cowalinya",
+      "state": "WA",
+      "key": "archive/aff0a02a-deca-551a-a055-5c9d15e40e2c",
+      "family": "Cowalinya",
+      "evidence": [
+        {
+          "source": "pdf-97d7177470d5",
+          "locator": "Cowalinya / issuer report"
+        }
+      ],
+      "project_id": "aff0a02a-deca-551a-a055-5c9d15e40e2c",
+      "issuer": "HRE",
+      "aliases": [
+        "Subron"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Caralue Bluff",
+      "state": "SA",
+      "key": "archive/da0ff9df-c023-5b38-845a-ba10bffda6d2",
+      "family": "Caralue Bluff",
+      "evidence": [
+        {
+          "source": "pdf-6bc2250be347",
+          "locator": "Caralue Bluff / issuer report"
+        }
+      ],
+      "project_id": "da0ff9df-c023-5b38-845a-ba10bffda6d2",
+      "issuer": "ITM",
+      "aliases": [
+        "Caralue Bluff West"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Sybella",
+      "state": "QLD",
+      "key": "archive/54d8d7ff-92e6-571a-b366-4eb705fdac0e",
+      "family": "Sybella",
+      "evidence": [
+        {
+          "source": "pdf-ee8e98819638",
+          "locator": "Sybella / issuer report"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Sybella"
+        }
+      ],
+      "project_id": "54d8d7ff-92e6-571a-b366-4eb705fdac0e",
+      "issuer": "RDM",
+      "aliases": [
+        "Sybella REO"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Jupiter",
+      "state": "WA",
+      "key": "archive/d25e2be0-c55e-5740-96c9-cc74a9b608f4",
+      "family": "Jupiter",
+      "evidence": [
+        {
+          "source": "pdf-5ef4cfbdc200",
+          "locator": "Jupiter / issuer report"
+        }
+      ],
+      "project_id": "d25e2be0-c55e-5740-96c9-cc74a9b608f4",
+      "issuer": "CRI",
+      "aliases": [
+        "Jupiter and the Brothers",
+        "Brothers"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Donald",
+      "state": "VIC",
+      "key": "archive/d76602bd-5e9d-5225-b7da-3767a2c07eef",
+      "family": "Donald",
+      "evidence": [
+        {
+          "source": "pdf-38cca45b3b4a",
+          "locator": "Donald / issuer report"
+        }
+      ],
+      "project_id": "d76602bd-5e9d-5225-b7da-3767a2c07eef",
+      "issuer": "ATR",
+      "aliases": [
+        "MIN5532"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Salazar",
+      "state": "WA",
+      "key": "archive/3cfcb617-d492-50a1-a8e1-e1e280041064",
+      "family": "Salazar",
+      "evidence": [
+        {
+          "source": "pdf-6fc10fc0475c",
+          "locator": "Salazar / issuer report"
+        }
+      ],
+      "project_id": "3cfcb617-d492-50a1-a8e1-e1e280041064",
+      "issuer": "WC1",
+      "aliases": [
+        "Newmont",
+        "O’Connor"
+      ],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Central Gawler",
+      "state": "SA",
+      "key": "archive/d452be81-73af-533c-b015-62c76e86549d",
+      "family": "Central Gawler",
+      "evidence": [
+        {
+          "source": "pdf-88fbd32c474e",
+          "locator": "Central Gawler / issuer report"
+        }
+      ],
+      "project_id": "d452be81-73af-533c-b015-62c76e86549d",
+      "issuer": "IDA",
+      "aliases": [],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Goschen Central",
+      "state": "VIC",
+      "key": "archive/927347c6-c76f-5d6d-b25a-8752a246e7b8",
+      "family": "Goschen district",
+      "evidence": [
+        {
+          "source": "pdf-22016f67e614",
+          "locator": "Goschen Central / issuer report"
+        },
+        {
+          "source": "pdf-b3aa56c4d43c",
+          "locator": "Goschen Central / issuer report"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Goschen Central"
+        }
+      ],
+      "project_id": "927347c6-c76f-5d6d-b25a-8752a246e7b8",
+      "issuer": "ADC",
+      "aliases": [],
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Thunderbird",
+      "state": "WA",
+      "key": "ga/Thunderbird",
+      "family": "Thunderbird",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Thunderbird"
+        },
+        {
+          "source": "thund",
+          "locator": "Thunderbird Operations"
+        }
+      ],
+      "project_id": "66fdcfc1-44a8-5a0e-ac15-2aa3d5fe610e",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": null
+    },
+    {
+      "name": "Coburn",
+      "state": "WA",
+      "key": "ga/Coburn",
+      "family": "Coburn",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Coburn"
+        },
+        {
+          "source": "cobgov",
+          "locator": "Strandline Resources / Coburn Heavy Mineral Sands Project"
+        }
+      ],
+      "project_id": "0df230cc-5e80-5a1b-95fa-b14a5d8905f1",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS"
+    },
+    {
+      "name": "Mary Kathleen",
+      "state": "QLD",
+      "key": "ga/Mary Kathleen",
+      "family": "Mary Kathleen",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Mary Kathleen"
+        }
+      ],
+      "project_id": "58b56c9d-65bf-5263-81af-370deee9ff84",
+      "scope": "DEPOSIT",
+      "geology": "HARD_ROCK"
+    },
+    {
+      "name": "Olympic Dam",
+      "state": "SA",
+      "key": "ga/Olympic Dam",
+      "family": "Olympic Dam",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Olympic Dam"
+        },
+        {
+          "source": "bhp",
+          "locator": "South Australia / Olympic Dam operation"
+        }
+      ],
+      "project_id": "0483117f-920a-55d4-98d4-152a884e2a6a",
+      "scope": "PROJECT",
+      "geology": "HARD_ROCK",
+      "issuer": null
+    },
+    {
+      "name": "Copi North",
+      "state": "NSW",
+      "key": "ga/Copi North",
+      "family": "Copi North",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Copi North"
+        }
+      ],
+      "project_id": "68903430-6422-5e55-b9fa-c29de4a982b5",
+      "scope": "DEPOSIT",
+      "geology": "HEAVY_MINERAL_SANDS"
+    },
+    {
+      "name": "Nowie",
+      "state": "VIC",
+      "key": "ga/Nowie",
+      "family": "Nowie",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Nowie"
+        },
+        {
+          "source": "nowie",
+          "locator": "Nowie Project"
+        }
+      ],
+      "project_id": "4a6fdb20-a8b3-5ba1-b382-6a9b94ae67b8",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": "VHM"
+    },
+    {
+      "name": "Avonbank",
+      "state": "VIC",
+      "key": "ga/Avonbank",
+      "family": "Avonbank",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Avonbank"
+        },
+        {
+          "source": "avon",
+          "locator": "Avonbank Mineral Sands Project"
+        }
+      ],
+      "project_id": "3adec6ee-f3c9-5e5b-9e92-58b069004a17",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": null
+    },
+    {
+      "name": "Wedderburn",
+      "state": "VIC",
+      "key": "ga/Wedderburn",
+      "family": "Wedderburn",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Wedderburn"
+        }
+      ],
+      "project_id": "ecb9b815-4c91-5fbe-9f2b-f49426c01ed6",
+      "scope": "DEPOSIT",
+      "geology": "HEAVY_MINERAL_SANDS"
+    },
+    {
+      "name": "Glenaladale",
+      "state": "VIC",
+      "key": "ga/Glenaladale",
+      "family": "Glenaladale",
+      "evidence": [
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Glenaladale"
+        },
+        {
+          "source": "finger",
+          "locator": "Fingerboards Mineral Sands Project near Glenaladale"
+        }
+      ],
+      "project_id": "69dce596-5383-5b3d-a116-538f0f8a895c",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": null,
+      "aliases": [
+        "Fingerboards"
+      ]
+    },
+    {
+      "name": "Barkly",
+      "state": "NT",
+      "key": "ntgs/Barkly",
+      "family": "Barkly Rare Earths Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "Barkly / Barkly Rare Earths Ltd / Rare Earth Elements"
+        }
+      ],
+      "project_id": "736a8cbd-df2b-53cd-a2bb-e780fae1dfe3",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Callista",
+      "state": "NT",
+      "key": "ntgs/Callista",
+      "family": "GSW Resources Pty Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "Callista / GSW Resources Pty Ltd / Rare Earth Elements"
+        }
+      ],
+      "project_id": "13f2dc50-00d9-5298-8f9b-f0b1c3e203da",
+      "scope": "EXPLORATION_TARGET"
+    },
+    {
+      "name": "Charley Creek",
+      "state": "NT",
+      "key": "ntgs/Charley Creek",
+      "family": "Enova Mining Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "Charley Creek / Enova Mining Ltd / Rare Earth Elements"
+        },
+        {
+          "source": "gamap",
+          "locator": "AIMR 2025 fig. 29 / Charley Creek"
+        },
+        {
+          "source": "ntree",
+          "locator": "Placer-type REE mineralisation"
+        },
+        {
+          "source": "enovac",
+          "locator": "Charley Creek Rare Earth Project"
+        }
+      ],
+      "project_id": "bcd36a10-92bf-526b-b45d-237a2c34f93b",
+      "scope": "PROJECT",
+      "issuer": null
+    },
+    {
+      "name": "North Barkly",
+      "state": "NT",
+      "key": "ntgs/North Barkly",
+      "family": "GCM Corporation Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "North Barkly / GCM Corporation Ltd / Rare Earth Elements"
+        }
+      ],
+      "project_id": "a0a83b2b-7f70-5189-b824-39f9bd9a1bcb",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Quantum",
+      "state": "NT",
+      "key": "ntgs/Quantum",
+      "family": "Desoto Resources Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "Quantum / Desoto Resources Ltd / Rare Earth Elements"
+        }
+      ],
+      "project_id": "b72c93ab-b526-5b2a-ae49-c186eab7795f",
+      "scope": "EXPLORATION_TARGET"
+    },
+    {
+      "name": "Southwark Shear Zone",
+      "state": "NT",
+      "key": "ntgs/Southwark Shear Zone",
+      "family": "URO Corp Ltd",
+      "evidence": [
+        {
+          "source": "ntc",
+          "locator": "Southwark Shear Zone / URO Corp Ltd / Rare Earth Elements"
+        }
+      ],
+      "project_id": "5ceb80e2-78b5-5fdb-bdfc-ff8e4c283ea4",
+      "scope": "EXPLORATION_TARGET"
+    },
+    {
+      "name": "Circle Valley",
+      "state": "WA",
+      "key": "gswa/J05075",
+      "family": "Circle Valley",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=15 / Circle Valley"
+        },
+        {
+          "source": "circle",
+          "locator": "Circle Valley Project, historic REE lead only"
+        }
+      ],
+      "project_id": "367d1555-21e4-52c9-91a2-07ab8981bb11",
+      "scope": "PROJECT",
+      "issuer": "MEK"
+    },
+    {
+      "name": "Lort River",
+      "state": "WA",
+      "key": "gswa/J06464",
+      "family": "Lort River",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=18 / Lort River / Terrain Minerals"
+        },
+        {
+          "source": "lort",
+          "locator": "Lort River Project - REE"
+        }
+      ],
+      "project_id": "48116668-b830-5988-b34a-da29d5c99dd0",
+      "scope": "PROJECT",
+      "issuer": "TMX"
+    },
+    {
+      "name": "Cardunia Rocks",
+      "state": "WA",
+      "key": "gswa/J05470",
+      "family": "Manna REE-Li",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=20 / Manna REE-Li"
+        }
+      ],
+      "project_id": "2aab63ef-b87c-5f83-b9b9-f8b2d3cc6ca8",
+      "scope": "EXPLORATION_TARGET"
+    },
+    {
+      "name": "East Laverton Nickel-REE",
+      "state": "WA",
+      "key": "gswa/2023-28",
+      "family": "East Laverton Nickel-REE",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=28 / East Laverton Nickel-REE"
+        }
+      ],
+      "project_id": "a8e56f21-7166-5362-bdce-e35f763ad3de",
+      "scope": "EXPLORATION_TARGET"
+    },
+    {
+      "name": "Aileron",
+      "state": "WA",
+      "key": "gswa/J05477",
+      "family": "Aileron",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=32 / Aileron"
+        },
+        {
+          "source": "austmin",
+          "locator": "Aileron Project / West Arunta"
+        }
+      ],
+      "project_id": "2193e237-acdb-58b3-83c7-b02e3c8bf80b",
+      "scope": "PROJECT",
+      "issuer": "ENR"
+    },
+    {
+      "name": "Lyons",
+      "state": "WA",
+      "key": "gswa/J06061",
+      "family": "Lyons",
+      "evidence": [
+        {
+          "source": "waexp",
+          "locator": "2023 / OBJECTID_1=36 / Lyons"
+        },
+        {
+          "source": "waexp",
+          "locator": "PROJECT J06061 / SITE S0241031 / TARGET_COM RARE EARTH ELEMENTS"
+        }
+      ],
+      "project_id": "eaa42923-6abd-5c6c-bf02-03c4c2dcaab6",
+      "scope": "PROJECT",
+      "stage": "EXPLORATION"
+    },
+    {
+      "name": "Narraburra",
+      "state": "NSW",
+      "key": "nsw/Narraburra",
+      "family": "Narraburra",
+      "evidence": [
+        {
+          "source": "nswr",
+          "locator": "Narraburra REE project"
+        },
+        {
+          "source": "nswmap",
+          "locator": "Narraburra REE"
+        }
+      ],
+      "project_id": "28510b00-e73b-52f0-8591-7070bb9acc8a",
+      "scope": "PROJECT",
+      "geology": "IONIC_CLAY"
+    },
+    {
+      "name": "Atlas-Campaspe",
+      "state": "NSW",
+      "key": "nsw/Atlas-Campaspe",
+      "family": "Atlas-Campaspe",
+      "evidence": [
+        {
+          "source": "nswmap",
+          "locator": "NSW REE map / Atlas-Campaspe"
+        },
+        {
+          "source": "atlas",
+          "locator": "Atlas-Campaspe Mine annual environmental report"
+        }
+      ],
+      "project_id": "6a9ce5b3-cb6d-56bb-84c7-8760b82e2bce",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": null
+    },
+    {
+      "name": "West Balranald",
+      "state": "NSW",
+      "key": "nsw/West Balranald",
+      "family": "West Balranald",
+      "evidence": [
+        {
+          "source": "nswmap",
+          "locator": "NSW REE map / West Balranald"
+        },
+        {
+          "source": "bal",
+          "locator": "Balranald project"
+        },
+        {
+          "source": "pdf-bd96ff45cede",
+          "locator": "PDF p. 27 / Balranald / West Balranald deposit"
+        }
+      ],
+      "project_id": "d99ebd9e-6ee3-5fbc-8475-6992d83b2eb3",
+      "scope": "PROJECT",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "issuer": "ILU",
+      "aliases": [
+        "Balranald"
+      ]
+    },
+    {
+      "name": "Wimmera",
+      "state": "VIC",
+      "key": "iluka/Wimmera",
+      "family": "Wimmera",
+      "evidence": [
+        {
+          "source": "iluka",
+          "locator": "Wimmera project / zircon and rare earths"
+        }
+      ],
+      "project_id": "4a737aeb-eb1b-56b9-9e70-b447f55bddcd",
+      "scope": "PROJECT",
+      "issuer": "ILU",
+      "geology": "HEAVY_MINERAL_SANDS"
+    },
+    {
+      "name": "Cannie",
+      "state": "VIC",
+      "key": "vhm/Cannie",
+      "family": "Cannie",
+      "evidence": [
+        {
+          "source": "cannie",
+          "locator": "Cannie Project / TREO + Y"
+        }
+      ],
+      "project_id": "e6621fb4-6acd-5b4d-8e4e-01e315b379d4",
+      "issuer": "VHM",
+      "geology": "HEAVY_MINERAL_SANDS",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Smokebush",
+      "state": "WA",
+      "key": "tmx/Smokebush",
+      "family": "Smokebush",
+      "evidence": [
+        {
+          "source": "smoke",
+          "locator": "Smokebush Project - Gallium/REE"
+        }
+      ],
+      "project_id": "8a9b086e-2df0-5619-8a21-6acbaf1cc955",
+      "issuer": "TMX",
+      "scope": "PROJECT"
+    },
+    {
+      "name": "Reynolds Range",
+      "state": "NT",
+      "key": "itm/Reynolds Range",
+      "family": "Reynolds Range",
+      "evidence": [
+        {
+          "source": "itpn",
+          "locator": "Location, stage and REE target"
+        },
+        {
+          "source": "ita",
+          "locator": "Reynolds Range / REE"
+        }
+      ],
+      "project_id": "3d014901-1be3-55c9-89a7-9ed2f8c76ee9",
+      "issuer": "ITM",
+      "scope": "PROJECT",
+      "stage": "EXPLORATION"
+    },
+    {
+      "name": "Khaleesi",
+      "state": "WA",
+      "key": "rarex/Khaleesi",
+      "family": "Khaleesi",
+      "evidence": [
+        {
+          "source": "khal",
+          "locator": "14 Oct 2024 / Nb and REE"
+        },
+        {
+          "source": "pdf-e76133860df3",
+          "locator": "PDF p. 10 / Khaleesi Project"
+        },
+        {
+          "source": "pdf-0f8e2a9ffd3f",
+          "locator": "PDF p. 4 / Khaleesi REE-Nb"
+        }
+      ],
+      "project_id": "397e8c81-e03c-5db1-a145-ed261a7d4296",
+      "issuer": "REE",
+      "scope": "PROJECT",
+      "history": [
+        {
+          "kind": "ACQUISITION",
+          "organization": "RareX Limited",
+          "related": "Khaleesi Project",
+          "start": "2024-09-30",
+          "end": "2024-09-30",
+          "evidence": {
+            "source": "pdf-0f8e2a9ffd3f",
+            "locator": "PDF p. 4 / acquisition reported, observation date only"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Supplejack",
+      "state": "NT",
+      "key": "iluka/Supplejack",
+      "family": "Supplejack",
+      "evidence": [
+        {
+          "source": "pdf-f78d0cf14241",
+          "locator": "PDF p. 24 / Australia / Supplejack REE targets"
+        }
+      ],
+      "project_id": "2db16792-0586-5d67-9cc1-1cd27e4d528f",
+      "issuer": "ILU",
+      "scope": "EXPLORATION_TARGET",
+      "stage": "EXPLORATION"
+    }
+  ],
+  "reserved": [
+    "28510b00-e73b-52f0-8591-7070bb9acc8a",
+    "6a9ce5b3-cb6d-56bb-84c7-8760b82e2bce",
+    "a8e56f21-7166-5362-bdce-e35f763ad3de",
+    "2aab63ef-b87c-5f83-b9b9-f8b2d3cc6ca8",
+    "ecb9b815-4c91-5fbe-9f2b-f49426c01ed6",
+    "66fdcfc1-44a8-5a0e-ac15-2aa3d5fe610e",
+    "0df230cc-5e80-5a1b-95fa-b14a5d8905f1",
+    "58b56c9d-65bf-5263-81af-370deee9ff84",
+    "736a8cbd-df2b-53cd-a2bb-e780fae1dfe3",
+    "a0a83b2b-7f70-5189-b824-39f9bd9a1bcb",
+    "13f2dc50-00d9-5298-8f9b-f0b1c3e203da",
+    "b72c93ab-b526-5b2a-ae49-c186eab7795f",
+    "5ceb80e2-78b5-5fdb-bdfc-ff8e4c283ea4",
+    "bcd36a10-92bf-526b-b45d-237a2c34f93b",
+    "2193e237-acdb-58b3-83c7-b02e3c8bf80b",
+    "eaa42923-6abd-5c6c-bf02-03c4c2dcaab6",
+    "3adec6ee-f3c9-5e5b-9e92-58b069004a17",
+    "69dce596-5383-5b3d-a116-538f0f8a895c"
+  ]
+}

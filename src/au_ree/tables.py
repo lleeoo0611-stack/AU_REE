@@ -7,7 +7,6 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date, datetime
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -16,7 +15,6 @@ from tempfile import TemporaryDirectory
 from typing import Any, Literal
 from uuid import uuid5
 
-from pydantic import TypeAdapter
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
@@ -29,16 +27,15 @@ from extraction.pipeline import approved_pdf
 from extraction.resource_tables import TableRow, locate
 from extraction.table_regions import recover
 from extraction.table_semantics import Decision, interpret
-from ingestion.coverage_planner import ROSTER, baseline, scanner
+from ingestion.coverage_planner import baseline, scanner
 from ingestion.documents import Event, poppler
 from ingestion.intake import read_json
-from ingestion.local_importer import Rights
 from ingestion.pilot import Candidate
 from ingestion.registry import Registry, content_id
 from validation.review_queue import Review, ReviewQueue
 from validation.units import UnitNormalizer
 
-from .coverage import read_catalog
+from .coverage import verified_events
 
 
 def native_pages(data: bytes, selected: set[int]) -> dict[int, str]:
@@ -53,61 +50,6 @@ def corroborates(row: str, native: str) -> bool:
         return False
     page = " ".join(native.split()).casefold()
     return len(re.findall(r"(?<!\S)" + re.escape(literal) + r"(?!\S)", page)) == 1
-
-
-def _inputs(
-    report: dict[str, Any], rights: Path, registry: Registry, catalog: Path
-) -> dict[str, list[Event]]:
-    if (
-        report["use"] != "RESEARCH_ONLY"
-        or report["inputs"]["catalog"] != sha256(catalog.read_bytes()).hexdigest()
-        or report["inputs"]["roster"] != sha256(ROSTER.read_bytes()).hexdigest()
-        or report["inputs"]["grants"] != sha256(rights.read_bytes()).hexdigest()
-    ):
-        raise ValueError("Changed coverage inputs")
-    grants = TypeAdapter(dict[str, Rights]).validate_python(read_json(rights))
-    cutoff = date.fromisoformat(report["as_of"])
-    entries = read_catalog(catalog)
-    listings = {item.uid: item for item in entries}
-    if len(entries) != len(listings):
-        raise ValueError("Duplicate catalog entry")
-    groups: dict[str, list[Event]] = defaultdict(list)
-    seen = set()
-    events = TypeAdapter(list[Event]).validate_json(json.dumps(report["events"]))
-    for event in events:
-        if event.uid in seen:
-            raise ValueError("Duplicate coverage event")
-        seen.add(event.uid)
-        if event.status != "REGISTERED":
-            continue
-        if not event.occurrence_id or not event.sha256 or event.uid not in grants:
-            raise PermissionError("No permitted release")
-        receipt = registry.get(event.occurrence_id)
-        pub = receipt.publication
-        grants[event.uid].require_local()
-        source = report["sources"].get(event.uid)
-        item = listings.get(event.uid)
-        if (
-            not source
-            or event.uid != pub.provider + "/" + pub.event_key
-            or receipt.document.sha256 != event.sha256
-            or pub.rights != grants[event.uid]
-            or registry.history(pub.provider, pub.event_key)[-1] != receipt
-            or pub.source_url != source["url"]
-            or not source["published_at"]
-            or pub.published_at != datetime.fromisoformat(source["published_at"])
-            or not item
-            or item.date != pub.published_at
-            or item.source != pub.source_url
-            or item.headline != pub.title
-            or item.sha256 not in {None, event.sha256}
-            or item.day > cutoff
-        ):
-            raise ValueError("Source, version or date mismatch")
-        groups[event.sha256].append(event)
-    if Counter(e.status for e in events) != report["summary"]["event_status"] or not groups:
-        raise ValueError("Empty or incomplete coverage set")
-    return groups
 
 
 def context_flags(heading: str, prefix: str) -> tuple[str, ...]:
@@ -418,7 +360,7 @@ def analyze(
     report = read_json(report_path)
     if not isinstance(report, dict):
         raise ValueError("Expected coverage report")
-    groups = _inputs(report, rights, registry, catalog)
+    groups = verified_events(report, rights, registry, catalog)
     if prepare:
         if not layout or output is not None:
             raise ValueError("Preparation is cache-only")
