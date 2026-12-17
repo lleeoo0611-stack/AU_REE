@@ -1,4 +1,4 @@
-"""National discovery CLI. No extraction, model calls or formal database writes."""
+"""National discovery and opt-in local document measurement. No publication."""
 
 import argparse
 import csv
@@ -229,12 +229,18 @@ def report_gaps(
 
 
 def main(argv: list[str]) -> None:
+    if argv[:1] == ["audit-tables"]:
+        from .document_audit import main as audit_tables
+
+        return audit_tables(argv[1:])
     if argv[:1] == ["spatial"]:
         from .regional import main as spatial
 
         return spatial(argv[1:])
     parser = argparse.ArgumentParser(
-        prog="au-ree national", description=__doc__, epilog="See also national spatial --help"
+        prog="au-ree national",
+        description=__doc__,
+        epilog="See also national spatial --help and national audit-tables --help",
     )
     commands = parser.add_subparsers(dest="operation", required=True)
     commands.add_parser("roster")

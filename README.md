@@ -109,6 +109,17 @@ cmp "$R/spatial/research_controls.json" tests/evaluation/research_controls.json
 
 ### 逐列證據與套件評估
 
+只有文件評測授權時，可單獨用 `national audit-tables`。先準備已停止更新的研究索引、Poppler 與本機 Docling 資產。此命令不啟動 GIS 或 LLM，不建立資料庫或版面快取，僅在標準輸出列出統計。新頁面的文字、格位與 OCR 結果只在記憶體處理。評測授權與本機文件使用權須另外確認。
+
+```bash
+PYTHONPATH=src python -m au_ree.cli national audit-tables \
+  --mode live --local-rights-confirmed --index "$INDEX" --assets "$ASSETS"
+```
+
+- `--index` 指向已有 `intake.sqlite` 與 `raw/pdf/` 的目錄。若有交易附檔則停止。既有完整、已核對的版面快取可用 `--cache` 逐一路徑加入。遇到重複來源、缺少必要頁或摘要不符即停止。無快取的文件先讀全文，只把高價值頁送 Docling。
+- 預設僅統計新頁面的 OCR 需求，使用 `--ocr` 才呼叫本機 PaddleOCR，需在執行環境備妥相容後端。已提供的完整快取沿用既有 OCR 證據。`ocr_requests` 為依規則所需頁數，`ocr_processed` 包含快取重播。兩者不等時不可宣稱已完成 OCR。
+- `baseline` 用既有快取加上其餘文件的原生文字，`combined` 以同版規則加入候選頁版面。`gained`、`lost` 以可研究的專案 ID 去重。`projects_ab` 是至少一列達 A 或 B 的專案聯集。詳見[選頁評測及限制](docs/validation.md#候選頁與跨專案驗證)。
+
 全澳研究的 `national spatial --audit` 保留逐頁輸出，另產生 `row_evidence.json`。新報表不含原文、數值、幾何或座標。決定資料是否適合研究時要看各列的理由，頁面標籤只用來找線索。相同數值在不同列出現仍保留各自的來源識別碼，不代表有多筆獨立估計。
 
 |欄位|用途|

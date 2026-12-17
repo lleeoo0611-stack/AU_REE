@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from hashlib import file_digest, sha256
 from pathlib import Path
@@ -225,22 +225,39 @@ class Registry:
 
     def current_research(self) -> list[tuple[Receipt, str, list[UUID]]]:
         with self._transaction() as db:
-            rows = db.execute("""
-                SELECT o.receipt, s.trace,
-                    json_group_array(l.project_id) FILTER (WHERE l.project_id IS NOT NULL)
-                FROM document_occurrences o
-                JOIN research_sources s USING(occurrence_id)
-                LEFT JOIN research_links l USING(occurrence_id,trace_sha256)
-                WHERE NOT EXISTS (
-                  SELECT 1 FROM document_occurrences v
-                  WHERE v.provider=o.provider AND v.event_key=o.event_key AND v.revision>o.revision
-                )
-                GROUP BY o.occurrence_id,s.trace_sha256 ORDER BY o.occurrence_id,s.trace_sha256
-            """)
-            return [
-                (Receipt.model_validate_json(r), t, sorted(UUID(k) for k in json.loads(ids)))
-                for r, t, ids in rows
-            ]
+            return self._research_rows(db)
+
+    @staticmethod
+    def research_snapshot(root: Path) -> list[tuple[Receipt, str, list[UUID]]]:
+        """Read a closed research index. Never create a ledger or sidecar files."""
+        path = (root / "intake.sqlite").resolve(strict=True)
+        if not path.is_file() or any(
+            path.with_name(path.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal")
+        ):
+            raise ValueError("A closed research snapshot is required")
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("PRAGMA temp_store=MEMORY")
+            return Registry._research_rows(db)
+
+    @staticmethod
+    def _research_rows(db: sqlite3.Connection) -> list[tuple[Receipt, str, list[UUID]]]:
+        rows = db.execute("""
+            SELECT o.receipt, s.trace,
+                json_group_array(l.project_id) FILTER (WHERE l.project_id IS NOT NULL)
+            FROM document_occurrences o
+            JOIN research_sources s USING(occurrence_id)
+            LEFT JOIN research_links l USING(occurrence_id,trace_sha256)
+            WHERE NOT EXISTS (
+              SELECT 1 FROM document_occurrences v
+              WHERE v.provider=o.provider AND v.event_key=o.event_key AND v.revision>o.revision
+            )
+            GROUP BY o.occurrence_id,s.trace_sha256 ORDER BY o.occurrence_id,s.trace_sha256
+        """)
+        return [
+            (Receipt.model_validate_json(r), t, sorted(UUID(k) for k in json.loads(ids)))
+            for r, t, ids in rows
+        ]
 
     def as_of(self, provider: str, event_key: str, at: datetime) -> Receipt | None:
         """Local knowledge time only. Resource selection uses separate effective dates."""

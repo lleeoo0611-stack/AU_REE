@@ -40,8 +40,12 @@ def assign_project(
     current = lines[line - 1] if line is not None else ""
     local: dict[str, list[str]] = {"ROW": [current], "TABLE": [], "SECTION": [], "CONTINUATION": []}
     if context:
+        if context.kind in {"PEER_COMPARISON", "AMBIGUOUS_COMPARISON"}:
+            return Assignment(None, "COMPARISON_SCOPE")
         for c in context.evidence:
-            if c.source in {"SCOPE", "ROW_PREFIX"}:
+            if c.source == "PROJECT_CELL" and not matches(c.text, names):
+                return Assignment(None, "UNKNOWN_PROJECT_CELL")
+            if c.source in {"SCOPE", "ROW_PREFIX", "PROJECT_CELL"}:
                 local["ROW"].append(c.text)
             elif c.source in {
                 "CAPTION",
@@ -67,8 +71,18 @@ def assign_project(
             if _TITLE.search(text):
                 local["TABLE"].append(text)
                 break
+        captions = 0
         for text in reversed(lines[max(0, line - 26) : line - 1]):
-            if _SECTION.fullmatch(text.strip()):
+            heading = text.strip()
+            if re.match(r"^table\s+\d", heading, re.I):
+                captions += 1
+            if captions > 1 or re.match(r"^figure\s+\d", heading, re.I):
+                break
+            if re.fullmatch(
+                r"(?:peer|project|industry)\s+(?:comparison|benchmark)s?", heading, re.I
+            ):
+                return Assignment(None, "COMPARISON_SCOPE")
+            if _SECTION.fullmatch(heading):
                 local["SECTION"].append(text)
                 break
     # The extractor has already verified the continuation and its parent header.

@@ -2,7 +2,8 @@
 
 import json
 import re
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
@@ -14,7 +15,7 @@ from ingestion.intake import read_json
 from validation.units import UnitNormalizer
 
 from .docling_parser import ASSETS, DoclingParser, IncompleteLayout, PaddleReader, include_images
-from .layout_quality import ocr_triggers, route
+from .layout_quality import focused_ocr, ocr_triggers, priority_pages, route
 from .ocr_router import Word
 from .pipeline import bind, save
 from .resource_tables import TableRow
@@ -110,6 +111,7 @@ class PageTrace:
     word_hash: str | None
     body_order: tuple[str, ...]
     furniture: tuple[str, ...]
+    suppressed_ocr: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -219,29 +221,117 @@ class LayoutReader:
             n: self.cache.page(digest, n) if stage == "ocr" else self._page(data, digest, n)
             for n in signals
         }
-        layouts = {n: item.page for n, item in items.items() if item.page is not None}
-        failures = {n: "LAYOUT_FAILED" for n in items if n not in layouts}
-        initial = recover(digest, pages, native, layouts, {}, failures)
-        checks = _rechecks(initial, pages, native, signals)
-        words: dict[int, tuple[Word, ...]] = {}
-        trace = {}
-        for n, item in items.items():
-            reasons = (
-                ocr_triggers(item.page, signals[n], item.grade) if item.page else ("LAYOUT_FAILED",)
-            )
-            if n in checks:
-                reasons += tuple(sorted(checks[n]))
-            if reasons and stage != "layout":
-                words[n] = self._words(data, digest, n, item.checksum)
-            trace[n] = PageTrace(
-                signals[n],
-                item.grade,
-                item.checksum,
-                reasons,
-                len(words.get(n, ())),
-                _hash([asdict(w) for w in words[n]]) if n in words else None,
-                item.page.body_order if item.page else (),
-                item.page.furniture if item.page else (),
-            )
-        result = recover(digest, pages, native, layouts, words, failures) if words else initial
-        return LayoutResult(trace, result)
+        result, _ = _assemble(
+            digest,
+            pages,
+            native,
+            signals,
+            items,
+            None
+            if stage == "layout"
+            else lambda n, item: self._words(data, digest, n, item.checksum),
+        )
+        return result
+
+
+def _assemble(
+    digest: str,
+    pages: list[str],
+    native: list[TableRow],
+    signals: dict[int, tuple[str, ...]],
+    items: dict[int, ConvertedPage],
+    recognize: Callable[[int, ConvertedPage], tuple[Word, ...]] | None,
+    *,
+    selective: bool = False,
+) -> tuple[LayoutResult, dict[int, tuple[Word, ...]]]:
+    selected = signals if selective else priority_pages(pages)
+    if any(item.page is not None and item.page.number != n for n, item in items.items()):
+        raise ValueError("Layout page mismatch")
+    layouts = {n: item.page for n, item in items.items() if item.page is not None}
+    failures = {n: "LAYOUT_FAILED" for n in items if n not in layouts}
+    initial = recover(digest, pages, native, layouts, {}, failures)
+    checks = _rechecks(initial, pages, native, signals)
+    words: dict[int, tuple[Word, ...]] = {}
+    trace = {}
+    for n, item in items.items():
+        reasons = (
+            ocr_triggers(item.page, signals[n], item.grade) if item.page else ("LAYOUT_FAILED",)
+        )
+        if n in checks:
+            reasons += tuple(sorted(checks[n]))
+        original = reasons
+        reasons = focused_ocr(reasons, signals[n], n in selected, selective=selective)
+        if reasons and recognize is not None:
+            words[n] = recognize(n, item)
+        trace[n] = PageTrace(
+            signals[n],
+            item.grade,
+            item.checksum,
+            reasons,
+            len(words.get(n, ())),
+            _hash([asdict(w) for w in words[n]]) if n in words else None,
+            item.page.body_order if item.page else (),
+            item.page.furniture if item.page else (),
+            original if not reasons else (),
+        )
+    result = recover(digest, pages, native, layouts, words, failures) if words else initial
+    return LayoutResult(trace, result), words
+
+
+@dataclass(frozen=True)
+class _TransientResult(LayoutResult):
+    words: dict[int, tuple[Word, ...]] = field(repr=False)
+
+
+class PriorityReader:
+    """Read only candidate pages. Model output stays with one in-memory result."""
+
+    def __init__(
+        self,
+        convert: Callable[[bytes, int], ConvertedPage],
+        recognize: Callable[[bytes, int], tuple[Word, ...]] | None = None,
+    ):
+        self.convert = convert
+        self.recognize = recognize
+
+    def analyze(
+        self, data: bytes, digest: str, pages: list[str], native: list[TableRow]
+    ) -> _TransientResult:
+        if not pages or sha256(data).hexdigest() != digest:
+            raise ValueError("Unexpected PDF")
+        selected = priority_pages(pages)
+        signals = route(pages)
+        items = {n: self.convert(data, n) for n in selected}
+        if any(item.checksum != digest for item in items.values()):
+            raise ValueError("Wrong in-memory layout source")
+        ocr = self.recognize
+        result, words = _assemble(
+            digest,
+            pages,
+            native,
+            {n: signals.get(n, ()) + selected[n] for n in selected},
+            items,
+            (lambda n, item: ocr(data, n)) if ocr is not None else None,
+            selective=True,
+        )
+        return _TransientResult(result.pages, result.recovery, words)
+
+    def candidate_words(self, result: LayoutResult) -> dict[int, tuple[Word, ...]]:
+        if not isinstance(result, _TransientResult):
+            raise ValueError("Missing in-memory OCR evidence")
+        for n, words in result.words.items():
+            if result.pages[n].word_hash != _hash([asdict(w) for w in words]):
+                raise ValueError("OCR evidence changed after recovery")
+        return result.words
+
+
+def transient_page(parser: DoclingParser, data: bytes, n: int) -> ConvertedPage:
+    """Validate the source and page number before handing a grid to the row reader."""
+    digest = sha256(data).hexdigest()
+    try:
+        export = parser.convert(data, (n, n))
+    except IncompleteLayout:
+        return ConvertedPage(None, digest, None)
+    (page,) = bind(export, digest, 1, first=n)
+    (enriched,) = include_images(data, (page,))
+    return ConvertedPage(enriched, digest, export.get("au_ree_grade"))
