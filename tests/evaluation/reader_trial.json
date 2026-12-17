@@ -1,0 +1,62 @@
+{
+  "reader": "f07848d109868c141864dd47f393995c439ce6fed38e09d5118033cdcd4454fc",
+  "preregistration": "8fb65fdf9d8f8a82500758dedfddbd72bad0c2229ed97410f6cc04b0911e0ec9",
+  "use": "INDEPENDENT_PAGE_TRIAL",
+  "scope": "First present-tense project resource table with classified whole-ore TREO and tonnage, per positive document. Check all pages for selection, explicitly scope exact row scoring to that table. Negative document has unrelated commodity.",
+  "projects": [
+    {
+      "issuer": "ARR",
+      "project": "Halleck Creek",
+      "jurisdiction": "US-WY",
+      "cohort": "JORC",
+      "url": "https://www.americanree.com/_resources/reports/HC_Scoping_Study_Update_2025_rev3c.pdf",
+      "family": "Halleck Creek",
+      "aliases": [],
+      "project_id": "ddcf9c2d-07a0-57a1-93f3-cf871c9c9360",
+      "document_sha256": "aa3edfe166dc9d632a7e59aa5d9bd5230d87ba56b315c97d90b3596f056afddc",
+      "pages": 248,
+      "layout_sha256": "9d6d317adca6883a1f7b837d57f9405d8065f1f27a72a0cc7fbf6d8c725d7552",
+      "target_page": 15,
+      "signatures": {
+        "f8b4794f0dfdc451d069f16babb33864ca8e16364c43fe5c6b6e16c2119efabc": "917def24707b706a45ce5dbf36280905390ad1eca600a69336f1b2a92e660ded",
+        "0884bae284d543dd7c8158b96c9dddc7807b02f01eb51d17cd6e1212d453aa3f": "202e06c6f49837eab47ec7cb8feb51f4fe657a0aa1295ef6b119ae6ae95c59cf",
+        "3a9749e784256470136f315cf961895b0d30cc6bb1ff419183ca2b38dbf3f17a": "8aed260cdb96429592110cf97e365af37a80d4e192dfd95964157a2eea77a307",
+        "9bf93773a1d5e4f41a1501a6852c387d5901c6d6c2878984121003c530e65ced": "2b840736063c93e8fad903717e9341abe43279a87082869b24cc2f06e7d44e67",
+        "e19c24dad1b4934d6b42befde174620d8542c0c21aa82c5f85a8ebfc1a7bf022": "48ed87c6fbebe126d933e5989a242e0c2723eeb6c5191d1c35afb9d9897d0cac"
+      }
+    },
+    {
+      "issuer": "ARA",
+      "project": "Carina",
+      "jurisdiction": "BR-GO",
+      "cohort": "NI43-101",
+      "url": "https://cdn.prod.website-files.com/67b9c5dc15db73b34fcf2bf3/68dce56c790aa25b1f6cbf05_Carina_Project_Resource_Update_Oct1%2020205.pdf",
+      "family": "Carina",
+      "aliases": [],
+      "project_id": "db8e8337-41b6-5ebc-b961-9c255a21e3bb",
+      "document_sha256": "cf65e92edd79b0882d961ec2b1fbdeee1196673abe978c8f397710392e46de26",
+      "pages": 12,
+      "layout_sha256": "753cf7dd8b14e035528a78e29f9babf49a6fc03bb0831ac5cfb458c6d6fbc43e",
+      "target_page": 2,
+      "signatures": {
+        "05dfce9da70c4686ba74b1f50fab58fb6bd0a57d232d4b302f049a6397e34a5e": "e49ea0f72ce2d56e408ed62463c614f26738cac994d1c2033dbd0fbcea007884",
+        "6ae79a5874098953396eacb5d5caaacddb4221f6dde4f0a0b93ae2dc27868717": "18efbd525d7e727dc99f0ef3cfcc779ac6b26547d8d0cd0b8c4f6e565707f8d1"
+      }
+    },
+    {
+      "issuer": "PLS",
+      "project": "Pilgangoora",
+      "jurisdiction": "AU-WA",
+      "cohort": "CONTROL",
+      "url": "https://www.pls.com/storage/announcements/2026-annual-report-incorporating-appendix-4e-2026-08-24.pdf",
+      "family": "Pilgangoora",
+      "aliases": [],
+      "project_id": "e0a27581-ff64-5266-af22-4f14d219f356",
+      "document_sha256": "eb0b4bc51dff94eb5eb3ea66baa65f3f0066daf660972d2e0850dd20177091fe",
+      "pages": 224,
+      "layout_sha256": "429482c91dca2230973d439792354de0e7dca3c96655ae2ebf0f100d00c0bf1c",
+      "target_page": null,
+      "signatures": {}
+    }
+  ]
+}

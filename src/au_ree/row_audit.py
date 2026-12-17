@@ -7,7 +7,7 @@ from uuid import UUID
 
 from contracts.snapshot import config
 from extraction.disclosures import Disclosure, Level, evaluate_rows, evidence_level
-from extraction.document_layout import LayoutReader
+from extraction.document_layout import LayoutReader, PriorityReader
 from extraction.native_resources import Observation, scan
 from extraction.resource_tables import locate
 from extraction.table_grid import GRID_ENGINES
@@ -40,6 +40,7 @@ class Audit:
     rows: list[Row]
     pages: list[dict[str, object]]
     tables: dict[str, dict[str, int]]
+    routing: dict[str, int] = field(default_factory=dict)
 
 
 def _scan_issues(obs: Observation) -> list[str]:
@@ -143,7 +144,7 @@ def audit_rows(
     linked: set[UUID],
     *,
     data: bytes,
-    layout: LayoutReader | None = None,
+    layout: LayoutReader | PriorityReader | None = None,
     observations: list[Observation] | None = None,
 ) -> Audit:
     """Read the full document. A keyword match can add a lead but cannot veto a table."""
@@ -151,6 +152,7 @@ def audit_rows(
         raise ValueError("Invalid research input")
     units = UnitNormalizer(config().domain)
     native = locate(pages, units)
+    routing = {}
     if layout is None:
         result = recover(digest, pages, native.rows, {}, {}, {})
         ocr = {}
@@ -160,6 +162,14 @@ def audit_rows(
         if result.sha256 != digest:
             raise ValueError("Different layout source")
         ocr = layout.candidate_words(parsed)
+        traces = parsed.pages.values()
+        routing = dict(
+            layout=len(parsed.pages),
+            failed=sum("LAYOUT_FAILED" in t.ocr_reasons for t in traces),
+            ocr_requests=sum(bool(t.ocr_reasons) for t in traces),
+            ocr_suppressed=sum(bool(t.suppressed_ocr) for t in traces),
+            ocr_processed=sum(t.word_hash is not None for t in traces),
+        )
     decisions, grades = evaluate_rows(result, pages, units, native.rows, ocr)
     quick: dict[tuple[int, int | None], list[Observation]] = defaultdict(list)
     for obs in observations if observations is not None else scan("\f".join(pages)):
@@ -230,4 +240,4 @@ def audit_rows(
         else:
             status = "MIXED" if len(counts) > 1 or errors[n] else "ROWS"
         summaries.append(dict(page=n, status=status, levels=dict(counts), issues=dict(errors[n])))
-    return Audit(rows, summaries, {k: dict(v) for k, v in tables.items()})
+    return Audit(rows, summaries, {k: dict(v) for k, v in tables.items()}, routing)

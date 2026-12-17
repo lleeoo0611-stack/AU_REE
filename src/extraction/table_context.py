@@ -338,6 +338,12 @@ def context(
             clues.append(Clue("HEADER_BAND", band, row=0))
         body = [c for c in t.cells if not c.header and c.row <= w.row < c.end_row]
         classes = _classes(t, w, body)
+        for col, header in enumerate(t.headers):
+            if re.fullmatch(r"(?:project|asset)(?: name)?", header.split(" | ")[-1].strip(), re.I):
+                cells = [c for c in body if c.col == col and c.end_col == col + 1]
+                # A missing or ambiguous project cell cannot inherit the caption.
+                value = cells[0].text if len(cells) == 1 else ""
+                clues.append(Clue("PROJECT_CELL", value, w.row, col))
         for c in body:
             if c.col in (w.ore.col, w.grade.col) or not c.text.strip():
                 continue

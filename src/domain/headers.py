@@ -22,6 +22,8 @@ _NAMES: dict[str, FieldName] = {
     "tonnage": "tonnage_mt",
     "mass": "tonnage_mt",
     "ore": "tonnage_mt",
+    "oretonnes": "tonnage_mt",
+    "oretonnage": "tonnage_mt",
     "material": "tonnage_mt",
     "mreo": "mreo_ppm",
     "ndpr": "ndpr_ppm",

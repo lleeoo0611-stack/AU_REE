@@ -23,13 +23,18 @@ from .row_audit import audit_rows
 
 
 def research_sources(
-    registry: Registry, roster: NationalRoster
+    registry: Registry | Path, roster: NationalRoster
 ) -> dict[str, tuple[Rights, set[UUID]]]:
     """A digest can have several traces and events. Read it once, after checking all links."""
     hashes, urls = roster.protected_sources
     allowed = roster.index.keys() - set(roster.reserved)
     result: dict[str, tuple[Rights, set[UUID]]] = {}
-    for receipt, _, ids in registry.current_research():
+    entries = (
+        Registry.research_snapshot(registry)
+        if isinstance(registry, Path)
+        else registry.current_research()
+    )
+    for receipt, _, ids in entries:
         if not ids:
             continue
         pub = receipt.publication

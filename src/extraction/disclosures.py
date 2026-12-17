@@ -97,6 +97,17 @@ def _reports(t: Table, w: Witness, problems: list[str]) -> list[Report]:
     roles = column_roles(t)
     reports = []
     for index, (role, header) in enumerate(zip(roles, header_paths(t), strict=True)):
+        # An unlabelled column can hide a second grade or a reported amount.
+        # A blank title cannot prove that the issuer omitted contained TREO.
+        if (
+            role is None
+            and re.fullmatch(r"[\s()|]*(?:Mt|kt|t|ppm|wt%|%)?[\s()|]*", header)
+            and any(
+                not c.header and c.col <= index < c.end_col and re.search(r"\d", c.text)
+                for c in t.cells
+            )
+        ):
+            problems.append("INCOMPLETE_COLUMN_INVENTORY")
         if role != "contained_treo_kt":
             if role is None and (
                 re.search(r"\b(?:contained|metal content)\b", header, re.I)
