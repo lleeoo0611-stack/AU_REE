@@ -8,7 +8,17 @@ from domain.headers import source_units
 
 from .ocr_router import Word
 from .resource_tables import TableRow
-from .table_grid import NUMBER, Issue, Witness, grid_rows, inline, ocr_candidates, primary
+from .table_grid import (
+    GRID_ENGINES,
+    NUMBER,
+    GridEngine,
+    Issue,
+    Witness,
+    grid_rows,
+    inline,
+    ocr_candidates,
+    primary,
+)
 from .table_parser import Box, Page, Table, rebuild
 
 
@@ -74,7 +84,7 @@ def _anchors(
         ]
         if len(indexes) == 1 and len(hits) > 1:
             w = rows[indexes[0]]
-            if w.engine == "DOCLING":
+            if w.engine in GRID_ENGINES:
                 # A pair may be repeated in prose. Require the complete ordered
                 # numeric row, with at least one further independent cell.
                 cells = [
@@ -212,7 +222,7 @@ def _verify_spans(
                     if 1 <= w.row <= len(lines[w.page]):
                         original = lines[w.page][w.row - 1]
                 elif token.col is not None:
-                    if w.engine == "DOCLING":
+                    if w.engine in GRID_ENGINES:
                         original = cells.get((w.page, w.ref, w.row, token.col), "")
                     elif 0 <= token.col < len(words[w.page]):
                         original = words[w.page][token.col].text
@@ -232,6 +242,8 @@ def recover(
     layouts: dict[int, Page],
     ocr: dict[int, tuple[Word, ...]],
     failures: dict[int, str],
+    *,
+    grid_engine: GridEngine = "DOCLING",
 ) -> Recovery:
     """No target page, project, expected value or reference category is an input."""
     if not re.fullmatch(r"[a-f0-9]{64}", digest) or not pages:
@@ -251,7 +263,7 @@ def recover(
     for group in rebuild(tuple(layouts[n] for n in sorted(layouts))):
         for table in group:
             tables.append(table)
-            rows[table.page].extend(grid_rows(table, issues))
+            rows[table.page].extend(grid_rows(table, issues, grid_engine))
     for n, words in sorted(ocr.items()):
         if words:
             rows[n].extend(ocr_candidates(n, words, issues))

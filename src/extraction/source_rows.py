@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from statistics import median
 
+from domain.headers import grid_field as header_field
 from domain.headers import source_units
 
-from .llm_mapper import _UNIT, SourceCell, _category, header_field, source_number
+from .llm_mapper import _UNIT, SourceCell, _category, source_number
 from .llm_provider import RawValue
 from .ocr_router import Word
 
@@ -13,7 +14,7 @@ from .ocr_router import Word
 def literal_values(cells: list[SourceCell], basis: str) -> list[RawValue]:
     values = []
     for cell in cells:
-        field = header_field(cell.header, basis)
+        field = cell.field(basis)
         if field is None:
             continue
         units = source_units(cell.header, cell.text)

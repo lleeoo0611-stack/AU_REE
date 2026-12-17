@@ -1,0 +1,123 @@
+{
+  "use": "UNSEEN_RESEARCH",
+  "reader": "57915f2ba2c69341fdd29deaec6933546cc2c16f206e4b6ab805f2bf5bf6f499",
+  "projects": [
+    {
+      "issuer": "IDA",
+      "project": "Central Gawler",
+      "jurisdiction": "AU-SA",
+      "document_sha256": "88fbd32c474e69177d8b3c260601c9f12e321010fafb474a95345d0a796292f9",
+      "url": "https://wcsecure.weblink.com.au/pdf/IDA/02565571.pdf",
+      "cohort": "CONTROL",
+      "aliases": [],
+      "project_id": "d452be81-73af-533c-b015-62c76e86549d",
+      "family": "Central Gawler assays",
+      "layout_sha256": "294cf64fc588eb22acd5effd3aed20f017e51c0fe25c48be4baaf87f0a7b6bb1",
+      "pages": 14,
+      "reference": [],
+      "table_anchors": []
+    },
+    {
+      "issuer": "ADC",
+      "project": "Goschen Central",
+      "jurisdiction": "AU-VIC",
+      "document_sha256": "22016f67e614f73963e5a2252e0ec78184ed3906d668649e0dbdb17c365dba59",
+      "url": "https://wcsecure.weblink.com.au/pdf/ADC/02889628.pdf",
+      "cohort": "JORC",
+      "aliases": [],
+      "project_id": "927347c6-c76f-5d6d-b25a-8752a246e7b8",
+      "family": "Goschen Central REE",
+      "layout_sha256": "bcaf9fb5ac5bb060466bf026bfda5c79c0d4f44f461fe4e9857949a8268a0c3f",
+      "pages": 26,
+      "reference": [
+        [
+          3,
+          45,
+          "INDICATED",
+          "273b7955143dc933ede3617ba280950606824c1b9e6063d93daf25561e353f04",
+          "783fbd86ab431cd15710f8bf4bedaa546a5aecfb9b23a27b6c503e9b11b8706a"
+        ],
+        [
+          3,
+          46,
+          "INFERRED",
+          "1efe28ee88e3e1665938922bab44416fafebfe97b74b32bcd9f8688a1c5ced90",
+          "035295046896c859b7431840616e41607e6e6bc0d30a2e8e1e8fe335aadb53f0"
+        ],
+        [
+          3,
+          47,
+          "TOTAL",
+          "6422650664aebd212c8bbd3057ff1bb1785d93c2c9d6eb92f921be180d5c230c",
+          "cf0a5d17516c4643b99a19b87005290ccf1bca71264da3184016145755c432b7"
+        ]
+      ],
+      "table_anchors": [
+        [
+          3,
+          45
+        ]
+      ]
+    },
+    {
+      "issuer": "ADC",
+      "project": "Goschen Central",
+      "jurisdiction": "AU-VIC",
+      "document_sha256": "b3aa56c4d43c5be3947b0c689f1a887e6e8f6a60e16d64f47b3e3caf878c900e",
+      "url": "https://wcsecure.weblink.com.au/pdf/ADC/03011697.pdf",
+      "cohort": "CONTROL",
+      "aliases": [],
+      "project_id": "927347c6-c76f-5d6d-b25a-8752a246e7b8",
+      "family": "Goschen Central REE",
+      "layout_sha256": "3988fc267d86a9c27d15ab3592cfc184333b6ba0a501a4b2e4ebfa04584a9434",
+      "pages": 30,
+      "reference": [],
+      "table_anchors": []
+    },
+    {
+      "issuer": "WA1",
+      "project": "Luni",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "ec0efd208ab43933e3c96d8b2eb4724be4d0364d3befcc2ec6b0f440a6524838",
+      "url": "https://app.sharelinktechnologies.com/announcement/asx/73024788b92cd067cc5e14fb1d76dad6",
+      "cohort": "CONTROL",
+      "aliases": [],
+      "project_id": "3f2ccac0-c599-5601-bce4-3f98beab4501",
+      "family": "West Arunta Luni MRE",
+      "layout_sha256": "3876962fef5a95131587848b9b2f8e8ce78bce874ed079636bc08da0cf222c56",
+      "pages": 31,
+      "reference": [],
+      "table_anchors": []
+    },
+    {
+      "issuer": "WA1",
+      "project": "Luni",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "3c9fe870b7e861bba94ce005000240ecda961c580a5892bae660ba49da455c8f",
+      "url": "https://app.sharelinktechnologies.com/announcement/asx/bc70d279654a9988c4a4e49f4446590d",
+      "cohort": "CONTROL",
+      "aliases": [],
+      "project_id": "3f2ccac0-c599-5601-bce4-3f98beab4501",
+      "family": "West Arunta Luni MRE",
+      "layout_sha256": "69973a16f921d7fbb59f5b21cfde64851ac0e853f779252428a2223f74711eee",
+      "pages": 36,
+      "reference": [],
+      "table_anchors": []
+    },
+    {
+      "issuer": "WA1",
+      "project": "Luni",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "9bed015d006e3c1cbb31c4a9e0c906b1e21882cefe499e13aafa84c27a320ed6",
+      "url": "https://app.sharelinktechnologies.com/announcement/asx/069e35a43e27668930f6ab7f642b8df1",
+      "cohort": "CONTROL",
+      "aliases": [],
+      "project_id": "3f2ccac0-c599-5601-bce4-3f98beab4501",
+      "family": "West Arunta Luni MRE",
+      "layout_sha256": "c010dfbee687b0704fc4bdac75a3d2380310f07c96a7dfa9653a05e4c427e77c",
+      "pages": 39,
+      "reference": [],
+      "table_anchors": []
+    }
+  ]
+}

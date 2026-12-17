@@ -52,7 +52,7 @@ class IncompleteLayout(RuntimeError):
 
 
 class DoclingParser:
-    def __init__(self, root: Path, threads: int = 1) -> None:
+    def __init__(self, root: Path, threads: int = 1, *, match_cells: bool = True) -> None:
         verify_assets(root, "docling")
         os.environ["HF_HUB_OFFLINE"] = "1"
         dc = import_module("docling.document_converter")
@@ -64,7 +64,7 @@ class DoclingParser:
             do_ocr=False,
             do_table_structure=True,
             table_structure_options=opts.TableStructureOptions(
-                mode=opts.TableFormerMode.ACCURATE, do_cell_matching=True
+                mode=opts.TableFormerMode.ACCURATE, do_cell_matching=match_cells
             ),
             accelerator_options=accelerator.AcceleratorOptions(num_threads=threads, device="cpu"),
         )

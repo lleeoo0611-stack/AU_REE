@@ -1,0 +1,89 @@
+{
+  "Koppamurra": {
+    "total": 38,
+    "unique": 38,
+    "pages": [
+      {
+        "sha256": "c9331ec74111ce8e27b90aae6a3848f7890c630090b4f98e6d133c36c42cc4f3",
+        "start": 0,
+        "records": 38,
+        "with_tenement": 25,
+        "title_hits": 4
+      }
+    ]
+  },
+  "Jacinth-Ambrosia": {
+    "total": 195,
+    "unique": 195,
+    "pages": [
+      {
+        "sha256": "cf254e02369218cc99dec798b9621aa0456d7cc58933695cd460e0b8f844d3a2",
+        "start": 0,
+        "records": 50,
+        "with_tenement": 0,
+        "title_hits": 0
+      },
+      {
+        "sha256": "2dd068d5268f62767ce22a63ce131470c754eb2cef15a2eb55d3b38dcd53382b",
+        "start": 50,
+        "records": 50,
+        "with_tenement": 8,
+        "title_hits": 1
+      },
+      {
+        "sha256": "cd39b0c07e345eeeb9f0d82cd345d56bf14b160910b730da06370a347aeb8d67",
+        "start": 100,
+        "records": 50,
+        "with_tenement": 35,
+        "title_hits": 8
+      },
+      {
+        "sha256": "5b4b35f643446b503d20135ed6e7735636032ae53fdeecee0e3c8078d4814abb",
+        "start": 150,
+        "records": 45,
+        "with_tenement": 40,
+        "title_hits": 5
+      }
+    ]
+  },
+  "Boland": {
+    "total": 17,
+    "unique": 17,
+    "pages": [
+      {
+        "sha256": "141ef7bf0c6e5474928a443937b9b6a13459a8b58f135a2eb77e79ff68d293dd",
+        "start": 0,
+        "records": 17,
+        "with_tenement": 9,
+        "title_hits": 0
+      }
+    ]
+  },
+  "Comet": {
+    "total": 114,
+    "unique": 114,
+    "pages": [
+      {
+        "sha256": "359b1cd14c02709f34162d15663fac5df2355b1301a169fc96592c794687c1b4",
+        "start": 0,
+        "records": 50,
+        "with_tenement": 7,
+        "title_hits": 0
+      },
+      {
+        "sha256": "344046e43b2ea5ca094d24219bee58b512ef1b51b45b0212f1bd0fef7ad17aa2",
+        "start": 50,
+        "records": 50,
+        "with_tenement": 39,
+        "title_hits": 5
+      },
+      {
+        "sha256": "efe606c0275e6616eb24db11bb30402a0a46f20302a1b149778ed8ccc33b0199",
+        "start": 100,
+        "records": 14,
+        "with_tenement": 0,
+        "title_hits": 0
+      }
+    ]
+  }
+}

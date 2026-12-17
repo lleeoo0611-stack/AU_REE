@@ -2,6 +2,7 @@ import re
 from typing import Literal
 from unicodedata import normalize
 
+from .basis import GRADE_MARK, NUMBERED_TOTAL, oxide_path
 from .checks import treo_columns
 
 FieldName = Literal[
@@ -27,6 +28,8 @@ _NAMES: dict[str, FieldName] = {
     "u": "u_ppm",
     "th": "th_ppm",
     "containedtreo": "contained_treo_kt",
+    "treocontained": "contained_treo_kt",
+    "treocontent": "contained_treo_kt",
     "containedmreo": "contained_mreo_kt",
 }
 
@@ -37,6 +40,9 @@ _THOUSAND = re.compile(r"(?<!\w)['‘’]000[\s|]+(?=(?i:tonnes)\b)")
 
 def _canonical(header: str) -> str:
     name = re.sub(r"%(?=[a-zA-Z])", "% ", normalize("NFKC", header))
+    name = re.sub(r"\btonnes?\s*\(million\)", "Tonnes Mt", name, flags=re.I)
+    if re.fullmatch(r"\s*(?:contained\s+)?treo(?:\s+content)?[\s|(]*tonnes?\)?\s*", name, re.I):
+        name = re.sub(r"\btonnes?\b", "t", name, flags=re.I)
     return _THOUSAND.sub("kt ", _MILLION.sub("Mt ", name))
 
 
@@ -63,3 +69,17 @@ def header_field(header: str, basis: str) -> FieldName | None:
     except ValueError:
         return None
     return "treo_ppm"
+
+
+def grid_field(header: str, basis: str) -> FieldName | None:
+    """Candidate only. A marked grade still needs the matching local definition."""
+    if (path := oxide_path(header)) is not None:
+        oxide, denominator = path
+        if denominator != "WHOLE_ORE":
+            return None
+        return header_field(oxide, basis)
+    if NUMBERED_TOTAL.fullmatch(header):
+        return "treo_ppm"
+    text = re.sub(r"\bgrades?\b", "", GRADE_MARK.sub("", header), flags=re.I)
+    text = re.sub(r"^ore\s*\|\s*(?=tonnes?\b|tonnage\b)", "", text, flags=re.I)
+    return header_field(text, basis)

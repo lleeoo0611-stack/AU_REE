@@ -78,3 +78,17 @@ def mass_balance(
         else:
             state = "MASS_BALANCE_ERROR"
         return MassCheck(calculated, diff / reported_kt, state)
+
+
+def component_conflicts(
+    total: Decimal, *, without_cerium: Decimal | None = None, magnetic: Decimal | None = None
+) -> tuple[str, ...]:
+    """INV-02/03 on compatible, already-normalized grades. Missing is never zero."""
+    issues = []
+    try:
+        check_cerium(total, without_cerium)
+    except ValueError as exc:
+        issues.append(str(exc))
+    if magnetic is not None and magnetic > total:
+        issues.append("MREO_EXCEEDS_TREO")
+    return tuple(issues)

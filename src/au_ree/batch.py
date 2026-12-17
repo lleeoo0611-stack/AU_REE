@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import asdict
 from datetime import date
 from hashlib import sha256
 from pathlib import Path
@@ -12,12 +13,13 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import Field, ValidationError
 
 from contracts.snapshot import Snapshot, validate
-from extraction.discovery import discover
+from extraction.discovery import RowFailures, discover
 from extraction.extract_resource import read_pages
 from extraction.llm_mapper import Context
 from extraction.llm_provider import Provider
 from extraction.native_scope import NativeIndex, compact, contains
 from extraction.pipeline import save
+from extraction.publication_readings import bound_evidence
 from ingestion.intake import LocalEntry, read_json
 from ingestion.registry import Receipt, Registry
 from schemas import EstimateSet, load_config
@@ -26,6 +28,7 @@ from schemas.scalars import Basket, Nonnegative
 from storage.pilot import replay
 from storage.repository import Repository
 from validation.review_queue import Review
+from validation.units import UnitNormalizer
 
 from .pipeline import Recipe, parse, run_pipeline
 
@@ -211,7 +214,7 @@ def run_batch(
                 directory, entry.filename, entry.publication, expected_sha256=entry.sha256
             )
             item["occurrence_id"] = str(receipt.occurrence_id)
-            provider.authorize(receipt)
+            receipt.publication.rights.require_local()
             ctx = resolve(base, source, receipt)
             eid = ctx.estimate.estimate_set_id
             item["estimate_id"] = str(eid)
@@ -225,16 +228,16 @@ def run_batch(
                     raise ValueError("ESTIMATE_CONFLICT")
                 item["status"] = "DUPLICATE"
                 continue
-            if any(v.estimate.document_id == receipt.document.document_id for v in base.versions):
-                raise ValueError("SOURCE_ALREADY_ASSIGNED")
             parse(registry, receipt.occurrence_id, run, assets)
             native = NativeIndex.read(registry, receipt)
             item.update(native_pages=len(native.pages), native_candidates=len(native.rows))
+            layout = read_pages(registry, receipt, run)
             jobs = discover(
                 receipt,
                 ctx,
-                *read_pages(registry, receipt, run),
+                *layout,
                 native_index=native if mode == "live" else None,
+                catalog=base,
             )
             if mode == "live" and not any(
                 c.company_id == source.company_id
@@ -243,6 +246,34 @@ def run_batch(
             ):
                 raise ValueError("PDF_SCOPE_UNCONFIRMED")
             item["jobs"] = len(jobs)
+            if mode == "live":
+                pairs = bound_evidence(
+                    digest, native, *layout, jobs, UnitNormalizer(load_config().domain)
+                )
+                record = dict(
+                    document_sha256=digest,
+                    estimate_set_id=str(eid),
+                    rows=[asdict(g) for _, g in pairs],
+                )
+                encoded = json.dumps(record, default=str, allow_nan=False, sort_keys=True)
+                proof = output / (sha256(encoded.encode()).hexdigest() + ".disclosures.json")
+                if not proof.exists():
+                    save(proof, json.loads(encoded))
+                elif read_json(proof) != json.loads(encoded):
+                    raise ValueError("DISCLOSURE_CONFLICT")
+                item.update(disclosures=str(proof), levels=[g.level for _, g in pairs])
+                if any(g.level == "D" for _, g in pairs):
+                    raise ValueError("SEMANTIC_DISCLOSURE_CONFLICT")
+                if any(g.mass_status == "NOT_REPORTED" for _, g in pairs):
+                    if any(
+                        g.level not in {"A", "B"} and g.reasons != ("OUTSIDE_DETAIL_SCOPE",)
+                        for _, g in pairs
+                    ):
+                        raise ValueError("SEMANTIC_DISCLOSURE_CONFLICT")
+                    item["status"] = "RESEARCH_ONLY"
+                    completed.add(key)
+                    continue
+            provider.authorize(receipt)
             seed = base.model_copy(deep=True)
             seed.coverage = []
             seed.sources[binding] = key
@@ -293,6 +324,11 @@ def run_batch(
             elif not re.fullmatch("[A-Z][A-Z0-9_]{1,64}", code):
                 code = type(exc).__name__
             item.update(status="QUARANTINED", reason=code)
+            if isinstance(exc, RowFailures):
+                item["row_failures"] = [
+                    dict(page=j.page_number, table=j.table_id, row=j.row, reason=reason)
+                    for j, reason in exc.failures
+                ]
             repo.queue.append(
                 Review(
                     review_id=uuid5(NAMESPACE_URL, "batch/" + key + "/" + code),

@@ -21,6 +21,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from contracts.snapshot import config
+from extraction.disclosures import Disclosure, disclosures
 from extraction.document_layout import LayoutReader, LayoutResult
 from extraction.image_evidence import ImageCheck, check_images
 from extraction.native_resources import scan
@@ -437,6 +438,7 @@ def analyze(
     project_docs: dict[str, set[str]] = defaultdict(set)
     documents = []
     recovered: dict[str, Any] = {}
+    grades: dict[str, list[Disclosure]] = {}
     semantic: dict[str, list[Decision]] = {}
     images: dict[str, list[ImageCheck]] = {}
     evidence: dict[str, dict[str, Any]] = {}
@@ -452,7 +454,27 @@ def analyze(
                 words = {}
             recovered[digest] = asdict(result)
             semantic[digest] = interpret(result.recovery, pages, units, ocr=words, native=rows)
+            grades[digest] = disclosures(result.recovery, semantic[digest], units, rows)
             record_semantic_issues(queue, digest, semantic[digest])
+            for grade in grades[digest]:
+                for code in grade.reasons:
+                    if code == "OUTSIDE_DETAIL_SCOPE":
+                        continue
+                    doc = content_id(digest)
+                    key = f"disclosure:{grade.candidate_id}:{code}"
+                    queue.append(
+                        Review(
+                            review_id=uuid5(doc, key),
+                            document_id=doc,
+                            source_hash=digest,
+                            page_number=grade.page,
+                            field_name="resource_disclosure",
+                            original_value=grade.reported_raw,
+                            error_code=code,
+                            review_reason=key,
+                        ),
+                        expected=0,
+                    )
             if image_check:
                 images[digest] = check_images(data, result.recovery, words)
                 record_image_issues(queue, semantic[digest], images[digest])
@@ -521,6 +543,18 @@ def analyze(
                     default=str,
                 )
                 + "\n"
+            )
+            (path / "disclosures.json").write_text(
+                json.dumps(
+                    {k: [asdict(d) for d in values] for k, values in grades.items()},
+                    default=str,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+                + "\n"
+            )
+            metrics["evidence_levels"] = Counter(
+                d.level for values in grades.values() for d in values
             )
             decisions = [d for rows in semantic.values() for d in rows]
             metrics["semantics"] = dict(

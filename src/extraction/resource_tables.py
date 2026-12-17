@@ -11,7 +11,7 @@ from decimal import Decimal
 from hashlib import sha256
 from unicodedata import normalize
 
-from domain.checks import mass_balance
+from domain.checks import component_conflicts, mass_balance
 from validation.units import UnitNormalizer
 
 _SCOPE = re.compile(r"\b(?:mineral resources?|resources? estimate|MRE|JORC resources?)\b", re.I)
@@ -244,10 +244,13 @@ def _record(
         issues.append("GRADE_OUT_OF_RANGE")
     if any(v.value > 100 for k, v in cells.items() if k.endswith("_share_pct")):
         issues.append("RATIO_OUT_OF_RANGE")
-    if "treo_no_ce" in cells and cells["treo_no_ce"].value > grade:
-        issues.append("TREO_SEMANTIC_CONFLICT")
-    if "mreo" in cells and cells["mreo"].value > grade:
-        issues.append("MREO_EXCEEDS_TREO")
+    issues.extend(
+        component_conflicts(
+            grade,
+            without_cerium=cells["treo_no_ce"].value if "treo_no_ce" in cells else None,
+            magnetic=cells["mreo"].value if "mreo" in cells else None,
+        )
+    )
     if "contained_treo" in cells and ore > 0:
         check = mass_balance(ore, grade, cells["contained_treo"].value)
         if check.status != "PASS":

@@ -9,13 +9,17 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Literal
 
-from domain.headers import header_field, source_units
+from domain.basis import GRADE_MARK as GRADE_MARK
+from domain.basis import NUMBERED_TOTAL as NUMBERED_TOTAL
+from domain.headers import grid_field, source_units
 
 from .ocr_router import Word
 from .resource_tables import TableRow
 from .table_parser import Box, Cell, Table
 
-Engine = Literal["POPPLER", "DOCLING", "OCR"]
+GridEngine = Literal["DOCLING", "PP_TABLEMAGIC", "PDFPLUMBER", "DOCLING_UNMATCHED"]
+GRID_ENGINES = ("DOCLING", "PP_TABLEMAGIC", "PDFPLUMBER", "DOCLING_UNMATCHED")
+Engine = Literal["POPPLER", "OCR"] | GridEngine
 NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 _SINGLE = re.compile(rf"\s*({NUMBER})\s*%?\s*")
 _INLINE = re.compile(
@@ -24,10 +28,6 @@ _INLINE = re.compile(
 )
 _CLASS = re.compile(r"\b(?:measured|inferred|indicated|total|M\s*\+\s*I)\b", re.I)
 CLASS_HEADER = re.compile(r"\b(?:class(?:ification)?|category|categories|confidence)\b", re.I)
-GRADE_MARK = re.compile(r"(?<=\bTREO)\s*([*†‡]+)(?=\s|$|\()", re.I)
-NUMBERED_TOTAL = re.compile(
-    r"(?:total\s+REO\s+)?TREO\s+(\d{1,2})\s+(?:total\s+)?\((?:ppm|%|wt%|g/t)\)", re.I
-)
 SECTION_TITLE = re.compile(
     r"(?:measured(?:\s*(?:and|&|\+)\s*indicated)?|indicated|inferred|m\s*\+\s*i)"
     r"(?:\s+(?:mineral\s+)?resources?)?",
@@ -135,14 +135,6 @@ def section_cell(t: Table, row: int) -> Cell | None:
     return None
 
 
-def _role(header: str) -> str | None:
-    # Only strip display adornments on a working copy. Never strip Ce, Y or a ratio.
-    text = re.sub(r"\bgrades?\b", "", header, flags=re.I)
-    text = re.sub(r"^ore\s*\|\s*(?=tonnes?\b|tonnage\b)", "", text, flags=re.I)
-    text = re.sub(r"\btonnes?\s*\(million\)", "Tonnes Mt", text, flags=re.I)
-    return header_field(text, "TREO")
-
-
 def split_caption(table: Table) -> str | None:
     """Recognize a title split mid-parenthesis across adjacent merged header cells."""
     top = sorted((c for c in table.cells if c.row == 0), key=lambda c: c.col)
@@ -182,7 +174,11 @@ def split_caption(table: Table) -> str | None:
     return title
 
 
-def _roles(headers: tuple[str, ...]) -> list[str | None]:
+def header_paths(table: Table) -> list[str]:
+    """One role per physical column, shared by discovery, research and revalidation."""
+    headers = table.headers
+    if split_caption(table):
+        headers = tuple(h.partition(" | ")[2] for h in headers)
     paths = [h.split(" | ") for h in headers]
     # Docling sometimes promoted a table-wide caption to a parent column.
     while (
@@ -193,10 +189,19 @@ def _roles(headers: tuple[str, ...]) -> list[str | None]:
         and re.search(r"\b(?:figure|table|resources?|MRE)\b", paths[0][0], re.I)
     ):
         paths = [h[1:] for h in paths]
-    leaves = [" | ".join(path) for path in paths]
-    roles = [
-        "treo_ppm" if NUMBERED_TOTAL.fullmatch(h) else _role(GRADE_MARK.sub("", h)) for h in leaves
+    return [
+        " | ".join(
+            path[1:]
+            if len(path) > 1 and re.fullmatch(r"mineral resources?", path[0], re.I)
+            else path
+        )
+        for path in paths
     ]
+
+
+def column_roles(table: Table, basis: str = "TREO") -> list[str | None]:
+    leaves = header_paths(table)
+    roles: list[str | None] = [grid_field(h, basis) for h in leaves]
     # A bare mass scale is usable only in a uniquely typed grid. Never infer
     # ore mass from a contained-metal column or choose between competing masses.
     bare = [
@@ -207,7 +212,11 @@ def _roles(headers: tuple[str, ...]) -> list[str | None]:
             len(bare) == 1
             and roles.count("treo_ppm") == 1
             and "tonnage_mt" not in roles
-            and sum(bool(CLASS_HEADER.fullmatch(path[-1].strip())) for path in paths) == 1
+            and sum(
+                bool(CLASS_HEADER.fullmatch(path[-1].strip()))
+                for path in (h.split(" | ") for h in leaves)
+            )
+            == 1
             and not any(
                 source_units(h) & {"Mt", "kt", "t"} for i, h in enumerate(leaves) if i not in bare
             )
@@ -236,15 +245,12 @@ def _compound(text: str, header: str, col: int, box: Box | None) -> tuple[Token,
     )
 
 
-def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
+def grid_rows(table: Table, issues: list[Issue], engine: GridEngine = "DOCLING") -> list[Witness]:
     """Collect candidate rows even when a sibling row or table is unusable."""
     if not any(c.text.strip() for c in table.cells if not c.header):
         issues.append(Issue(table.page, table.ref, None, "EMPTY_GRID"))
         return []
-    headers = table.headers
-    if split_caption(table):
-        headers = tuple(h.partition(" | ")[2] for h in headers)
-    roles = _roles(headers)
+    roles = column_roles(table)
     body: dict[int, list[Cell]] = defaultdict(list)
     for c in table.cells:
         if not c.header:
@@ -266,7 +272,7 @@ def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
             ):
                 pair = _compound(c.text, table.headers[c.col], c.col, c.box)
                 if pair:
-                    found.append(Witness("DOCLING", table.page, table.ref, idx, *pair, labels))
+                    found.append(Witness(engine, table.page, table.ref, idx, *pair, labels))
         if "treo_ppm" not in roles or "tonnage_mt" not in roles:
             continue
         if not any(c.text.strip() for c in items) or (len(items) == 1 and section_cell(table, idx)):
@@ -282,7 +288,7 @@ def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
         if len(pairs) != 2:
             issues.append(Issue(table.page, table.ref, idx, "UNRESOLVED_GRID_ROW"))
             continue
-        found.append(Witness("DOCLING", table.page, table.ref, idx, pairs[0], pairs[1], labels))
+        found.append(Witness(engine, table.page, table.ref, idx, pairs[0], pairs[1], labels))
     if not found and (
         any(re.search(r"\bTREO\b", c.text, re.I) for c in table.cells)
         or any("treo" in h.casefold() for h in table.headers)
@@ -341,7 +347,7 @@ def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> l
                 if pair:
                     found.append(Witness("OCR", page, ref, i, *pair, label))
             continue
-        columns = [(_role(w.text), w) for _, w in band]
+        columns = [(grid_field(w.text, "TREO"), w) for _, w in band]
         relevant = [(k, w) for k, w in columns if k in {"tonnage_mt", "treo_ppm"}]
         if relevant:
             categories = []

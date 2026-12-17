@@ -9,6 +9,7 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
+from contracts.snapshot import Snapshot
 from ingestion.registry import Receipt, Registry
 
 from .extract_resource import Job
@@ -16,6 +17,7 @@ from .llm_mapper import Context, from_table
 from .native_resources import Observation, _key, scan
 from .pipeline import approved_pdf
 from .source_rows import literal_values
+from .table_grid import SECTION_TITLE
 from .table_parser import Table
 
 
@@ -84,7 +86,9 @@ class NativeIndex:
         )
         return cls(pages, scan(layout))
 
-    def choose(self, groups: list[list[Job]], ctx: Context) -> list[Job]:
+    def choose(
+        self, groups: list[list[Job]], ctx: Context, catalog: Snapshot | None = None
+    ) -> list[Job]:
         estimate = ctx.estimate
         expected = None
         if ctx.cutoff is not None:
@@ -100,6 +104,23 @@ class NativeIndex:
         for jobs in groups:
             pages = list(dict.fromkeys(j.page_number for j in jobs))
             title = compact(self.pages[pages[0]])
+            # Ignore an unrelated group only when it belongs to another unique
+            # catalogue pair. Omissions and ambiguous titles remain blocking.
+            if catalog:
+                scopes = {
+                    (p.project_id, d.deposit_id)
+                    for p in catalog.projects
+                    for h in catalog.hosts
+                    if h.project_id == p.project_id
+                    for d in catalog.deposits
+                    if d.deposit_id == h.deposit_id
+                    and contains(title, p.project_name)
+                    and contains(title, d.deposit_name)
+                }
+                if len(scopes) > 1:
+                    raise ValueError("AMBIGUOUS_RESOURCE_TABLE")
+                if len(scopes) == 1 and next(iter(scopes))[1] != estimate.deposit_id:
+                    continue
             dates = _dates(title)
             cutoff = _cutoff(title)
             if (
@@ -147,9 +168,11 @@ class NativeIndex:
     def check(self, jobs: list[Job], tables: dict[tuple[int, str], Table], digest: str) -> None:
         for number in {j.page_number for j in jobs}:
             body = self.pages[number]
-            observed = Counter(
-                line for raw in body.splitlines() if _ROW.match(line := compact(raw))
-            )
+            lines = [compact(raw) for raw in body.splitlines()]
+            observed = Counter(line for line in lines if _ROW.match(line))
+            for prior, current in zip(lines, lines[1:], strict=False):
+                if SECTION_TITLE.fullmatch(prior) and re.match(r"^\d", current):
+                    observed[prior + " " + current] += 1
             expected: Counter[str] = Counter()
             mapped = []
             for job in jobs:
@@ -177,3 +200,20 @@ class NativeIndex:
                 or any(row.status() not in {"MASS_PASS", "LITERAL_ONLY"} for row in candidates)
             ):
                 raise ValueError("NATIVE_TABLE_CONFLICT")
+
+
+def check_assignment(snapshot: Snapshot, jobs: list[Job]) -> None:
+    """Enforce a disjoint source at both planning and transactional replay."""
+    estimate = jobs[0].context.estimate
+    pages = {j.page_number for j in jobs}
+    proofs = {e.evidence_id: e for e in snapshot.evidence}
+    for prior in snapshot.versions:
+        other = prior.estimate
+        if (
+            other.document_id != estimate.document_id
+            or other.estimate_set_id == estimate.estimate_set_id
+        ):
+            continue
+        occupied = {proofs[i].page_number for r in prior.rows for i in r.evidence_ids}
+        if not occupied or pages & occupied or other.deposit_id == estimate.deposit_id:
+            raise ValueError("SOURCE_ALREADY_ASSIGNED")

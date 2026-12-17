@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, model_validator
 
-from domain.checks import check_cerium, mass_balance
+from domain.checks import component_conflicts, mass_balance
 
 from ._base import StrictModel, Text
 from .scalars import Basket, EvidenceIDs, Grade, Nonnegative, Positive
@@ -71,9 +71,11 @@ class MineralResource(StrictModel):
 
     @model_validator(mode="after")
     def check_resource_values(self) -> Self:
-        if self.mreo_ppm is not None and self.mreo_ppm > self.treo_ppm:
-            raise ValueError("MREO_EXCEEDS_TREO")
-        check_cerium(self.treo_ppm, self.treo_no_ce_ppm)
+        issues = component_conflicts(
+            self.treo_ppm, without_cerium=self.treo_no_ce_ppm, magnetic=self.mreo_ppm
+        )
+        if issues:
+            raise ValueError(issues[0])
         if self.contained_treo_kt is not None:
             result = mass_balance(self.tonnage_mt, self.treo_ppm, self.contained_treo_kt)
             if result.status != "PASS":

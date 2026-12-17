@@ -48,8 +48,6 @@ def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> str:
     }
     issuer = s.sources.get(f"issuer/{est.estimate_set_id}")
     issuers = [c for c in s.companies if c.company_id in owners and str(c.company_id) == issuer]
-    if sum(other.estimate.document_id == est.document_id for other in s.versions) != 1:
-        raise ValueError("SOURCE_ALREADY_ASSIGNED")
     ctx = Context(
         project=project.project_name,
         deposit=deposit.deposit_name,
@@ -69,7 +67,7 @@ def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> str:
             raise ValueError("LAYOUT_DIGEST_MISMATCH")
     pages, words = read_pages(registry, event, run)
     native = NativeIndex.read(registry, event)
-    jobs = discover(event, ctx, pages, words, native_index=native)
+    jobs = discover(event, ctx, pages, words, native_index=native, catalog=s)
     tables = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
     proofs = {p.evidence_id: p for p in s.evidence}
     units = UnitNormalizer(config().domain)
