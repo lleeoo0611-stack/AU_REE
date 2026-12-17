@@ -58,3 +58,33 @@ def test_six_layers_do_not_turn_unlabelled_stages_into_success():
         six_layers(expected | {"publication": []}, predicted)
     with pytest.raises(ValueError):
         six_layers({"oops": []}, {"oops": []})
+
+
+def test_archived_groups_are_complete_and_count_missed_tables():
+    from hashlib import sha256
+
+    from evaluation.vertify_disclosures import GENERALIZATION, SET, groups, panels, summarize
+    from ingestion.intake import read_json
+
+    new = read_json(SET)
+    history = panels(read_json(GENERALIZATION))["projects"]
+    check_split(groups(history), groups(new["projects"]))
+    for source, cases, filename, label in [
+        (GENERALIZATION, history, "disclosure_metrics.json", "DEVELOPMENT"),
+        (SET, new["projects"], "grouped_metrics.json", "UNSEEN_RESEARCH"),
+    ]:
+        report = read_json(SET.with_name(filename))
+        assert report["manifest_sha256"] == sha256(source.read_bytes()).hexdigest()
+        assert report["reader"] == new["reader"] and report["use"] == label
+        documents = report["documents"]
+        assert {k: d["fold"] for k, d in documents.items()} == folds(groups(cases), 3)
+        assert all(report[k] == v for k, v in summarize(documents).items())
+        assert report["published"] == 0 and report["pooled"]["layers"]["publication"] is None
+        for case in cases:
+            d = documents[case["document_sha256"]]
+            assert d["reference"] == len(case["reference"])
+            assert d["engines"]["hybrid"] == d["layers"]["cell"]
+            assert all(e["tp"] + e["fn"] == 2 * d["reference"] for e in d["engines"].values())
+    counts = report["pooled"]["layers"]
+    assert counts["page"]["fn"] == 0 and counts["table"]["fn"] == 1
+    assert counts["cell"]["fn"] == 6 and counts["cell"]["precision"] is None
