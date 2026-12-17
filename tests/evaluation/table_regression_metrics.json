@@ -1,0 +1,576 @@
+{
+  "use": "REGRESSION_ONLY",
+  "published": 0,
+  "reader": {
+    "config/domain_invariants.yaml": "f37544b90041d593d7efb3e68dab9b14709bd18675a10d1a5b56b2f256edd04a",
+    "config/extraction_assets.json": "17beece73fce87aed82393157e789be87d15be5a46324ec911f2ffd67bcd8524",
+    "src/domain/checks.py": "62636a811ff7b01fe141abb0740908bebf8064af9d83820b1d562e46fc899aa6",
+    "src/domain/headers.py": "e096053cff7a93f46811c0fdc9504567c5b638772ba96718eb3425294383d96b",
+    "src/extraction/docling_parser.py": "bd4c1f0382eff5a08e4d0f133a810b251864db2032decca390eb90411791bcd4",
+    "src/extraction/document_layout.py": "0f167cefe4a0d140ebfb76bb88b243c0ef328e35ef26a97d7f7a4e78ffc647c4",
+    "src/extraction/evaluation.py": "4bb4b417f7284102e0c1a4d0f76de66e665f59fd6e441e3858af1fcfa08f4682",
+    "src/extraction/layout_quality.py": "278f67f4f96b02119772a2594f48c8b1fbbd25060720397d6b7907184e15bac7",
+    "src/extraction/ocr_router.py": "db1d4624fe0edfe8abc2506939d11435618f7ffc8f514dfd058543e54cb37558",
+    "src/extraction/pipeline.py": "ad3d1ec69cdc58dc5311ffa5273b016b58c67aadbf0e734e63cb17c2b4128c7a",
+    "src/extraction/resource_tables.py": "606bfa85b0def8e40774afa1518e4ae4f0bb8327b342360f7709b55967c6a3b0",
+    "src/extraction/table_context.py": "7c91d31c53fe960329cb44dce50267f994bf4520f4e896555dff6ed7d3eeea03",
+    "src/extraction/table_grid.py": "eb789ba47a9e46b9760550b208313a34820275587fa301e4f9547cce960bf21f",
+    "src/extraction/table_parser.py": "21c61b184e90a3ba3af9d14e1743f6c4394f876a15cceb6d053384f78378ebfc",
+    "src/extraction/table_regions.py": "9d05d39a8261c81c09ac5c3ad96eb46277a5dc0c973b3a81b30eeba793472610",
+    "src/extraction/table_semantics.py": "8b9ac426707070ca70b8dc341030c8a57c66dd0431b3f7f5de17e1c0f3b09758",
+    "src/ingestion/documents.py": "90d3fd8d650e228799414f123e8dd1b6d365d6c9461726d217eacd398ca135e8",
+    "src/validation/checks.py": "af7eea20cb02b6720dc6b455ae34498cef3e17674807f96aedeaa5d43e1a1879",
+    "src/validation/units.py": "8eb767ecf19b4129804ec139310239ae99fa0486ea20168ad77f58f7971e2295"
+  },
+  "baseline_sha256": "9c438696db400c491de479d27324372bc34e03d04502357ad6b22a79c7b0667e",
+  "documents": {
+    "BCM": {
+      "pages": 74,
+      "layout_pages": 12,
+      "ocr_pages": 7,
+      "evidence_sha256": "4bf5b1059f24f47ec28cb418c6cf7c563763c8560df356f15bbf992b60459763",
+      "candidates": 14,
+      "unanchored": 0,
+      "status": {
+        "READING": 12,
+        "EXCLUDED": 2
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 12,
+        "CHANGE": 2
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "CHANGE": 2
+      },
+      "reference_diagnostics": {
+        "pages": 2,
+        "routed": 2,
+        "ocr": 2,
+        "with_tables": 2,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 1,
+          "AMBIGUOUS_OCR_HEADER": 1,
+          "UNRESOLVED_OCR_ROW": 1
+        }
+      },
+      "reference_positions_seen": 12
+    },
+    "BRE": {
+      "pages": 262,
+      "layout_pages": 156,
+      "ocr_pages": 53,
+      "evidence_sha256": "b769a7a59f3bfa80ceebd58981d5c5e6be89078c65ee5a87e79885621b82cef6",
+      "candidates": 134,
+      "unanchored": 1,
+      "status": {
+        "READING": 107,
+        "EXCLUDED": 27
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 107,
+        "PEER_COMPARISON": 27
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "PEER_COMPARISON": 27,
+        "UNANCHORED": 1
+      },
+      "reference_diagnostics": {
+        "pages": 7,
+        "routed": 7,
+        "ocr": 5,
+        "with_tables": 7,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 14,
+          "UNRESOLVED_OCR_ROW": 14,
+          "AMBIGUOUS_OCR_CLASS": 8
+        }
+      },
+      "reference_positions_seen": 107
+    },
+    "PRE": {
+      "pages": 78,
+      "layout_pages": 33,
+      "ocr_pages": 26,
+      "evidence_sha256": "ab274e2c9a47305a08b71860128681f1272f24a8557a0b0203f50805e111aee5",
+      "candidates": 5,
+      "unanchored": 0,
+      "status": {
+        "READING": 4,
+        "EXCLUDED": 1
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 4,
+        "ORE_RESERVE": 1
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "ORE_RESERVE": 1
+      },
+      "reference_diagnostics": {
+        "pages": 1,
+        "routed": 1,
+        "ocr": 1,
+        "with_tables": 1,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 1,
+          "AMBIGUOUS_OCR_HEADER": 3
+        }
+      },
+      "reference_positions_seen": 4
+    },
+    "VMM": {
+      "pages": 20,
+      "layout_pages": 11,
+      "ocr_pages": 5,
+      "evidence_sha256": "b4e6bf9e045aa50f19685d2e190fb63e732a1f7c9d576c01558d573e97a855fe",
+      "candidates": 17,
+      "unanchored": 0,
+      "status": {
+        "EXCLUDED": 3,
+        "READING": 14
+      },
+      "kinds": {
+        "ORE_RESERVE": 3,
+        "MINERAL_RESOURCE": 14
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "ORE_RESERVE": 3
+      },
+      "reference_diagnostics": {
+        "pages": 1,
+        "routed": 1,
+        "ocr": 0,
+        "with_tables": 1,
+        "issues": {
+          "RESERVE_CONTEXT": 6
+        }
+      },
+      "reference_positions_seen": 14
+    },
+    "RAN": {
+      "pages": 408,
+      "layout_pages": 145,
+      "ocr_pages": 43,
+      "evidence_sha256": "d7f04c094a4b0e59c597412475ca3a644a36579a4f24882740cbf41b83874f67",
+      "candidates": 24,
+      "unanchored": 0,
+      "status": {
+        "READING": 24
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 24
+      },
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 2,
+        "routed": 2,
+        "ocr": 1,
+        "with_tables": 2,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 3,
+          "UNRESOLVED_OCR_ROW": 1,
+          "AMBIGUOUS_OCR_CLASS": 4
+        }
+      },
+      "reference_positions_seen": 24
+    },
+    "VHM": {
+      "pages": 112,
+      "layout_pages": 25,
+      "ocr_pages": 8,
+      "evidence_sha256": "dd21f11102abc7067e6ec15fce5a8a7a4bdcb7f7d4665e7aa65bb6cb98031618",
+      "candidates": 0,
+      "unanchored": 0,
+      "status": {},
+      "kinds": {},
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "RBW": {
+      "pages": 46,
+      "layout_pages": 14,
+      "ocr_pages": 3,
+      "evidence_sha256": "1440965d505a26a928506c8ec25d3d2e8194d1b67b49f6baa51e68cc937d3af3",
+      "candidates": 0,
+      "unanchored": 0,
+      "status": {},
+      "kinds": {},
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "RDM": {
+      "pages": 26,
+      "layout_pages": 25,
+      "ocr_pages": 13,
+      "evidence_sha256": "5614bef1ba0e02277fdd07eb51251c27f7340f8654dee5da59efd304fbba192c",
+      "candidates": 0,
+      "unanchored": 0,
+      "status": {},
+      "kinds": {},
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "CRI": {
+      "pages": 39,
+      "layout_pages": 38,
+      "ocr_pages": 21,
+      "evidence_sha256": "16cdf45f431d79ba0691eac763fd3065db66f421ce54c000fa04afab7adf017e",
+      "candidates": 30,
+      "unanchored": 0,
+      "status": {
+        "READING": 2,
+        "UNRESOLVED": 28
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 16,
+        "MULTIPLE_CUTOFFS": 14
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "MULTIPLE_CUTOFFS": 14,
+        "UNRESOLVED_CATEGORY": 26
+      },
+      "reference_diagnostics": {
+        "pages": 1,
+        "routed": 1,
+        "ocr": 1,
+        "with_tables": 1,
+        "issues": {
+          "AMBIGUOUS_OCR_HEADER": 2
+        }
+      },
+      "reference_positions_seen": 2
+    },
+    "ATR": {
+      "pages": 254,
+      "layout_pages": 159,
+      "ocr_pages": 48,
+      "evidence_sha256": "9d3f3158788400a229a4eb17a1c8bca88cb86fa71fd1e69d24b3200f2547e694",
+      "candidates": 4,
+      "unanchored": 0,
+      "status": {
+        "EXCLUDED": 4
+      },
+      "kinds": {
+        "ORE_RESERVE": 4
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "ORE_RESERVE": 4,
+        "UNRESOLVED_CATEGORY": 2
+      },
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    },
+    "WC1": {
+      "pages": 39,
+      "layout_pages": 38,
+      "ocr_pages": 9,
+      "evidence_sha256": "d97f5b1fc6d2acd8f86543f689c45af3cd4097bbf3a85604486247ebefdf74fa",
+      "candidates": 15,
+      "unanchored": 0,
+      "status": {
+        "UNRESOLVED": 1,
+        "READING": 14
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 15
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "UNRESOLVED_CATEGORY": 1
+      },
+      "reference_diagnostics": {
+        "pages": 4,
+        "routed": 4,
+        "ocr": 1,
+        "with_tables": 4,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 1,
+          "AMBIGUOUS_OCR_HEADER": 2
+        }
+      },
+      "reference_positions_seen": 14
+    },
+    "HRE": {
+      "pages": 63,
+      "layout_pages": 40,
+      "ocr_pages": 33,
+      "evidence_sha256": "212fad088e249e2d41c3fd0c5b7f74260b701f9c756b57a844d19cce0dbb4180",
+      "candidates": 15,
+      "unanchored": 0,
+      "status": {
+        "READING": 5,
+        "UNRESOLVED": 10
+      },
+      "kinds": {
+        "MINERAL_RESOURCE": 5,
+        "MULTIPLE_CUTOFFS": 10
+      },
+      "layout_failures": 0,
+      "reasons": {
+        "MULTIPLE_CUTOFFS": 10
+      },
+      "reference_diagnostics": {
+        "pages": 2,
+        "routed": 2,
+        "ocr": 1,
+        "with_tables": 2,
+        "issues": {
+          "UNRESOLVED_GRID_ROW": 1,
+          "AMBIGUOUS_OCR_HEADER": 1
+        }
+      },
+      "reference_positions_seen": 5
+    },
+    "ITM": {
+      "pages": 17,
+      "layout_pages": 4,
+      "ocr_pages": 3,
+      "evidence_sha256": "30dcda2ff5ed83606e726295b174970094648c0271b2fdcb26fb001e697a5adc",
+      "candidates": 0,
+      "unanchored": 0,
+      "status": {},
+      "kinds": {},
+      "layout_failures": 0,
+      "reasons": {},
+      "reference_diagnostics": {
+        "pages": 0,
+        "routed": 0,
+        "ocr": 0,
+        "with_tables": 0,
+        "issues": {}
+      },
+      "reference_positions_seen": 0
+    }
+  },
+  "changed_predictions": {
+    "97d7177470d5cdd79aa885f6ac28be24368f7beb2f26b5b68bf7a46ce6d07ab3": [
+      [
+        1,
+        46,
+        "INFERRED",
+        "2ade0acb7c7c5f23cf7bafee0458eb42f475cebb404e1b3b251112297ad12321",
+        "dce5374414e441c6aac9c66110af861d72d8e47c5b9fa6f34c0d5047aa7e8d68"
+      ],
+      [
+        16,
+        10,
+        "INFERRED",
+        "13fa18de2cef02ca14a73d1d84793f3ba013980d3c453704ca5c14760af7dc53",
+        "2d81b041a2d78232326a9489a960fb5201ed2c4b2de637b752b90ff6b912bf09"
+      ],
+      [
+        16,
+        11,
+        "INFERRED",
+        "b7b9a6e543ccfbf237e6a3065a6df05e3ff2a7b49cf5c3840259d4a3e10a80a7",
+        "efe74c809be4cf7462e05682bb93c24bd87a7a21ad7b41cb8e695f2749f5e4e4"
+      ],
+      [
+        16,
+        12,
+        "INFERRED",
+        "d5479fa846f964c8562d06053558a31031c6351de2f31a5c35a516402f02404e",
+        "948d98b90f16c36f30473262694279aa003e2813e3987ad934821624aa08f6d0"
+      ],
+      [
+        16,
+        13,
+        "INFERRED",
+        "f97101d1071eee554297d8b0598f2d56d23bc87dc661a5474686b14976399b25",
+        "0d301ba6b6d1e29bbde1a88ad89df4ece982a91453ac74b914e1544f8e37bba0"
+      ]
+    ]
+  },
+  "scores": {
+    "overall": {
+      "tp": 364,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "per_project": {
+      "BCM": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "BRE": {
+        "tp": 214,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "PRE": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "VMM": {
+        "tp": 28,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "RAN": {
+        "tp": 48,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "VHM": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "RBW": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "RDM": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "CRI": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ATR": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "WC1": {
+        "tp": 28,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "HRE": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ITM": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "fields": {
+      "tonnage": {
+        "tp": 182,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "treo": {
+        "tp": 182,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "rows_exact": 182,
+    "reference_rows": 182,
+    "predictions": 182,
+    "pages_hit": 20,
+    "pages_reference": 20,
+    "eligible_projects": 8,
+    "macro_f1": 1.0,
+    "leave_one_out_f1": {
+      "BCM": 1.0,
+      "BRE": 1.0,
+      "PRE": 1.0,
+      "VMM": 1.0,
+      "RAN": 1.0,
+      "VHM": 1.0,
+      "RBW": 1.0,
+      "RDM": 1.0,
+      "CRI": 1.0,
+      "ATR": 1.0,
+      "WC1": 1.0,
+      "HRE": 1.0,
+      "ITM": 1.0
+    }
+  }
+}

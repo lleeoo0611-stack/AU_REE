@@ -1,4 +1,4 @@
-"""Fresh Australian full-document trial. No targets supplied to the frozen reader."""
+"""Replay frozen Australian trials or run a separately labelled development regression."""
 
 import argparse
 import json
@@ -47,9 +47,12 @@ DEPENDENCIES = (
 )
 
 
+def reader_hashes():
+    return {p: sha256((ROOT / p).read_bytes()).hexdigest() for p in sorted(DEPENDENCIES)}
+
+
 def check_reader(manifest):
-    reader = {p: sha256((ROOT / p).read_bytes()).hexdigest() for p in DEPENDENCIES}
-    if manifest["reader"] != reader:
+    if manifest["reader"] != reader_hashes():
         raise ValueError("Unexpected reader or policy")
 
 
@@ -124,11 +127,39 @@ def _score(manifest, predictions, cases, groups):
     return scores
 
 
+def regression_report(manifest, documents, predictions):
+    """All cases are now development data. Store changed documents in full, even losses."""
+    baseline = GENERALIZATION.with_name("generalization_metrics.json")
+    previous = read_json(baseline)
+    if previous["manifest_sha256"] != sha256(GENERALIZATION.read_bytes()).hexdigest():
+        raise ValueError("Unexpected baseline manifest")
+    cases = validate_set(manifest)
+    if previous["predictions"].keys() != predictions.keys() or set(documents) != {
+        c.issuer for c in cases
+    }:
+        raise ValueError("Incomplete regression")
+    for c in cases:
+        if documents[c.issuer]["status"].get("READING", 0) != len(predictions[c.document_sha256]):
+            raise ValueError("Missing reading in regression")
+    return dict(
+        use="REGRESSION_ONLY",
+        published=0,
+        reader=reader_hashes(),
+        baseline_sha256=sha256(baseline.read_bytes()).hexdigest(),
+        documents=documents,
+        changed_predictions={
+            d: rows for d, rows in predictions.items() if rows != previous["predictions"][d]
+        },
+        scores=_score(manifest, predictions, cases, ("pooled",))["pooled"],
+    )
+
+
 def replay(args):
-    path = GENERALIZATION if args.generalization else MANIFEST
+    path = GENERALIZATION if args.generalization or args.regression else MANIFEST
     frozen = read_json(path)
-    check_reader(frozen)
-    if args.generalization:
+    if not args.regression:
+        check_reader(frozen)
+    if args.generalization or args.regression:
         manifest = panels(frozen)
     else:
         manifest = frozen
@@ -202,6 +233,11 @@ def replay(args):
             documents[case["issuer"]]["reference_positions_seen"] = sum(
                 (p, n) in positions for p, n, *_ in case["reference"]
             )
+        if args.regression:
+            report = regression_report(manifest, documents, predictions)
+            save(args.output, report)
+            print(json.dumps(report["scores"]["overall"], allow_nan=False))
+            return
         scores = (
             score_panels(manifest, predictions)
             if args.generalization
@@ -228,7 +264,13 @@ def replay(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    trial = parser.add_mutually_exclusive_group()
+    trial.add_argument(
+        "--regression",
+        action="store_true",
+        help="Current reader, development data only. Never score as a fresh trial.",
+    )
+    trial.add_argument(
         "--generalization",
         action="store_true",
         help="Replay disjoint legacy, regression and fresh panels with the new reader",

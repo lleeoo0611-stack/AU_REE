@@ -94,18 +94,27 @@ def _measure(
 
 
 def _grade_note_resolved(ctx: Context) -> bool:
-    if not any(c.source == "MARKED_GRADE" for c in ctx.evidence):
+    numbered = any(c.source == "NUMBERED_GRADE" for c in ctx.evidence)
+    if not numbered and not any(c.source == "MARKED_GRADE" for c in ctx.evidence):
         return True
     notes = [c.text for c in ctx.evidence if c.source == "GRADE_NOTE"]
     if len(notes) != 1:
         return False
     note = notes[0]
+    # A numbered formula must define the issuer's total explicitly. Preserve
+    # the entire formula. Neither recompute it nor add Y to the printed grade.
+    if numbered and not (
+        re.match(r"^\s*\d+[.)]?\s+Total REO\s*\(TREO\)\s*=", note, re.I)
+        and re.search(r"\bCeO2\b", note, re.I)
+    ):
+        return False
     return bool(
         re.search(r"\bTREO\b", note, re.I)
         and re.search(r"\b(?:CeO2|total rare earth oxides?)\b", note, re.I)
+        and (numbered or not re.search(r"\+\s*Y(?:2O3)?\b", note, re.I))
         and not re.search(
             r"\b(?:excl\w*|without|minus|recover\w*|leach\w*|contained|HM|concentrate)\b"
-            r"|[-−]\s*Ce|\+\s*Y(?:2O3)?\b",
+            r"|[-−]\s*Ce",
             note,
             re.I,
         )

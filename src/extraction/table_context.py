@@ -7,7 +7,16 @@ from decimal import Decimal
 from domain.headers import source_units
 
 from .ocr_router import Word
-from .table_grid import CLASS_HEADER, GRADE_MARK, NUMBER, SECTION_TITLE, Witness, section_cell
+from .table_grid import (
+    CLASS_HEADER,
+    GRADE_MARK,
+    NUMBER,
+    NUMBERED_TOTAL,
+    SECTION_TITLE,
+    Witness,
+    section_cell,
+    split_caption,
+)
 from .table_parser import Cell, Table
 
 _CLASS = re.compile(
@@ -324,6 +333,9 @@ def context(
     if t:
         clues.extend(Clue("CAPTION", x) for x in t.captions)
         headers = " ".join(t.headers)
+        band = split_caption(t)
+        if band:
+            clues.append(Clue("HEADER_BAND", band, row=0))
         body = [c for c in t.cells if not c.header and c.row <= w.row < c.end_row]
         classes = _classes(t, w, body)
         for c in body:
@@ -332,7 +344,7 @@ def context(
             name = _label(t, c)
             if any(
                 _CUTOFF.search(part) and len(part.split()) <= 6
-                for part in t.headers[c.col].split(" | ")
+                for part in t.headers[c.col].split(" | ")[1 if band else 0 :]
             ):
                 name = t.headers[c.col]
                 cutoffs.append(name + " = " + c.text)
@@ -366,7 +378,12 @@ def context(
         for field, token in (("ORE_HEADER", w.ore), ("GRADE_HEADER", w.grade)):
             if " | " in token.header:
                 clues.append(Clue(field, token.header, col=token.col))
-        if mark := GRADE_MARK.search(w.grade.header):
+        if number := NUMBERED_TOTAL.fullmatch(w.grade.header.split(" | ")[-1]):
+            clues.append(Clue("NUMBERED_GRADE", w.grade.header, col=w.grade.col))
+            clues.extend(
+                Clue("GRADE_NOTE", x) for x in t.notes if re.match(rf"^\s*{number[1]}[.)]?\s+", x)
+            )
+        elif mark := GRADE_MARK.search(w.grade.header):
             clues.append(Clue("MARKED_GRADE", w.grade.header, col=w.grade.col))
             clues.extend(
                 Clue("GRADE_NOTE", x)
@@ -380,7 +397,14 @@ def context(
             labels.append(prefix)
             clues.append(Clue("ROW_PREFIX", prefix, w.line))
         headers = " ".join(c.text for c in clues if c.source == "NATIVE_HEADER")
-    title_sources = {"CAPTION", "OCR_TITLE", "PARENT_CAPTION", "TEXT_HEADING", "NATIVE_HEADER"}
+    title_sources = {
+        "CAPTION",
+        "OCR_TITLE",
+        "PARENT_CAPTION",
+        "TEXT_HEADING",
+        "NATIVE_HEADER",
+        "HEADER_BAND",
+    }
     grouped = any(c.source == "CLASS_SECTION" for c in classes)
     if (
         first

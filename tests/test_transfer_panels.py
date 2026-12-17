@@ -73,3 +73,30 @@ def test_sealed_panel_results_recompute_with_no_cross_panel_pooling():
         assert 0 <= doc["ocr_pages"] <= doc["layout_pages"] <= doc["pages"] == p["pages"]
         assert sum(doc["status"].values()) == sum(doc["kinds"].values()) == doc["candidates"]
         assert doc["status"].get("READING", 0) == len(metrics["predictions"][p["document_sha256"]])
+
+
+def test_development_replay_cannot_replace_or_relabel_independent_results():
+    from evaluation.vertify_australian_transfer import regression_report
+
+    source = read_json(GENERALIZATION)
+    historical = GENERALIZATION.with_name("generalization_metrics.json")
+    baseline = read_json(historical)
+    metrics = read_json(GENERALIZATION.with_name("table_regression_metrics.json"))
+    assert metrics["use"] == "REGRESSION_ONLY" and metrics["published"] == 0
+    assert metrics["baseline_sha256"] == sha256(historical.read_bytes()).hexdigest()
+    assert metrics["reader"] != source["reader"]
+    assert baseline["scores"]["fresh"]["rows_exact"] == 1
+    assert baseline["scores"]["fresh"]["reference_rows"] == 5
+    predictions = baseline["predictions"] | metrics["changed_predictions"]
+    assert set(predictions) == set(baseline["predictions"])
+    replay = regression_report(panels(source), metrics["documents"], predictions)
+    assert replay["reader"].keys() == metrics["reader"].keys()
+    # Preserve historical snapshots even if a future reader changes.
+    assert replay | {"reader": metrics["reader"]} == metrics
+    assert metrics["scores"]["rows_exact"] == metrics["scores"]["reference_rows"] == 182
+    assert metrics["scores"]["overall"]["fp"] == 0
+    for p in panels(source)["projects"]:
+        doc = metrics["documents"][p["issuer"]]
+        assert len(predictions[p["document_sha256"]]) == doc["status"].get("READING", 0)
+    with pytest.raises(ValueError, match="Incomplete"):
+        regression_report(panels(source), metrics["documents"], {})

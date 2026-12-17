@@ -251,3 +251,69 @@ def test_ocr_split_labels_require_exact_structured_support(domain, label, words,
     [d] = interpret(recovery, [text], UNITS, ocr={1: ocr})
     assert (d.status == "READING") == agrees
     assert ("CLASS_CONFLICT" in d.reasons) != agrees
+
+
+def banner_grid(
+    note="5 Total REO (TREO) = La2O3 + CeO2 + Y2O3",
+    *,
+    parent="Mineral Resource Estimate at cut-off (TREO -",
+    suffix="CeO2) for all domains",
+    grade="Total REO TREO 5 Total (ppm)",
+):
+    from extraction.table_parser import Cell
+
+    headers = ("Category", "Cut-off TREO - CeO2 (ppm)", "Tonnes (Mt)", "TREO - CeO2 ppm", grade)
+    t = table(headers, [("Measured", "150", "3", "610", "880")])
+    parents = (parent, parent, parent, suffix, suffix)
+    top = (Cell(0, 1, 0, 3, parent, True, None), Cell(0, 1, 3, 5, suffix, True, None))
+    return replace(
+        t,
+        headers=tuple(f"{p} | {h}" for p, h in zip(parents, headers, strict=True)),
+        cells=top + tuple(replace(c, row=c.row + 1, end_row=c.end_row + 1) for c in t.cells),
+        notes=(note,),
+    )
+
+
+def test_caption_fragments_never_become_grade_or_cutoff_columns():
+    t = banner_grid()
+    [d] = read(t)
+    assert d.status == "READING" and not d.publishable
+    assert d.treo.raw_value == "880" and d.ore.raw_value == "3"
+    assert d.context.cutoffs and any(x.endswith(" = 150") for x in d.context.cutoffs)
+    assert any(c.source == "GRADE_HEADER" and c.text == t.headers[-1] for c in d.context.evidence)
+    assert any(c.source == "GRADE_NOTE" and c.text == t.notes[0] for c in d.context.evidence)
+    assert any(c.source == "HEADER_BAND" and "cut-off" in c.text for c in d.context.evidence)
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "",
+        "15 Total REO (TREO) = CeO2",
+        "5 TREO excludes CeO2",
+        "5 Total REO (TREO) = La2O3 + Nd2O3",
+        "5 TREO in concentrate includes CeO2",
+    ],
+)
+def test_numbered_marker_must_have_local_definition_including_cerium(note):
+    assert not any(d.status == "READING" for d in read(banner_grid(note)))
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"parent": "Historical 2010", "suffix": "Current 2025"},
+        {"parent": "Mineral Resource at cut-off", "suffix": "Contained quantities"},
+        {"grade": "Total REO TREO 5 Total (kt)"},
+        {"grade": "Total REO TREO 5 - CeO2 Total (ppm)"},
+        {"grade": "Total REO TREO 5 Total (%) of HM"},
+    ],
+)
+def test_never_flatten_period_or_basis_conflicts(kwargs):
+    assert not any(d.status == "READING" for d in read(banner_grid(**kwargs)))
+
+
+def test_broken_top_row_and_ambiguous_notes_are_not_resolved():
+    t = banner_grid()
+    assert not any(d.status == "READING" for d in read(replace(t, cells=t.cells[1:])))
+    assert not any(d.status == "READING" for d in read(replace(t, notes=t.notes * 2)))

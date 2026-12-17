@@ -25,6 +25,9 @@ _INLINE = re.compile(
 _CLASS = re.compile(r"\b(?:measured|inferred|indicated|total|M\s*\+\s*I)\b", re.I)
 CLASS_HEADER = re.compile(r"\b(?:class(?:ification)?|category|categories|confidence)\b", re.I)
 GRADE_MARK = re.compile(r"(?<=\bTREO)\s*([*†‡]+)(?=\s|$|\()", re.I)
+NUMBERED_TOTAL = re.compile(
+    r"(?:total\s+REO\s+)?TREO\s+(\d{1,2})\s+(?:total\s+)?\((?:ppm|%|wt%|g/t)\)", re.I
+)
 SECTION_TITLE = re.compile(
     r"(?:measured(?:\s*(?:and|&|\+)\s*indicated)?|indicated|inferred|m\s*\+\s*i)"
     r"(?:\s+(?:mineral\s+)?resources?)?",
@@ -140,6 +143,45 @@ def _role(header: str) -> str | None:
     return header_field(text, "TREO")
 
 
+def split_caption(table: Table) -> str | None:
+    """Recognize a title split mid-parenthesis across adjacent merged header cells."""
+    top = sorted((c for c in table.cells if c.row == 0), key=lambda c: c.col)
+    if len(top) < 2:
+        return None
+    boundary = 0
+    depth = 0
+    for c in top:
+        if (
+            not c.header
+            or c.end_row != 1
+            or c.col != boundary
+            or c.end_col - c.col < 2
+            or not c.text.strip()
+            or (boundary and depth <= 0)
+        ):
+            return None
+        if any(h.partition(" | ")[0] != c.text.strip() for h in table.headers[c.col : c.end_col]):
+            return None
+        depth += c.text.count("(") - c.text.count(")")
+        boundary = c.end_col
+    title = " ".join(c.text.strip() for c in top)
+    if (
+        boundary != len(table.headers)
+        or depth
+        or source_units(title)
+        or not re.search(r"\b(?:mineral resources?|resource estimate|MRE)\b", title, re.I)
+        or not re.search(r"\bcut[ -]?off\b", title, re.I)
+        or re.search(
+            r"\b(?:contained|concentrate|HM|leachable|recoverable|previous|current|prior)\b",
+            title,
+            re.I,
+        )
+        or len(set(re.findall(r"\b(?:19|20)\d\d\b", title))) > 1
+    ):
+        return None
+    return title
+
+
 def _roles(headers: tuple[str, ...]) -> list[str | None]:
     paths = [h.split(" | ") for h in headers]
     # Docling sometimes promoted a table-wide caption to a parent column.
@@ -152,7 +194,9 @@ def _roles(headers: tuple[str, ...]) -> list[str | None]:
     ):
         paths = [h[1:] for h in paths]
     leaves = [" | ".join(path) for path in paths]
-    roles = [_role(GRADE_MARK.sub("", h)) for h in leaves]
+    roles = [
+        "treo_ppm" if NUMBERED_TOTAL.fullmatch(h) else _role(GRADE_MARK.sub("", h)) for h in leaves
+    ]
     # A bare mass scale is usable only in a uniquely typed grid. Never infer
     # ore mass from a contained-metal column or choose between competing masses.
     bare = [
@@ -197,7 +241,10 @@ def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
     if not any(c.text.strip() for c in table.cells if not c.header):
         issues.append(Issue(table.page, table.ref, None, "EMPTY_GRID"))
         return []
-    roles = _roles(table.headers)
+    headers = table.headers
+    if split_caption(table):
+        headers = tuple(h.partition(" | ")[2] for h in headers)
+    roles = _roles(headers)
     body: dict[int, list[Cell]] = defaultdict(list)
     for c in table.cells:
         if not c.header:
