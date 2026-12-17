@@ -14,11 +14,12 @@ from .extract_resource import read_pages
 from .llm_mapper import Context, _category, from_table, validate_row
 from .llm_provider import Candidate, Provider
 from .native_scope import NativeIndex, compact, contains
+from .publication_readings import bind_readings
 from .source_rows import literal_values
 from .table_parser import rebuild
 
 
-def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> None:
+def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> str:
     """Reconstruct all numeric fields without asking the model to check itself."""
     est = v.estimate
     (event,) = [
@@ -114,3 +115,4 @@ def corroborate(s: Snapshot, v: Version, root: Path, run: Path) -> None:
             != {i: proofs[i] for i in row.evidence_ids}
         ):
             raise ValueError("INDEPENDENT_CHECK_FAILED")
+    return bind_readings(digest, native, pages, words, jobs, v, proofs, units)

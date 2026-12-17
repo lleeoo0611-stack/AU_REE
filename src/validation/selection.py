@@ -1,7 +1,7 @@
 """INV-05/06. Replay immutable publications, including explicit withdrawal events."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from decimal import Decimal
 from hashlib import sha256
@@ -30,6 +30,77 @@ class Version(StrictModel):
 class Selection(StrictModel):
     estimates: list[EstimateSet]
     rows: list[MineralResource]
+    # Publication IDs are preserved even when a later document repeats the same estimate.
+    reprints: dict[UUID, UUID] = Field(default_factory=dict)
+
+
+def _facts(v: Version) -> list[dict[str, object]] | None:
+    """Compare the complete reporting basis, including optional assays and precision."""
+    if (
+        not v.rows
+        or v.estimate.validation_status != "APPROVED"
+        or v.estimate.estimate_status != "ACTIVE"
+        or len(v.coverage) != len(set(v.coverage))
+        or len({r.resource_id for r in v.rows}) != len(v.rows)
+        or any(
+            r.estimate_set_id != v.estimate.estimate_set_id or r.validation_status != "APPROVED"
+            for r in v.rows
+        )
+    ):
+        return None
+    return [
+        dict(
+            r.model_dump(exclude={"resource_id", "estimate_set_id", "evidence_ids"}),
+            increment=v.tonnage_increments_mt.get(r.resource_id),
+        )
+        for r in sorted(v.rows, key=lambda r: (r.row_type, r.category))
+    ]
+
+
+def _reprints(visible: dict[UUID, Version]) -> dict[UUID, UUID]:
+    """A reprint requires identical approved facts in a different, strictly later source.
+
+    A revision is never inferred from its publication date. Old facts may reappear
+    after withdrawal. Link them to the original even if it is no longer current.
+    """
+    originals: dict[tuple[object, ...], list[Version]] = {}
+    copies: dict[UUID, UUID] = {}
+    for v in sorted(
+        visible.values(), key=lambda v: (v.estimate.published_at, v.estimate.estimate_set_id)
+    ):
+        e = v.estimate
+        key = (
+            e.deposit_id,
+            e.resource_domain_id,
+            tuple(sorted(v.coverage)),
+            e.effective_date,
+            e.scenario_id,
+            e.cutoff_basis,
+            e.cutoff_unit,
+            e.cutoff_value,
+        )
+        group = originals.setdefault(key, [])
+        facts = _facts(v)
+        if not group or facts is None or e.supersedes_id is not None:
+            group.append(v)
+            continue
+        matches = [
+            p
+            for p in group
+            if p.estimate.published_at < e.published_at
+            and p.estimate.document_id != e.document_id
+            and _facts(p) == facts
+        ]
+        if len(matches) != 1:
+            group.append(v)
+            continue
+        parent = matches[0]
+        if {i for r in parent.rows for i in r.evidence_ids}.intersection(
+            i for r in v.rows for i in r.evidence_ids
+        ) or {r.resource_id for r in parent.rows}.intersection(r.resource_id for r in v.rows):
+            raise ValueError("ESTIMATE_CONFLICT: recycled reprint identity")
+        copies[e.estimate_set_id] = parent.estimate.estimate_set_id
+    return copies
 
 
 def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
@@ -59,6 +130,7 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
             raise ValueError("CUTOFF_MAPPING_ERROR")
         if visible.setdefault(e.estimate_set_id, version) != version:
             raise ValueError("ESTIMATE_CONFLICT: divergent snapshots")
+    copies = _reprints(visible)
     replaced: set[UUID] = set()
     for version in visible.values():
         e = version.estimate
@@ -68,6 +140,7 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
         parent = visible.get(prior)
         if (
             not parent
+            or prior in copies
             or prior in replaced
             or parent.estimate.published_at >= e.published_at
             or parent.estimate.effective_date > e.effective_date
@@ -88,13 +161,13 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
             raise ValueError("ESTIMATE_CONFLICT: revision lineage")
         replaced.add(prior)
 
-    chosen = Selection(estimates=[], rows=[])
+    chosen = Selection(estimates=[], rows=[], reprints=copies)
     occupied: set[tuple[UUID, str]] = set()
     scopes: set[tuple[UUID, str]] = set()
     seen: dict[UUID, MineralResource] = {}
     for key, v in sorted(visible.items()):
         e = v.estimate
-        if key in replaced or e.estimate_status == "WITHDRAWN":
+        if key in replaced or key in copies or e.estimate_status == "WITHDRAWN":
             continue
         scope = (e.deposit_id, e.resource_domain_id)
         units = {(e.deposit_id, part) for part in v.coverage}
@@ -155,6 +228,54 @@ def select_as_of(versions: Sequence[Version], as_of: datetime) -> Selection:
         if classes:
             chosen.estimates.append(e)
     return chosen
+
+
+def explain_selection(
+    versions: Sequence[Version], as_of: datetime, historical_only: Collection[UUID]
+) -> list[dict[str, object]]:
+    """Trace visible publications at the same cut-off and grain as the graph query."""
+    chosen = select_as_of(versions, as_of)
+    included: dict[UUID, list[UUID]] = {}
+    for row in chosen.rows:
+        if row.estimate_set_id not in historical_only:
+            included.setdefault(row.estimate_set_id, []).append(row.resource_id)
+    visible = [
+        v
+        for v in versions
+        if v.estimate.published_at <= as_of
+        and v.estimate.effective_date <= as_of.date()
+        and v.table_type == "MINERAL_RESOURCE"
+    ]
+    replaced = {v.estimate.supersedes_id for v in visible if v.estimate.is_primary_scenario}
+    audit = []
+    for v in sorted(visible, key=lambda v: (v.estimate.published_at, v.estimate.estimate_set_id)):
+        e = v.estimate
+        key = e.estimate_set_id
+        if not e.is_primary_scenario:
+            status = "ALTERNATIVE"
+        elif key in chosen.reprints:
+            status = "REPRINT"
+        elif e.estimate_status == "WITHDRAWN":
+            status = "WITHDRAWN"
+        elif key in replaced:
+            status = "SUPERSEDED"
+        elif key in historical_only:
+            status = "HISTORICAL_ONLY"
+        elif key in included:
+            status = "SELECTED"
+        else:
+            status = "NO_APPROVED_DETAIL"
+        audit.append(
+            dict(
+                **e.model_dump(),
+                coverage=v.coverage,
+                historical_only=key in historical_only,
+                reprint_of=chosen.reprints.get(key),
+                disposition=status,
+                included_rows=included.get(key, []),
+            )
+        )
+    return audit
 
 
 def select_or_review(

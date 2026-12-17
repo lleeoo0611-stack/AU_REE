@@ -271,3 +271,20 @@ def test_benchmark_smoke():
     assert result["projects"] == 2
     assert result["nodes"] == 6
     assert result["bytes"] > 0
+
+
+def test_version_cli_preserves_historical_and_document_ids(repo, sample, capsys):
+    from au_ree.cli import main
+
+    e = sample.versions[0].estimate
+    sample.historical_only = [e.estimate_set_id]
+    review(repo, sample)
+    repo.publish(sample)
+    before = repo.path.read_bytes()
+    main(["versions", "--root", str(repo.root)])
+    report = json.loads(capsys.readouterr().out)
+    assert report["snapshot_id"] == str(sample.snapshot_id)
+    [entry] = report["versions"]
+    assert entry["document_id"] == str(e.document_id)
+    assert entry["disposition"] == "HISTORICAL_ONLY" and not entry["included_rows"]
+    assert repo.path.read_bytes() == before

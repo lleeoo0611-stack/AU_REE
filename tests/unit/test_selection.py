@@ -169,3 +169,91 @@ def test_revisions_cannot_rewind_or_swap_same_day_cutoff():
     assert select_as_of([revised, old], AFTER).rows == revised.rows
     with pytest.raises(ValueError, match="CUTOFF_MAPPING_ERROR"):
         select_as_of([version(cutoff_value="100")], AFTER)
+
+
+def reissue(mt="100", **changes):
+    result = version(mt, document_id=str(uuid4()), published_at="2025-05-20T07:00:00Z", **changes)
+    result.rows[0].evidence_ids = [uuid4()]
+    return result
+
+
+def test_exact_reprint_has_an_auditable_parent_and_no_extra_tonnage():
+    first = version("100.00")
+    copy = reissue()
+    alt = version("180", is_primary_scenario=False, scenario_id="upside")
+    other = version("20", coverage=("south",), resource_domain_id="south")
+    before = select_as_of([copy, first], first.estimate.published_at)
+    assert not before.reprints and before.rows == first.rows
+    for batch in [[first, copy, alt, other], [copy, other, alt, first]]:
+        chosen = select_as_of(batch, BEFORE)
+        assert chosen.reprints == {copy.estimate.estimate_set_id: first.estimate.estimate_set_id}
+        assert {r.resource_id for r in chosen.rows} == {
+            first.rows[0].resource_id,
+            other.rows[0].resource_id,
+        }
+
+
+def test_stale_reprint_cannot_resurrect_superseded_or_withdrawn_resource():
+    first = version()
+    copy = reissue()
+    copy.estimate.published_at = AFTER
+    for status in ("ACTIVE", "WITHDRAWN"):
+        revised = version("125", prior=first, estimate_status=status)
+        revised.estimate.published_at = BEFORE
+        chosen = select_as_of([copy, first, revised], AFTER)
+        assert chosen.rows == (revised.rows if status == "ACTIVE" else [])
+        assert chosen.reprints[copy.estimate.estimate_set_id] == first.estimate.estimate_set_id
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(mt="100.1"),
+        dict(scenario_id="unknown"),
+        dict(effective_date="2025-03-02"),
+        dict(cutoff_basis="TREO", cutoff_unit="ppm", cutoff_value="450"),
+        dict(coverage=["north", "south"]),
+        dict(validation_status="PENDING"),
+    ],
+)
+def test_similar_publications_cannot_be_silently_deduplicated(changes):
+    with pytest.raises(ValueError, match="ESTIMATE_CONFLICT"):
+        select_as_of([version(), reissue(**changes)], AFTER)
+
+
+def test_no_reprint_for_mismatched_assays_or_same_document_or_incomplete_parts():
+    a = version()
+    b = reissue()
+    b.rows[0].th_ppm = a.rows[0].treo_ppm
+    c = reissue()
+    c.estimate.document_id = a.estimate.document_id
+    d = reissue()
+    d.rows[0].estimate_set_id = uuid4()
+    e = reissue()
+    e.rows[0].evidence_ids = a.rows[0].evidence_ids
+    for other in (b, c, d, e):
+        with pytest.raises(ValueError, match="ESTIMATE_CONFLICT"):
+            select_as_of([a, other], AFTER)
+
+
+def test_explain_version_trace_excludes_alternatives_and_handles_partial_revision():
+    from validation.selection import explain_selection
+
+    orig = version()
+    reprint = reissue()
+    update = version("125", prior=orig)
+    rest = version("40", resource_domain_id="separate", coverage=("south",))
+    upside = version("180", is_primary_scenario=False)
+    history = [orig, reprint, update, rest, upside]
+
+    def statuses(t):
+        return {r["estimate_set_id"]: r for r in explain_selection(history, t, [])}
+
+    prior = statuses(BEFORE)
+    assert update.estimate.estimate_set_id not in prior
+    rows = statuses(AFTER)
+    assert rows[orig.estimate.estimate_set_id]["disposition"] == "SUPERSEDED"
+    assert rows[reprint.estimate.estimate_set_id]["reprint_of"] == orig.estimate.estimate_set_id
+    assert rows[upside.estimate.estimate_set_id]["disposition"] == "ALTERNATIVE"
+    assert rows[update.estimate.estimate_set_id]["included_rows"] == [update.rows[0].resource_id]
+    assert rows[rest.estimate.estimate_set_id]["disposition"] == "SELECTED"

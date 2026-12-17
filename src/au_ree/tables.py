@@ -22,6 +22,7 @@ from pypdf.errors import PyPdfError
 
 from contracts.snapshot import config
 from extraction.document_layout import LayoutReader, LayoutResult
+from extraction.image_evidence import ImageCheck, check_images
 from extraction.native_resources import scan
 from extraction.pipeline import approved_pdf
 from extraction.resource_tables import TableRow, locate
@@ -367,6 +368,28 @@ def record_semantic_issues(queue: ReviewQueue, digest: str, rows: list[Decision]
             )
 
 
+def record_image_issues(queue: ReviewQueue, rows: list[Decision], checks: list[ImageCheck]) -> None:
+    for check in checks:
+        if check.status == "LITERALS_MATCH":
+            continue
+        doc = content_id(check.pdf_sha256)
+        candidate = rows[check.candidate_index].candidate_id
+        key = f"image:{candidate}:{check.witness_index}:{check.tsv_sha256}"
+        queue.append(
+            Review(
+                review_id=uuid5(doc, key),
+                document_id=doc,
+                source_hash=check.pdf_sha256,
+                page_number=check.page,
+                field_name="image_evidence",
+                original_value=None,
+                error_code=check.status,
+                review_reason=f"{key}: {check.ore.status}, {check.treo.status}",
+            ),
+            expected=0,
+        )
+
+
 def analyze(
     root: Path,
     report_path: Path,
@@ -376,9 +399,12 @@ def analyze(
     *,
     layout: LayoutReader | None = None,
     native_semantics: bool = False,
+    image_check: bool = False,
     prepare: Literal["layout", "ocr"] | None = None,
 ) -> None:
     """Read only registered occurrences and issue research diagnostics. Never publish."""
+    if image_check and (not layout or prepare):
+        raise ValueError("Image checks require a full layout replay")
     if native_semantics and (layout or prepare):
         raise ValueError("Choose a single evidence source")
     if output is not None and output.exists():
@@ -412,6 +438,7 @@ def analyze(
     documents = []
     recovered: dict[str, Any] = {}
     semantic: dict[str, list[Decision]] = {}
+    images: dict[str, list[ImageCheck]] = {}
     evidence: dict[str, dict[str, Any]] = {}
     for digest, events in sorted(groups.items()):
         data = _source(registry, digest, events)
@@ -426,6 +453,9 @@ def analyze(
             recovered[digest] = asdict(result)
             semantic[digest] = interpret(result.recovery, pages, units, ocr=words, native=rows)
             record_semantic_issues(queue, digest, semantic[digest])
+            if image_check:
+                images[digest] = check_images(data, result.recovery, words)
+                record_image_issues(queue, semantic[digest], images[digest])
             for issue in result.recovery.issues:
                 code = issue.code
                 key = f"layout:{issue.page}:{issue.ref}:{issue.row}:{code}"
@@ -509,6 +539,18 @@ def analyze(
                     i["code"] for d in recovered.values() for i in d["recovery"]["issues"]
                 ),
             )
+        if image_check:
+            (path / "image_evidence.json").write_text(
+                json.dumps(
+                    {k: [asdict(c) for c in checks] for k, checks in images.items()},
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+                + "\n"
+            )
+            metrics["images"] = dict(
+                status=Counter(c.status for checks in images.values() for c in checks), published=0
+            )
         metrics["files"] = {
             p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(path.iterdir())
         }
@@ -542,7 +584,14 @@ def main(argv: list[str]) -> None:
         type=Path,
         help="Fill missing pages locally with verified Docling/Paddle weights",
     )
+    parser.add_argument(
+        "--image-check",
+        action="store_true",
+        help="Check Paddle cells against a new local Poppler/Tesseract render",
+    )
     args = parser.parse_args(argv)
+    if args.image_check and (not args.layout_cache or args.prepare):
+        parser.error("--image-check requires --layout-cache and --output")
     if args.prepare and not args.layout_assets:
         parser.error("--prepare requires --layout-assets")
     if args.layout_assets and not args.layout_cache:
@@ -557,4 +606,5 @@ def main(argv: list[str]) -> None:
         layout=layout,
         prepare=args.prepare,
         native_semantics=args.native_semantics,
+        image_check=args.image_check,
     )
