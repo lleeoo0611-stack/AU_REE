@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from pyproj import Transformer
-from shapely import union_all
+from shapely import STRtree, box, union_all
 from shapely.geometry import Point, shape
 from shapely.geometry.base import BaseGeometry
 
@@ -45,6 +45,26 @@ def nearest(origin: BaseGeometry, items: dict[int, BaseGeometry]) -> dict[str, i
     if not best:
         raise ValueError("Empty layer")
     return dict(objectid=best[1], km=str(round(best[0], 3)))
+
+
+class FacilityIndex:
+    """Use the angular nearest only as a seed, then refine every possible closer asset."""
+
+    def __init__(self, items: dict[int, BaseGeometry]):
+        if not items:
+            raise ValueError("Empty layer")
+        self.keys = list(items)
+        self.items = items
+        self.tree = STRtree(list(items.values()))
+
+    def nearest(self, origin: BaseGeometry) -> dict[str, int | str]:
+        seed = self.keys[int(self.tree.nearest(origin))]
+        limit = float(nearest_km(origin, self.items[seed])) + 1e-6
+        dx, dy = limit / 70, limit / 109
+        x, y, u, v = origin.bounds
+        indices = self.tree.query(box(x - dx, y - dy, u + dx, v + dy))
+        choices = {self.keys[i]: self.items[self.keys[i]] for i in indices}
+        return nearest(origin, choices)
 
 
 def resolve(

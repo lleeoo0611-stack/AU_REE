@@ -229,7 +229,13 @@ def report_gaps(
 
 
 def main(argv: list[str]) -> None:
-    parser = argparse.ArgumentParser(prog="au-ree national", description=__doc__)
+    if argv[:1] == ["spatial"]:
+        from .regional import main as spatial
+
+        return spatial(argv[1:])
+    parser = argparse.ArgumentParser(
+        prog="au-ree national", description=__doc__, epilog="See also national spatial --help"
+    )
     commands = parser.add_subparsers(dest="operation", required=True)
     commands.add_parser("roster")
     sarig = commands.add_parser("sarig", help="Replay pinned CKAN pages against WFS layers")
@@ -250,9 +256,15 @@ def main(argv: list[str]) -> None:
     for flag in ("--directory", "--manifest", "--grants"):
         acquire.add_argument(flag, type=Path, required=True)
     acquire.add_argument("--mode", choices=("offline", "live"), default="offline")
-    for p in (acquire, link):
+    releases = commands.add_parser("releases", help="Reconcile issuer snapshots and local PDFs")
+    for flag in ("--directory", "--cache", "--grants"):
+        releases.add_argument(flag, type=Path, required=True)
+    releases.add_argument(
+        "--manifest", type=Path, default=Path("tests/evaluation/issuer_releases.json")
+    )
+    for p in (acquire, link, releases):
         p.add_argument("--root", type=Path, required=True)
-    for p in (acquire, link, sarig, gemis):
+    for p in (acquire, link, sarig, gemis, releases):
         p.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     roster = load_roster()
@@ -289,7 +301,17 @@ def main(argv: list[str]) -> None:
     if args.operation == "sarig":
         return assess(args, roster)
     registry = Registry(args.root)
-    if args.operation == "link":
+    if args.operation == "releases":
+        from ingestion.issuer_releases import Release
+        from ingestion.issuer_releases import releases as reconcile
+
+        release_pins = TypeAdapter(list[Release]).validate_json(
+            json.dumps(read_json(args.manifest))
+        )
+        grants = TypeAdapter(dict[str, Grant]).validate_python(read_json(args.grants))
+        items = reconcile(release_pins, roster, registry, args.cache, args.directory, grants)
+        results = collect(registry, items, grants, args.directory, roster)
+    elif args.operation == "link":
         items, grants = coverage_sources(args, registry)
         results = collect(registry, items, grants, registry.raw, roster)
     else:

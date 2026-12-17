@@ -12,3 +12,27 @@ def title(state: str, raw: str) -> str:
         if sa and int(sa[1]):
             return f"EL {int(sa[1])}"
     raise ValueError("Unsupported title for jurisdiction")
+
+
+# These identifiers support research search only. Publication still uses title().
+_SERIES = {
+    "SA": ("ML", "EL"),
+    "VIC": ("MIN", "RL", "EL"),
+    "NSW": ("ML", "EL"),
+    "NT": ("EL", "ML"),
+    "QLD": ("EPM", "ML", "MDL"),
+}
+
+
+def research_title(state: str, raw: str) -> str:
+    if state == "WA" or (state == "SA" and raw.strip().upper().startswith("EL")):
+        return title(state, raw).replace(" ", "")
+    value = raw.strip().upper()
+    if state == "TAS":
+        m = re.fullmatch(r"(EL|RL)\s*([0-9]{1,6})/((?:19|20)[0-9]{2})", value)
+        if m and int(m[2]):
+            return f"{m[1]}{int(m[2])}/{m[3]}"
+    match = re.fullmatch(r"([A-Z]+)\s*([0-9]{1,8})", value)
+    if match and match[1] in _SERIES.get(state, ()) and int(match[2]):
+        return match[1] + str(int(match[2]))
+    raise ValueError("Unsupported research title for jurisdiction")

@@ -1,0 +1,111 @@
+[
+  {
+    "kind": "WEBLINK",
+    "symbol": "VHM",
+    "event": "3701401",
+    "index_url": "https://wcsecure.weblink.com.au/Clients/vhmltd/HeadlineJsonP.aspx?numberHdPerPage=100&pageNumber=1&year=2026&search=",
+    "index_sha256": "029777fad11c4b5e6a01ffc8406a5d9817c65ea19f9912848cf32f766d33f5e5",
+    "url": "https://wcsecure.weblink.com.au/pdf/VHM/03133565.pdf",
+    "sha256": "62556bfd2bb2a15a1a618a752875529ddf22d7bb0bc7259182b021a8c3f05293",
+    "pages": {
+      "9021ae77-983e-5dfb-ba95-7686bd03b1e2": 111,
+      "4a6fdb20-a8b3-5ba1-b382-6a9b94ae67b8": 111,
+      "e6621fb4-6acd-5b4d-8e4e-01e315b379d4": 111
+    }
+  },
+  {
+    "kind": "WEBLINK",
+    "symbol": "ITM",
+    "event": "21691399",
+    "index_url": "https://wcsecure.weblink.com.au/Clients/itechminerals/HeadlineJsonP.aspx?numberHdPerPage=100&pageNumber=1&year=2026&search=",
+    "index_sha256": "c38d4fd97ea55c0c68bc59e8318b71f179f374bec8103503a4b593902068511b",
+    "url": "https://wcsecure.weblink.com.au/pdf/ITM/03124947.pdf",
+    "sha256": "536f364577caa57e9d83ae67c69e9451710679694222f11036bcdba6e75a17ce",
+    "pages": {
+      "3d014901-1be3-55c9-89a7-9ed2f8c76ee9": 29
+    }
+  },
+  {
+    "kind": "WEBLINK",
+    "symbol": "ARU",
+    "event": "61221456",
+    "index_url": "https://wcsecure.weblink.com.au/clients/arafura/v2/HeadlineJsonP.aspx?numberHdPerPage=100&pageNumber=1&year=2024&search=",
+    "index_sha256": "663154e9631f44e8712b0f950bdfbc81362e63140f82d425dc6b13ef6a7a496a",
+    "url": "https://wcsecure.weblink.com.au/pdf/ARU/02841373.pdf",
+    "sha256": "6477c9c927ab020b96609dc9e56135033fb06a97e874a9affc571911746ade92",
+    "pages": {
+      "094a6c5a-c4ac-5475-bf76-cc50605f8799": 4
+    }
+  },
+  {
+    "kind": "WEBLINK",
+    "symbol": "ARU",
+    "event": "61225556",
+    "index_url": "https://wcsecure.weblink.com.au/clients/arafura/v2/HeadlineJsonP.aspx?numberHdPerPage=100&pageNumber=1&year=2024&search=",
+    "index_sha256": "663154e9631f44e8712b0f950bdfbc81362e63140f82d425dc6b13ef6a7a496a",
+    "url": "https://wcsecure.weblink.com.au/pdf/ARU/02853170.pdf",
+    "sha256": "084bf122bc5668015174f44c1a0900b81ec3078c4f812d62b06c43250b6622c8",
+    "pages": {
+      "094a6c5a-c4ac-5475-bf76-cc50605f8799": 3
+    }
+  },
+  {
+    "kind": "WEBLINK",
+    "symbol": "ARU",
+    "event": "61239238",
+    "index_url": "https://wcsecure.weblink.com.au/clients/arafura/v2/HeadlineJsonP.aspx?numberHdPerPage=100&pageNumber=1&year=2024&search=",
+    "index_sha256": "663154e9631f44e8712b0f950bdfbc81362e63140f82d425dc6b13ef6a7a496a",
+    "url": "https://wcsecure.weblink.com.au/pdf/ARU/02884849.pdf",
+    "sha256": "11fce0622b1bd30e55380f7983b59c6c48d3c096141de2a678b97f8bc4cf7166",
+    "pages": {
+      "094a6c5a-c4ac-5475-bf76-cc50605f8799": 2
+    }
+  },
+  {
+    "kind": "INVESTORHUB",
+    "symbol": "ABX",
+    "event": "6888137",
+    "index_url": "https://abxgroup.com.au/annual-reports",
+    "index_sha256": "093cfda2e0a3a1413c6934f64aad1b9bdaabd8d184177b7844587148c12dbce4",
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/6888137.pdf",
+    "sha256": "21885369bd4836f16f62d51c0b3901798a84131288add0a3861dd80df0afc624",
+    "pages": {
+      "937eb26a-03e5-5531-bc3b-78d9c0251fd8": 6
+    }
+  },
+  {
+    "kind": "LIST",
+    "symbol": "TMX",
+    "event": "AR2026",
+    "index_url": "https://terrainminerals.com.au/investor-relations/annual-reports",
+    "index_sha256": "6c70430016e6ef1ceac05d12d08ab7939ff431f1b8742d4950b1308180b4303b",
+    "url": "https://terrainminerals.com.au/upload/documents/investors/annual-reports/260917114447_20260917TMXAnnualReport2026-Final19.09.26.pdf",
+    "sha256": "cb408c448cc37002a4be3db47fbb1f1ed825b444900d98f86b6a599943e16a71",
+    "pages": {
+      "48116668-b830-5988-b34a-da29d5c99dd0": 83,
+      "8a9b086e-2df0-5619-8a21-6acbaf1cc955": 83
+    }
+  },
+  {
+    "kind": "LIST",
+    "symbol": "ASM",
+    "event": "AR2026",
+    "index_url": "https://asm-au.com/investors/company-reports/",
+    "index_sha256": "9b9e2f8f8d6b8f1656105ee387ac5d44d5042c29266585fed2b95257af721a9f",
+    "url": "https://asm-au.com/wp-content/uploads/2026/09/ASM-Group-2026-Financial-Report-Final_with-audit-reports-FINAL.pdf",
+    "sha256": "4c1bc8edc6d26b0c5eaf16e385c0e95534c071092624e9d14c338d2783002eb7",
+    "pages": {
+      "555e5339-6847-5bb9-bf50-3ae5671c622c": 4
+    }
+  },
+  {
+    "kind": "EXISTING",
+    "symbol": "ILU",
+    "event": "ILU4",
+    "url": "https://www.iluka.com/media/yhwn2hzi/iluka-ar25-final-single-pages-18226.pdf",
+    "sha256": "f78d0cf142412be89ec65a6726f898a6128cd4cf2a9f1d1a18a29500c0a11ba3",
+    "pages": {
+      "4a737aeb-eb1b-56b9-9e70-b447f55bddcd": 23
+    }
+  }
+]

@@ -76,6 +76,7 @@ class Request(StrictModel):
     date_precision: Literal["DAY", "TIME"] = "TIME"
     sha256: Digest | None = None
     project_ids: list[UUID]
+    project_pages: dict[UUID, int] = Field(default_factory=dict)
     relation: Literal["CATALOGUE", "MENTION", "SOURCE"]
     references: list[Citation] = Field(default_factory=list)
     catalogue_pages: list[Digest] = Field(default_factory=list)
@@ -88,6 +89,10 @@ class Request(StrictModel):
 
     @model_validator(mode="after")
     def validate_origin(self) -> Self:
+        if self.project_pages and (
+            set(self.project_pages) != set(self.project_ids) or min(self.project_pages.values()) < 1
+        ):
+            raise ValueError("Incomplete project page provenance")
         parts = urlsplit(self.url)
         host = parts.hostname or ""
         if (
@@ -235,10 +240,7 @@ def collect(
         raise ValueError("Duplicate source event")
     if any(not set(r.project_ids) <= roster.index.keys() for r in items):
         raise ValueError("Unknown project")
-    projects = roster.index
-    protected = {c.source for pid in roster.reserved for c in projects[pid].evidence}
-    hashes = {roster.sources[k].sha256 for k in protected}
-    urls = {roster.sources[k].url for k in protected}
+    hashes, urls = roster.protected_sources
     citations: dict[tuple[str, str], dict[UUID, list[RosterCitation]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -282,7 +284,10 @@ def collect(
                     cited = citations.get((receipt.document.sha256, r.url), {})
                     trace = json.dumps(
                         dict(
-                            request=r.model_dump(mode="json"),
+                            request=r.model_dump(
+                                mode="json",
+                                exclude={"project_pages"} if not r.project_pages else None,
+                            ),
                             citations={
                                 str(pid): [c.model_dump() for c in evidence]
                                 for pid, evidence in cited.items()

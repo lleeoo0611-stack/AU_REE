@@ -33,7 +33,7 @@
 uv sync --locked --python 3.12
 ```
 
-Week 1 只安裝核心與預設 dev 群組。後續按任務選用 sources、gis、documents、ocr、llm、graph、mcda、dashboard 等 extras。OCR 的 PaddlePaddle 執行後端、模型與 QGIS 需按平台另備。禁止將這些資產下載放進測試。變更依賴才更新 uv.lock，審查鎖檔來源與差異。
+Week 1 只安裝核心與預設 dev 群組。後續按任務選用 sources、announcements、gis、documents、ocr、pdf-tables、table-magic、llm、graph 等 extras。每次變更套件前先核對實際匯入與使用成效，未實作的功能不預裝依賴。低命中率的比較工具按需單獨安裝，移除前檢查是否仍支援必要的重播或回歸測試。OCR 的 PaddlePaddle 執行後端、模型與 QGIS 需按平台另備。禁止將這些資產下載放進測試。變更依賴才更新 uv.lock，審查鎖檔來源與差異。
 
 每個程式任務須有實際 src 與測試，完成後執行以下命令。若任務需 extras，確保準備及執行期間使用相同 extras。缺少環境時回報確切依賴，不用測試階段連網補裝。
 

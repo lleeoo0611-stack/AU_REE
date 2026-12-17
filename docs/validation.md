@@ -324,6 +324,50 @@ python "${run[@]}" --output "$D/metrics.json"
 
 沿用既有 HTTP、SQLite、Pydantic、Shapely 與測試環境，依賴及鎖檔不變。
 
+### P5.15　跨州礦權與基礎設施
+
+[研究快照](../config/regional_sources.json)列出查詢、來源雜湊與 PDF 頁碼。新增的九筆固定回應涵蓋 [WA DMPE／SLIP](https://www.wa.gov.au/organisation/department-of-mines-petroleum-and-exploration)、[QLD Resources](https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Economy/CurrentQldResourceAuthorities/MapServer)、[VIC](https://discover.data.vic.gov.au/)、[Geoscience NSW](https://data.nsw.gov.au/) 和 [NT](https://data.nt.gov.au/)。只取本輪需要的礦權，沿用 [SA 與 Geoscience Australia 等圖層](../tests/evaluation/pilot_layers.json)。查詢日期與授權按原始服務分列，只有研究判定與彙總對外公開。
+
+- 依編號、州別、持有人、起訖日和原文核對 13 個新增專案的 30 筆礦權主張。27 筆符合觀測日，分布於 12 案。Dubbo 的 EL7631 期限衝突，Jupiter 的 E59/2463 持有人名稱不符，Smokebush 的 P59/2822 查無吻合紀錄。部分符合的案件只使用已核對的幾何，不外推完整權益範圍。Nowie 的同一礦權分成兩塊，先聯集再計算。
+- 原有 17 個試點及新增 12 案取得可計算距離的位置。沿用 75 個港口、29,706 個鐵路圖徵及 3,147 個電網圖徵。17 案的三類距離和設施 ID 全部與先前觀測一致。23 案有可用投影面積，3 案取場址點，另有 Yangibana、Browns Range、Grass Patch 在 EPSG:9473 投影後失去拓樸有效性。保留原始幾何與距離，面積留空並標記原因。
+- TAS 未取得可用的礦權圖層。ABx 年報所列 EL27/2022 與 Deep Leads 相距約 52 公里，未作配對。ACT 仍無已確認的候選。跨州清冊使用主州，觀測距離不能證明設施可用、所有權或全澳涵蓋。
+
+### P5.16　發行人公告與跨專案文件關聯
+
+[九筆輸入](../tests/evaluation/issuer_releases.json)使用 6 個發行人索引快照與既有 ILU 收據。8 份新增 PDF 與 1 份重用文件增加 12 對關聯。再執行時 9 筆全數重用。相同標題的兩份 ARU 年報與一份補充公告分開記錄。VHM 第 111 頁與 TMX 第 83 頁依各列核對礦權。Dubbo 2024 只供歷史觀測，2026 年報有獨立日期與雜湊，沒有回填歷史發布日。
+
+|計數|原基線|本次|
+|---|---:|---:|
+|不同 PDF／來源事件|163／163|171／171|
+|候選項目與 PDF 關聯|210|222|
+|至少一份文件的專案|27／50|37／50|
+|至少一份文件的候選項目|28／59|38／59|
+|引用線索|1,124|1,124|
+
+18 項保留組維持隔離，其中 11 個為專案。可研究的 39 個專案還缺 Olympic Dam 與 Circle Valley，另缺 Copi North 礦床。標題、頁面提及、資源估計與正式發布的判定分開處理。
+
+### P5.17　跨專案檢查與依賴精簡
+
+[逐案缺口表](../tests/evaluation/cross_state_gaps.csv)與[核對數據](../tests/evaluation/research_controls.json)由相同快照產生。重播兩次的私有逐頁紀錄、空間輸出與 CSV 逐位元組相同。排除未連結的 2 份文件，按 SHA-256 去重後，讀取 169 份、7,184 頁。以分類、噸位、TREO 共現為入口。267 頁命中，其中 38 頁有多個名稱，46 頁無唯一已連結名稱。這 84 頁未歸戶。其他 183 頁涉及 16 個專案，其中 14 案也有空間觀測。
+
+|同頁唯一專案的判定|頁數|
+|---|---:|
+|只有欄位線索|143|
+|原文數值可讀，未全數通過含量驗算|26|
+|所有讀得的候選列通過質量驗算|8|
+|基準或數值衝突|6|
+
+8 頁全部出自 Yangibana，可能重複引述同一估計。跨頁分散或掃描頁可能漏讀，頁面訊號不足以計算獨立準確率或召回率。此輪只用 Poppler 和既有原生讀取器，無真實模型、正式入庫或排名。詳見[重播方式](../README.md#跨州研究重播)。
+
+直接依賴移除 OWSLib、GeoPandas、pandas、pymcdm、Streamlit、Leafmap。NumPy 與 pypdfium2 已在原鎖檔內，按實際匯入宣告。Docling 與 PaddleX 仍間接需要 pandas。鎖定紀錄由 305 降至 215，保留的名稱與版本完全一致。只安裝核心、sources 及 gis，未安裝 GeoPandas 或 pandas 的環境重播出相同空間結果。P5.10 的三頁比較未顯示通用替代效益，保留回歸用途，pdfplumber 與 PP-TableMagic 改為分開選裝。尚未實作的 mcda 和 dashboard 不預裝。
+
+#### 本次公開 GitHub 查核與驗證
+
+- [QGIS ArcGIS 查詢](https://github.com/qgis/QGIS/blob/f86ae5afcddd4ec63abbc4687fa1fbd8f4839a9b/src/core/providers/arcgis/qgsarcgisrestquery.cpp)與 [pyesridump](https://github.com/openaddresses/pyesridump/blob/5653a59e0f08c2b7e49cdb8ce3e09ae60b107ae8/esridump/dumper.py)提供分開查 ID 與圖徵的設計。針對固定範圍比對完整集合，缺頁、重複與截斷均拒絕。WFS 另核對命中及回傳筆數。
+- [Shapely STRtree](https://github.com/shapely/shapely/blob/6a6f8c27f3378e39a9e378e279c0c7600ef36c37/src/shapely/strtree.py)只縮小候選集。以澳洲範圍保守界限及 GRS80 重算，與既有搜尋交叉驗證。參考 [QGIS 投影失效案例](https://github.com/qgis/QGIS/issues/55801)分開檢查轉換前後的幾何，未假設相同根因。見[礦權測試](../tests/test_regional_titles.py)與[證據測試](../tests/test_regional_evidence.py)。
+- [htmldate](https://github.com/adbar/htmldate/blob/648a8ae3ba96cc8a08df2fdb722c1f0e3060295f/htmldate/core.py)區分發布及修改時間。限可驗證的公告 ID、發布欄位或同一清單項的唯一連結與日期。Weblink 交叉比對發行人、頁數、大小及固定雜湊。無法只靠年份或檔名定日。見[發行人測試](../tests/test_issuer_releases.py)。
+- [uv 依賴分組](https://github.com/astral-sh/uv/blob/main/docs/concepts/projects/dependencies.md)用於分開開發工具與選配讀取器。以[架構測試](../tests/test_architecture.py)比對直接匯入、延遲匯入及宣告，另以[跨專案測試](../tests/test_research_audit.py)核對凍結的計數、保留組及輸入雜湊。
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

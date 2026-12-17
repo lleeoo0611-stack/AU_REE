@@ -98,6 +98,10 @@ def test_one_transfer_preserves_separate_occurrences_and_projects(entry, tmp_pat
         assert len(calls) == 1
         assert len(list(reg.raw.iterdir())) == 1
         assert collect(reg, [a], grants(a), tmp_path, load_roster())[0].status == "REUSED"
+        # The trace digest for pre-existing requests is stable across new optional fields.
+        assert all(
+            "project_pages" not in json.loads(t)["request"] for _, t, _ in reg.current_research()
+        )
         first, second, *_ = gaps(reg, load_roster())
         assert first.documents == second.documents == 1 and first.occurrences == 2
         assert "L1" not in first.missing and "L2" in first.missing
