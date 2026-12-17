@@ -44,6 +44,35 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 - [歷史資料準備工具](tests/evaluation/prepare_historical_estimate.py) 限開發集已標註、未列統一邊界品位的全案礦床彙總表。執行前核實估計基準日、原表、授權及使用範圍。工具只產生候選，不核可。
 - 預設根目錄為 data。私有 PDF、快照、驗證紀錄、審查輸出均不得提交。本機稽核紀錄不提供外部身分認證。請限制此目錄的寫入權，備份時連同註冊庫、來源與覆核紀錄一起備份。
 
+### 專案缺口、研究文件與公告引用
+
+[17 案矩陣](tests/evaluation/coverage.csv)可搭配[文件來源](tests/evaluation/document_sources.csv)、[引用候選](tests/evaluation/citation_candidates.csv)、[待搜尋日期](tests/evaluation/reference_search.csv)及[評測紀錄](docs/validation.md)查閱。這個指令只更新研究用註冊表與線索，沒有寫入正式庫的介面。資料權限按發布事件管理，請使用獨立的私有目錄。
+
+```bash
+D=data/research/coverage
+./au-ree coverage --root "$D/ledger" --directory "$D/drop" \
+  --catalog "$D/catalog.json" --rights "$D/rights.json" \
+  --as-of 2026-12-17 --limit 160 --depth 1 --poppler --output "$D/replay"
+```
+
+- 預設離線。僅在允許取得和保存原件時加上 `--live`。可先用既有 `python -m ingestion.markit` 或其 Scrapling 選項取得公告清單。CLI 接受 LISTED 或已含 SHA-256 的 DOWNLOADED 陣列。原清單應先處理失敗項目，不能靜默忽略。線上只連到由 documentKey 決定的 MarkitDigital 或指定的 InvestorHub 公開 PDF 網址。遇到拒絕或非預期回應，停止該公司的後續網路取件。依公司分開會話並隨機間隔 2–5 秒。
+- 混合來源清單格式如下。範例為合成資料。每筆有時區的 date 是公告發表時間。InvestorHub 須另提供與數字 documentKey 一致的 `https://hermes-cdn.investorhub.com/announcement-pdfs/asx/<key>.pdf` 或 lse 路徑。Local 須有來源 url 與 sha256，只讀本機。無法確認公告時間的 Local 文件只填 observed_on，按研究觀測處理，不註冊成發布事件也不參與引用日期配對。既有檔案採 `<provider>/<symbol>/<documentKey>.pdf` 或附雜湊的平面檔名 `<documentKey>.pdf`。
+- seed 預設 true。可把歷史清單中的備查文件設為 false，僅當有唯一引用候選時追蹤。先處理各公司的起始項目，然後逐層追蹤，depth 可設 0–3，limit 可設 1–1000，依來源事件去重。每個開放取件事件需獨立授權，既有註冊衝突須透過原有修訂程序處理。
+
+```json
+[
+  {"symbol":"HAS","documentKey":"example","headline":"Annual Report","date":"2025-09-30T03:00:00Z","seed":true}
+]
+```
+
+權限檔使用 `provider/symbol/documentKey` 作為鍵。以下範例預設不授權。
+
+```json
+{"MarkitDigital/HAS/example":{"basis":"Unconfirmed","license_status":"UNKNOWN","acquire":false,"retain":false}}
+```
+
+預設以 pypdf 讀取，重播本次結果須用 `--poppler` 及本機 pdftotext。輸出目錄必須尚未存在。report.json 保存來源、命中頁碼、個別缺口、查找方向及引用上下文雜湊。coverage.csv 逐案列出 25 欄。reference_search.csv 依發行人和引用日彙整未找到的公告。來源受限、拒收、超過配額等情況仍輸出結果並回傳 1。OCR_REQUIRED 只表示需要後續處理。相同事件的重播會驗證資料庫收據與 PDF 雜湊，不再向伺服器下載。
+
 ### 多公司與多文件批次
 
 在同一個私有根目錄下使用已註冊的來源及可重播的 GIS 快照。初次執行需要一份共用的 Snapshot 目錄，含截止時間、公司、專案、礦床、有效的 owns 和 hosts、所引用的來源事件及證據。已有正式庫時可省略 base。提供同截止時間的 base 可以補入新公司、專案、礦床、關係和來源證據，識別碼衝突時停止。既有正式估計與 GIS 不從補充目錄覆寫。

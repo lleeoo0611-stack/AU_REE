@@ -104,7 +104,15 @@ def fetch_listing(
 
 def _download(client: httpx.Client, item: Announcement, directory: Path) -> str:
     """Write only a complete PDF. Reuse a previously verified local file by key."""
-    destination = directory / f"{item.documentKey}.pdf"
+    return stream_pdf(
+        client, f"{API}/file/{item.documentKey}", directory / f"{item.documentKey}.pdf"
+    )
+
+
+def stream_pdf(client: httpx.Client, url: str, destination: Path) -> str:
+    """Caller must construct the URL from a validated first-party listing."""
+    if destination.is_symlink():
+        raise AccessError("Unexpected link")
     if destination.exists():
         with destination.open("rb") as existing:
             if existing.read(5) != b"%PDF-":
@@ -114,7 +122,7 @@ def _download(client: httpx.Client, item: Announcement, directory: Path) -> str:
                 raise ValueError("incomplete local content")
             existing.seek(0)
             return file_digest(existing, "sha256").hexdigest()
-    with client.stream("GET", f"{API}/file/{item.documentKey}", follow_redirects=False) as response:
+    with client.stream("GET", url, follow_redirects=False) as response:
         response.raise_for_status()
         mime = response.headers.get("content-type", "").split(";")[0].strip().lower()
         if response.status_code != 200 or mime not in {
@@ -123,7 +131,7 @@ def _download(client: httpx.Client, item: Announcement, directory: Path) -> str:
         }:
             raise AccessError("Not a PDF response")
         digest = sha256()
-        with NamedTemporaryFile(dir=directory, delete=False) as tmp:
+        with NamedTemporaryFile(dir=destination.parent, delete=False) as tmp:
             temp_path = Path(tmp.name)
             try:
                 for chunk in response.iter_bytes(chunk_size=65536):

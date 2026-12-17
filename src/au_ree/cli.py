@@ -21,6 +21,10 @@ from .pipeline import parse, run_pipeline
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["coverage"]:
+        from .coverage import main as coverage
+
+        return coverage(argv[1:])
     if argv[:1] == ["ingest"]:
         return intake.main(argv[1:])
     if argv[:1] == ["extract"]:
@@ -30,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="au-ree",
         description=__doc__,
-        epilog="Additional commands: ingest, extract, gis sync (each accepts --help)",
+        epilog="Additional commands: coverage, ingest, extract, gis sync (each accepts --help)",
     )
     commands = parser.add_subparsers(dest="cmd", required=True)
     for cmd in (
