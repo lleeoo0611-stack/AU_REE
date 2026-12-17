@@ -373,6 +373,23 @@ def test_opt_in_recovery_is_read_only_and_keeps_existing_results(tmp_path, monke
     assert not result["recovery"]["publishable"]
     assert len(result["recovery"]["candidates"]) == 2
     assert result["pages"]["1"]["ocr_reasons"]
+    assert not (tmp_path / "baseline/semantic_rows.json").exists()
+    rows = json.loads((target / "semantic_rows.json").read_bytes())[digest]
+    assert [r["candidate_index"] for r in rows] == [0, 1]
+    assert [r["context"]["category"] for r in rows] == ["MEASURED", "INFERRED"]
+    assert all(not r["publishable"] for r in rows)
+    assert (
+        rows[0]["ore"]["normalized_unit"] == "Mt" and rows[0]["treo"]["normalized_value"] == "1000"
+    )
+    assert rows[0]["status"] == "READING"
+    metrics = json.loads((target / "table_metrics.json").read_bytes())
+    assert metrics["semantics"]["candidates"] == 2
+    assert metrics["published"] == 0
+    assert (
+        metrics["files"]["semantic_rows.json"]
+        == sha256((target / "semantic_rows.json").read_bytes()).hexdigest()
+    )
+
     assert (target / "resource_rows.json").read_bytes() == (
         tmp_path / "baseline/resource_rows.json"
     ).read_bytes()
@@ -421,3 +438,49 @@ def test_separate_layout_ocr_workers_then_replay_without_assets(tmp_path, monkey
     assert (tmp_path / "final/layout_candidates.json").exists()
     assert len(list(tmp_path.rglob("*.layout.json"))) == 1
     assert len(list(tmp_path.rglob("*.words.json"))) == 1
+
+
+def test_quarantined_semantics_preserve_source_and_issue_identity(tmp_path):
+    from extraction.table_semantics import interpret
+    from test_layout_recovery import DIGEST, layout, run
+    from test_table_semantics import HEAD, UNITS, table
+    from validation.review_queue import ReviewQueue
+
+    t = table(HEAD, [("Indicated or Inferred", "2", "1500")])
+    raw = "Indicated or Inferred 2 1500"
+    result = run(raw, layout(t))
+    queue = ReviewQueue(tmp_path / "review.json")
+    rows = interpret(result, [raw], UNITS)
+    assert len(rows) == 1 and rows[0].status == "UNRESOLVED"
+    for _ in range(2):
+        tables.record_semantic_issues(queue, DIGEST, rows)
+    [event] = json.loads(queue.path.read_bytes())
+    assert event["error_code"] == "UNRESOLVED_CATEGORY"
+    assert event["source_hash"] == DIGEST and rows[0].candidate_id in event["review_reason"]
+    assert event["status"] == "REVIEW_REQUIRED"
+
+
+def test_native_semantics_is_explicit_offline_and_does_not_upgrade_a_mass_error(
+    tmp_path, monkeypatch
+):
+    args = setup(tmp_path, monkeypatch)
+    paths = [tmp_path / "text", tmp_path / "again"]
+    for path in paths:
+        main([*args, str(path), "--native-semantics"])
+    summary = json.loads((paths[0] / "table_metrics.json").read_bytes())
+    assert summary["semantics"]["mode"] == "TEXT_ONLY" and summary["layout"]["selected_pages"] == 0
+    assert summary["semantics"]["status"] == {"READING": 1, "UNRESOLVED": 1}
+    assert summary["semantics"]["reasons"] == {"MASS_BALANCE_ERROR": 1}
+    assert (paths[0] / "semantic_rows.json").read_bytes() == (
+        paths[1] / "semantic_rows.json"
+    ).read_bytes()
+    with pytest.raises(SystemExit, match="2"):
+        main(
+            [
+                *args,
+                str(tmp_path / "mixed"),
+                "--layout-cache",
+                str(tmp_path / "cache"),
+                "--native-semantics",
+            ]
+        )

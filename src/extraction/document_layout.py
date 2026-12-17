@@ -153,6 +153,20 @@ class LayoutReader:
         self.cache.save_words(digest, n, checksum, tuple(self.reader.read(data, n)))
         return self.cache.words(digest, n, checksum)
 
+    def candidate_words(self, result: LayoutResult) -> dict[int, tuple[Word, ...]]:
+        """Reopen only OCR pages used by candidates and bind to the same decision trace."""
+        needed = {
+            w.page for c in result.recovery.candidates for w in c.evidence if w.engine == "OCR"
+        }
+        words = {}
+        for n in sorted(needed):
+            trace = result.pages[n]
+            page = self.cache.words(result.recovery.sha256, n, trace.checksum)
+            if _hash([asdict(w) for w in page]) != trace.word_hash:
+                raise ValueError("OCR evidence changed after recovery")
+            words[n] = page
+        return words
+
     def analyze(
         self,
         data: bytes,
