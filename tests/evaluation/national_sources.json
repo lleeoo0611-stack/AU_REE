@@ -1,0 +1,119 @@
+[
+  {
+    "provider": "Local",
+    "key": "RDM/02868906",
+    "url": "https://wcsecure.weblink.com.au/pdf/RDM/02868906.pdf",
+    "sha256": "ee8e98819638ddc9dd5e535def8babcedd1bc102f73cef39d54099ff654d73b5",
+    "project_ids": [
+      "54d8d7ff-92e6-571a-b366-4eb705fdac0e"
+    ],
+    "title": "Resource assessment confirms giant status for Sybella rare earth discovery",
+    "published_at": "2024-10-21T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "CompanyWebsite",
+    "key": "CRI/2026-10-12",
+    "url": "https://critica.limited/wp-content/uploads/JupiterDeliversFirst160MtIndicatedRareEarthResource12Oct26.pdf",
+    "sha256": "5ef4cfbdc2008d405f793cf5de4eb212a4560b8f66f31fc1697b47af1f9c206e",
+    "project_ids": [
+      "d25e2be0-c55e-5740-96c9-cc74a9b608f4"
+    ],
+    "title": "Jupiter delivers first 160 Mt indicated mineral resource",
+    "published_at": "2026-10-12T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "CompanyWebsite",
+    "key": "ATR/2026-02-27",
+    "url": "https://astronlimited.com.au/wp-content/uploads/2026/03/Donald-Project-MIN5532-Mineral-Resource-and-Ore-Reserves-Update-February-2026.pdf",
+    "sha256": "38cca45b3b4a1da7b221b629025142b90fa47be1477eebaf52083529658c1294",
+    "project_ids": [
+      "d76602bd-5e9d-5225-b7da-3767a2c07eef"
+    ],
+    "title": "Donald Project - MIN5532 Mineral Resource and Ore Reserves Update",
+    "published_at": "2026-02-27T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "Local",
+    "key": "WC1/2024-10-08",
+    "url": "https://api.investi.com.au/api/announcements/wc1/ea9172ff-a94.pdf",
+    "sha256": "6fc10fc0475c5572ae75a4b36099526c8ecea7ecfe790f07a80e495487fbad7e",
+    "project_ids": [
+      "3cfcb617-d492-50a1-a8e1-e1e280041064"
+    ],
+    "title": "Major resource expansions at Salazar for REEs, TiO2 and Scandium",
+    "published_at": "2024-10-08T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "InvestorHub",
+    "key": "HRE/4417694",
+    "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/4417694.pdf",
+    "sha256": "97d7177470d5cdd79aa885f6ac28be24368f7beb2f26b5b68bf7a46ce6d07ab3",
+    "project_ids": [
+      "aff0a02a-deca-551a-a055-5c9d15e40e2c"
+    ],
+    "title": "Five-fold increase in mineral resources to 159 Mt at Cowalinya",
+    "published_at": "2023-10-03T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "CompanyWebsite",
+    "key": "ITM/2022-08-18",
+    "url": "https://www.itechminerals.com.au/wp-content/uploads/2022/08/20220818ITMExplorationTargetDefinedatCaralueBluff.pdf",
+    "sha256": "6bc2250be34740feb21cc96fadc0885aa21b916aad95bc8234b9380c3c6661f8",
+    "project_ids": [
+      "da0ff9df-c023-5b38-845a-ba10bffda6d2"
+    ],
+    "title": "Exploration target defined at Caralue Bluff REE-Kaolin prospect",
+    "published_at": "2022-08-18T00:00:00+10:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "Local",
+    "key": "IDA/02565571",
+    "url": "https://wcsecure.weblink.com.au/pdf/IDA/02565571.pdf",
+    "sha256": "88fbd32c474e69177d8b3c260601c9f12e321010fafb474a95345d0a796292f9",
+    "project_ids": [
+      "d452be81-73af-533c-b015-62c76e86549d"
+    ],
+    "title": "High-grade rare earth mineralisation confirmed - Strike zone extended to over 4.5km",
+    "published_at": "2022-09-08T00:00:00+10:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "Local",
+    "key": "ADC/02889628",
+    "url": "https://wcsecure.weblink.com.au/pdf/ADC/02889628.pdf",
+    "sha256": "22016f67e614f73963e5a2252e0ec78184ed3906d668649e0dbdb17c365dba59",
+    "project_ids": [
+      "927347c6-c76f-5d6d-b25a-8752a246e7b8"
+    ],
+    "title": "ACDC Metals delivers significant resource upgrade for heavy mineral sands and rare earth elements at Goschen Central",
+    "published_at": "2024-12-03T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  },
+  {
+    "provider": "Local",
+    "key": "ADC/03011697",
+    "url": "https://wcsecure.weblink.com.au/pdf/ADC/03011697.pdf",
+    "sha256": "b3aa56c4d43c5be3947b0c689f1a887e6e8f6a60e16d64f47b3e3caf878c900e",
+    "project_ids": [
+      "927347c6-c76f-5d6d-b25a-8752a246e7b8"
+    ],
+    "title": "New mineralogy from Goschen Central shows high magnetic REE content",
+    "published_at": "2025-10-22T00:00:00+11:00",
+    "date_precision": "DAY",
+    "relation": "SOURCE"
+  }
+]

@@ -285,6 +285,45 @@ run=(tests/evaluation/vertify_disclosures.py --mode live --local-rights-confirme
 python "${run[@]}" --output "$D/metrics.json"
 ```
 
+### P5.13　全澳研究清冊與保留組
+
+[來源與專案](../config/national_roster.json)記錄 55 個有 URL、雜湊及定位資訊的來源。依 [Geoscience Australia AIMR](https://www.ga.gov.au/aimr2025/commodity-summaries)、州政府目錄、業主專案頁及公開報告核對 59 個候選項目。其中 50 個標為專案、3 個為礦床、6 個為勘探目標，包含礦砂副產物和早期勘探線索。此數字不代表有 50 份合格資源估計。跨州專案只記一個清冊主州，沒有把全案礦量歸給主州。原試點 17 個 UUID、名稱、州別與發行人都保持一致。
+
+|主州／領地|WA|SA|NT|QLD|NSW|VIC|TAS|ACT|合計|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|候選項目|26|7|9|2|5|9|1|0|59|
+|至少一份已連結 PDF|17|6|1|1|1|2|0|0|28|
+
+[保留組](../config/reserved_projects.json)在多來源重播前固定 18 個候選項目的身分指紋，包含 11 個專案。已知同發行人、別名、群組和公司關係不跨組。這是前瞻保留名單，部分發行人未知，共用的政府圖幅與索引只作發現。正式跨專案測試仍須依實際文件、版型與歷史持有人排除洩漏。ACT 缺已確認的專案，WAMEX 入口回覆 403，未驗證全澳礦權或基礎設施覆蓋。
+
+### P5.14　來源去重、文件關聯與目錄驗證
+
+|輸入|驗證及結果|
+|---|---|
+|既有公告|用原清單及權限檔的 SHA-256、收據、版本與歸檔內容重播 154 筆，保留 1,124 筆引用線索。另以清冊網址和雜湊共同核對 4 處年報引用，連結 West Balranald、Khaleesi 及 Supplejack。|
+|[新增 9 份有日期的公告](../tests/evaluation/national_sources.json)|依首面日期、原始網址與既有 PDF 雜湊核對。公司官網 3 份與 InvestorHub 1 份實際串流成功，另 5 份從本地取得。涉及 8 個專案。|
+|[文件缺口](../tests/evaluation/national_gaps.csv)|重播後仍為 163 個不同 SHA-256、163 筆來源事件、210 組候選項目與文件的關聯，逐案 CSV 位元組一致。連到 27／50 個專案及 1 個勘探目標。其餘 31 項中，18 項保留、4 項待核對已引用 PDF 的發布資料、9 項缺登錄關聯。|
+|[SARIG 逐筆稽核](../tests/evaluation/sarig_links.csv)|[9 頁](../tests/evaluation/sarig_search.json)共 364 次命中，352 個不重複 ID，163 筆有礦權。770 個標記可正規化，另 3 個黏連標記保留原值與原因。對照 [SA 兩份圖層](../tests/evaluation/pilot_layers.json)的 897 個 EL 與 713 個 ML，抽出試點主張的 9 筆，35 份紀錄命中相同編號。|
+|北領地 [GEMIS](../tests/evaluation/gemis_search.json)|實際查詢 Nolans Bore，58 筆中 2 筆標題同時含指定名稱與稀土關鍵詞，離線重播相同。其餘 56 筆包含相似名稱的鋰礦報告。只保留線索，不追蹤附件或推算缺漏日期。|
+
+**SARIG 關聯判定。** 使用報告標題、候選專案礦權清單、有效期、持有人、EPSG:7844 多邊形內部相交。搜尋字詞、地圖代理與僅邊界接觸都不足以支持確認。兩次年報觀測夾住報告日且同一對母子公司均可查證時，僅支持研究關聯。有效圖層屬當期快照，不能證明完整歷史權屬。
+
+僅南澳能源與礦業部的 [Koppamurra Scoping Report](https://catalog.sarig.sa.gov.au/api/3/action/package_show?id=mesac1901) 與 [Jacinth-Ambrosia PEPR](https://catalog.sarig.sa.gov.au/api/3/action/package_show?id=mesac2087) 符合條件。其餘 350 筆保留候選和理由。另以官方 `package_show` 逐筆核對兩筆 ID、礦權、持有人、日期、空間、授權及附件清單，均與固定搜尋結果一致。兩筆目錄標示 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，附件主機經代理回覆 403，重試仍被拒絕，故新增 0 份 SARIG PDF。公開稽核表僅列目錄 ID、彙總值及本系統判定。未公開原始資料與聯絡欄位。
+
+**範圍。** L1 至 L6 只用於文件搜尋，其中 6 項有 L1 標題線索。搜尋命中、引用、持有人和日期核對都不能代替 JORC 內容抽取。未呼叫真實 LLM、發布資源量或執行排名。WAMEX 及通用州政府檔案介面只驗證了離線傳輸契約。重播方式見 [README](../README.md#全澳研究清冊與來源重播)。
+
+#### 公開 GitHub 設計查核與本地測試
+
+|公開案例|採用方法、適用限制與測試|
+|---|---|
+|[CKAN 重複收錄問題](https://github.com/ckan/ckanext-harvest/issues/377)及[收錄器](https://github.com/ckan/ckanext-harvest/blob/master/ckanext/harvest/harvesters/ckanharvester.py)|跨查詢以目錄 ID 去重並保存每次來源頁指紋。同 ID 內容衝突或同查詢重複時拒絕不完整快照。見 `test_catalogue_replay.py`。|
+|[南澳地調局批次下載](https://github.com/GeologicalSurveySouthAustralia/SARIG-Catalogue-CSW/blob/main/sarig_bulk_pdf.py)|依附件 ID 分開處理，重複附件只產生一次請求。保留獨立授權檢查和不可變版本。見 `test_catalogue_resolution.py`。|
+|[Dedupe 候選分組](https://github.com/dedupeio/dedupe/blob/main/dedupe/blocking.py)|依州別、完整名稱及礦權索引縮小候選集。共享編號、日期空白或證據衝突不能自動確認。見 `test_catalogue_resolution.py` 與 `test_national_roster.py`。|
+|[Scrapy 媒體請求快取](https://github.com/scrapy/scrapy/blob/master/scrapy/pipelines/media.py)|同批相同 URL 共用下載，跨批核對內容雜湊。授權按各來源事件分開，保留組即使換網址也檢查內容。見 `test_national_documents.py`。|
+|[DSpace REST 搜尋契約](https://github.com/DSpace/RestContract/blob/2a0f9a4e1726c26b6e79a160e6dc09c82f587e1f/search-endpoint.md)|核對分頁、公開狀態及 item UUID，保留原始出版精度。以 `test_gemis.py` 驗證漏頁、重複項目與同名異礦種，`test_national_evidence.py` 核對公開數量。|
+
+沿用既有 HTTP、SQLite、Pydantic、Shapely 與測試環境，依賴及鎖檔不變。
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

@@ -48,6 +48,35 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 - [歷史資料準備工具](tests/evaluation/prepare_historical_estimate.py) 限開發集已標註、未列統一邊界品位的全案礦床彙總表。執行前核實估計基準日、原表、授權及使用範圍。工具只產生候選，不核可。
 - 預設根目錄為 data。私有 PDF、快照、驗證紀錄、審查輸出均不得提交。本機稽核紀錄不提供外部身分認證。請限制此目錄的寫入權，備份時連同註冊庫、來源與覆核紀錄一起備份。
 
+### 全澳研究清冊與來源重播
+
+[研究清冊](config/national_roster.json)分開記錄專案、礦床和勘探目標。八個州與領地都有來源狀態。`METADATA` 表示已取得目錄或資料摘要，`PORTAL` 表示查到入口，`NOT_VERIFIED` 表示尚未核實服務。正式 WA／SA 契約維持原範圍。專案 UUID 不隨公司改名，歷史持有人、收購及子公司關係限所引證據與觀測日。未知成因與開發階段保留 `UNKNOWN`。
+
+[保留組](config/reserved_projects.json)先固定候選身分。清冊驗證會檢查別名、專案群組、已知發行人和關聯方是否跨組。公開地圖及索引可列出多個專案，後續評測還須對實際輸入的 PDF 雜湊、公司沿革與版型去重。不得用保留組調參或把這次搜尋當作模型盲測。
+
+命令從 repo 根目錄執行。`R` 是私有研究區，`T` 是先前 coverage 作業的輸入。先將已核對的 coverage 登錄庫複製到 `$R/index`，含 intake.sqlite 與 raw/pdf。重播需要相同來源的本機檔案和權限。只有清冊查詢可在沒有私有資料時直接執行。
+
+```bash
+R=data/research/national
+T=data/research/tables
+./au-ree national roster
+./au-ree national link --root "$R/index" --catalog "$T/pinned.json" \
+  --report "$T/complete/report.json" --rights "$T/permissions.json" --output "$R/linked"
+./au-ree national collect --root "$R/index" --directory "$R/index/raw/pdf" \
+  --manifest tests/evaluation/national_sources.json --grants "$R/ann_grants.json" \
+  --output "$R/documents"
+./au-ree national sarig --cache "$R/sarig-cache" --layers data/research/layers \
+  --output "$R/sarig"
+./au-ree national gemis --cache "$R/gemis-cache" --index tests/evaluation/gemis_search.json \
+  --project 094a6c5a-c4ac-5475-bf76-cc50605f8799 --term "Nolans Bore" --output "$R/gemis"
+```
+
+- `link` 共用原有 coverage 輸入、權限、收據、截止日及版本驗證，保存文件提及與逐頁引用候選。清冊中另有明確 PDF 引用時，必須同時符合原網址和 SHA-256 才補連。關聯及歷史存在研究登錄庫，正式發布另走原有驗證流程。
+- `collect` 讀取[來源清單範例](tests/evaluation/national_sources.json)。每筆識別碼為 `provider/key`。私有授權檔是以該識別碼為鍵的 JSON 物件。每個值包含完全相同的 `url` 和既有 `rights` 欄位。取得和保存權都必須明確，未知權限、來源不符、超過截止日和保留組一律排除。只知道日期時用本地日零時編碼並註明 `date_precision=DAY`。只知道年份時保留目錄紀錄。
+- 預設只讀 `<sha256>.pdf` 或已登錄的同雜湊檔案。另設 `--mode live` 才可從已授權的 URL 串流，拒絕重導、非 PDF、超過 100 MiB 和雜湊不符。每次實際請求後隨機暫停 2 至 5 秒。MarkitDigital 與 InvestorHub 依既有 Listing 核對，Local 限本機。CompanyWebsite、SARIG、WAMEX、GEMIS 和 StateGeological 可匯入指定檔案，WAMEX 及一般州政府入口仍需事先取得確切資源網址。變更內容或權利須附 `revision_of` 與 `revision_reason`。
+- `sarig` 重播已固定的 CKAN 分頁與兩層 WFS，輸出逐筆 `links.json`、稽核表及符合條件的 `requests.json`。可將後者交給 `collect --manifest`，仍須獨立的授權檔。`gemis` 改用 `--mode live` 並省略 `--index` 才會向 NT 官方 DSpace 查詢。只接受未保留的北領地專案與清冊名稱或別名。回應可能含個資，目錄快取、PDF 與權限檔都不得上傳。
+- 查閱 `results.json` 的逐筆結果及 `summary.json` 的本批狀態。未取得文件時仍會輸出缺口。`gaps.csv` 依每個來源最新版本計算每案不同 PDF 數、來源事件數、尚未連結的清冊 PDF 數和缺少的標題類型。L1 至 L6 依序表示資源量、研究報告、冶金、定期報告、勘探及簡報。無法分類用 UNKNOWN。缺口中的零只代表文件計數，不能當作品位、礦量或地理覆蓋值。
+
 ### 專案缺口、研究文件與公告引用
 
 [17 案矩陣](tests/evaluation/coverage.csv)可搭配[文件來源](tests/evaluation/document_sources.csv)、[引用候選](tests/evaluation/citation_candidates.csv)、[待搜尋日期](tests/evaluation/reference_search.csv)及[評測紀錄](docs/validation.md)查閱。這個指令只更新研究用註冊表與線索，沒有寫入正式庫的介面。資料權限按發布事件管理，請使用獨立的私有目錄。

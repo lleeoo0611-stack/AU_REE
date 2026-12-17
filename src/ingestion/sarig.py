@@ -4,20 +4,26 @@ import argparse
 import json
 import re
 from dataclasses import asdict, dataclass
-from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 import httpx
 
+from .catalogue_cache import MAX_BYTES, fetch_metadata, read_blob, save_blob
 from .gis_client import catalog
 
 ENDPOINT = "https://data.sa.gov.au/data/api/3/action/package_search"
 CATALOGUE = "https://catalog.sarig.sa.gov.au/api/3/action/package_search"
 PAGE_SIZE = 50
 AGENCY = "department-for-energy-and-mining"
-MAX_BYTES = 8 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Resource:
+    id: str
+    url: str
+    format: str
 
 
 @dataclass(frozen=True)
@@ -33,6 +39,11 @@ class Record:
     record_no: str | None = None
     tenements: tuple[str, ...] = ()
     publication_date: str | None = None
+    holder: str = ""
+    operator: str = ""
+    spatial: str = ""
+    crs: str = ""
+    resources: tuple[Resource, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,6 +104,15 @@ def _catalogue(data: bytes) -> tuple[list[Record], SearchPage]:
                 e.get("record_no"),
                 tuple(titles),
                 e.get("publication_date") or None,
+                holder=e.get("tenement_holder") or "",
+                operator=e.get("operator") or "",
+                spatial=e.get("spatial") or "",
+                crs=e.get("coordinateReferenceSystem") or "",
+                resources=tuple(
+                    Resource(r["id"], r["url"], r.get("format") or "")
+                    for r in e.get("resources", [])
+                    if r.get("id") and (r.get("url") or "").startswith("https://")
+                ),
             )
         )
     end = start + len(results)
@@ -203,54 +223,25 @@ def title_service(r: Record) -> str | None:
 
 def _store(directory: Path, data: bytes) -> str:
     records(data)
-    digest = sha256(data).hexdigest()
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path = directory / digest
-    if not path.exists():
-        with path.open("xb") as stream:
-            stream.write(data)
-    replay(directory, digest)
-    return digest
-
-
-def _request(client: httpx.Client, url: str, params: dict[str, str]) -> bytes:
-    with client.stream(
-        "GET",
-        url,
-        params=params,
-        headers={"User-Agent": "AU-REE/1.0 (research metadata discovery)"},
-        follow_redirects=False,
-    ) as response:
-        response.raise_for_status()
-        body = bytearray()
-        for chunk in response.iter_bytes():
-            if len(body) + len(chunk) > MAX_BYTES:
-                raise ValueError("Catalogue too large")
-            body.extend(chunk)
-    return bytes(body)
+    return save_blob(directory, data)
 
 
 def search(client: httpx.Client, directory: Path) -> str:
-    return _store(directory, _request(client, ENDPOINT, {"q": "sarig", "rows": "100"}))
+    return _store(directory, fetch_metadata(client, ENDPOINT, {"q": "sarig", "rows": "100"}))
 
 
 def catalogue_search(client: httpx.Client, directory: Path, term: str, start: int = 0) -> str:
-    response = _request(client, CATALOGUE, _parameters(term, start))
+    response = fetch_metadata(client, CATALOGUE, _parameters(term, start))
     envelope = dict(endpoint=CATALOGUE, term=term, start=start, response=response.decode("utf-8"))
     return _store(directory, json.dumps(envelope, ensure_ascii=False, sort_keys=True).encode())
 
 
-def _load(directory: Path, digest: str) -> tuple[list[Record], SearchPage | None]:
-    if not re.fullmatch("[0-9a-f]{64}", digest):
-        raise ValueError("Invalid digest")
-    data = (directory / digest).read_bytes()
-    if sha256(data).hexdigest() != digest:
-        raise ValueError("Catalogue digest mismatch")
-    return _decode(data)
+def load_page(directory: Path, digest: str) -> tuple[list[Record], SearchPage | None]:
+    return _decode(read_blob(directory, digest))
 
 
 def replay(directory: Path, digest: str) -> list[Record]:
-    return _load(directory, digest)[0]
+    return load_page(directory, digest)[0]
 
 
 def main(argv: list[str]) -> None:
@@ -282,7 +273,7 @@ def main(argv: list[str]) -> None:
         digest = _store(args.directory, args.import_file.read_bytes())
     else:
         digest = args.sha256
-    rows, page = _load(args.directory, digest)
+    rows, page = load_page(args.directory, digest)
     matches = [
         dict(asdict(r), sa_wfs=title_service(r))
         for r in rows

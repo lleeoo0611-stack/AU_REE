@@ -3,8 +3,8 @@
 import argparse
 import csv
 import json
-from collections import Counter
-from datetime import date
+from collections import Counter, defaultdict
+from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -113,6 +113,61 @@ def export(folder: Path, report: dict[str, Any]) -> None:
             encoding="utf-8",
         )
         target.rename(folder)
+
+
+def verified_events(
+    report: dict[str, Any], rights: Path, registry: Registry, catalog: Path
+) -> dict[str, list[Event]]:
+    if (
+        report["use"] != "RESEARCH_ONLY"
+        or report["inputs"]["catalog"] != sha256(catalog.read_bytes()).hexdigest()
+        or report["inputs"]["roster"] != sha256(ROSTER.read_bytes()).hexdigest()
+        or report["inputs"]["grants"] != sha256(rights.read_bytes()).hexdigest()
+    ):
+        raise ValueError("Changed coverage inputs")
+    grants = TypeAdapter(dict[str, Rights]).validate_python(read_json(rights))
+    cutoff = date.fromisoformat(report["as_of"])
+    entries = read_catalog(catalog)
+    listings = {item.uid: item for item in entries}
+    if len(entries) != len(listings):
+        raise ValueError("Duplicate catalog entry")
+    groups: dict[str, list[Event]] = defaultdict(list)
+    seen = set()
+    events = TypeAdapter(list[Event]).validate_json(json.dumps(report["events"]))
+    for event in events:
+        if event.uid in seen:
+            raise ValueError("Duplicate coverage event")
+        seen.add(event.uid)
+        if event.status != "REGISTERED":
+            continue
+        if not event.occurrence_id or not event.sha256 or event.uid not in grants:
+            raise PermissionError("No permitted release")
+        receipt = registry.get(event.occurrence_id)
+        pub = receipt.publication
+        grants[event.uid].require_local()
+        source = report["sources"].get(event.uid)
+        item = listings.get(event.uid)
+        if (
+            not source
+            or event.uid != pub.provider + "/" + pub.event_key
+            or receipt.document.sha256 != event.sha256
+            or pub.rights != grants[event.uid]
+            or registry.history(pub.provider, pub.event_key)[-1] != receipt
+            or pub.source_url != source["url"]
+            or not source["published_at"]
+            or pub.published_at != datetime.fromisoformat(source["published_at"])
+            or not item
+            or item.date != pub.published_at
+            or item.source != pub.source_url
+            or item.headline != pub.title
+            or item.sha256 not in {None, event.sha256}
+            or item.day > cutoff
+        ):
+            raise ValueError("Source, version or date mismatch")
+        groups[event.sha256].append(event)
+    if Counter(e.status for e in events) != report["summary"]["event_status"] or not groups:
+        raise ValueError("Empty or incomplete coverage set")
+    return groups
 
 
 def main(argv: list[str] | None = None) -> None:
