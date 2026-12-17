@@ -83,3 +83,49 @@ def grid_field(header: str, basis: str) -> FieldName | None:
     text = re.sub(r"\bgrades?\b", "", GRADE_MARK.sub("", header), flags=re.I)
     text = re.sub(r"^ore\s*\|\s*(?=tonnes?\b|tonnage\b)", "", text, flags=re.I)
     return header_field(text, basis)
+
+
+GRADE_FIELDS = {
+    "treo",
+    "treo_no_ce",
+    "mreo",
+    "ndpr",
+    "nd2o3",
+    "pr6o11",
+    "dy2o3",
+    "tb4o7",
+    "th",
+    "u",
+}
+
+
+def research_column(header: str) -> tuple[str, str] | None:
+    """Match only whole analytes; enrichment, ratios and oxide sums are different bases."""
+    text = normalize("NFKC", header).replace("−", "-").replace("–", "-")
+    text = re.sub(r"[*†‡]+", "", text).replace("|", " ")
+    text = re.sub(r"\b(?:(?i:millions?)|M)\b(?=[() ]*(?i:tonnes)\b)", "Mt", text)
+    text = re.sub(r"\b(?i:tonnes|tonnage)\s*\(\s*(?:[mM]|(?i:millions?))\s*\)", "Tonnes Mt", text)
+    text = re.sub(r"[‘’']000\s*(?=(?i:tonnes))", "kt ", text)
+    text = re.sub(r"%(?=[A-Za-z])", "% ", text)
+    if ratio := re.fullmatch(r"(mreo|ndpr)\s*%\s*(?:of\s+)?treo", text.strip(), re.I):
+        return ratio[1].lower() + "_share_pct", "% TREO"
+    if re.fullmatch(r"(?:contained\s+)?treo\s*\(?tonnes?\)?", text.strip(), re.I):
+        return "contained_treo", "t"
+    units = set(_UNIT.findall(text))
+    if len(units) != 1:
+        return None
+    unit = units.pop()
+    name = re.sub(r"[\s()\[\]]", "", _UNIT.sub("", text)).casefold()
+    if unit in {"t", "kt", "Mt"}:
+        if name in {"treo", "containedtreo", "treocontained", "treocontent"}:
+            return "contained_treo", unit
+        if name in {"tonnes", "tonnage", "mass", "ore", "oretonnes", "material", "tonne", ""}:
+            return "tonnage", unit
+        return None
+    if name in {"treo-ce", "treo-ceo2", "treoexceo2", "treoexcludingceo2"}:
+        return "treo_no_ce", unit
+    if name in {"rareearthstreo", "totaltreo", "treototal", "treograde", "gradetreo"}:
+        name = "treo"
+    if name in GRADE_FIELDS:
+        return name, unit
+    return None

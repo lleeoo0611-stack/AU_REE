@@ -11,12 +11,28 @@ from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
 
 from .llm_mapper import _category, grid_record
+from .ocr_router import Word
 from .resource_tables import TableRow
 from .source_rows import literal_values
 from .table_grid import GRID_ENGINES, Witness, column_roles, header_paths
 from .table_parser import Table
 from .table_regions import Recovery
-from .table_semantics import Decision, grade_basis
+from .table_semantics import Decision, grade_basis, interpret
+
+Level = Literal["A", "B", "C", "D"]
+
+
+def evidence_level(status: str, problems: list[str]) -> Level:
+    """Only confirmed, complete disclosure or absence can earn A or B."""
+    if any(
+        "CONFLICT" in item
+        or item in {"ZERO_DENOMINATOR_REVIEW", "MASS_BALANCE_ERROR", "MREO_EXCEEDS_TREO"}
+        for item in problems
+    ):
+        return "D"
+    if not problems and status in {"PASS", "NOT_REPORTED"}:
+        return "A" if status == "PASS" else "B"
+    return "C"
 
 
 @dataclass(frozen=True)
@@ -54,7 +70,7 @@ class Disclosure:
     derived_kt: Decimal | None
     grid_status: str
     mass_status: str
-    level: Literal["A", "B", "C", "D"]
+    level: Level
     reasons: tuple[str, ...]
     publishable: bool = field(default=False, init=False)
 
@@ -246,15 +262,7 @@ def disclosures(
             problems.append("MISSING_OR_INCOMPATIBLE_GRADE")
         if d.status != "READING" or d.context.row_type != "DETAIL" or d.context.aggregate:
             problems.append("OUTSIDE_DETAIL_SCOPE")
-        level: Literal["A", "B", "C", "D"] = "C"
-        if any(
-            "CONFLICT" in item
-            or item in {"ZERO_DENOMINATOR_REVIEW", "MASS_BALANCE_ERROR", "MREO_EXCEEDS_TREO"}
-            for item in problems
-        ):
-            level = "D"
-        elif not problems and status in {"PASS", "NOT_REPORTED"}:
-            level = "A" if status == "PASS" else "B"
+        level = evidence_level(status, problems)
         out.append(
             Disclosure(
                 d.candidate_id,
@@ -280,3 +288,15 @@ def disclosures(
             )
         )
     return out
+
+
+def evaluate_rows(
+    recovery: Recovery,
+    pages: list[str],
+    units: UnitNormalizer,
+    native: list[TableRow],
+    ocr: dict[int, tuple[Word, ...]],
+) -> tuple[list[Decision], list[Disclosure]]:
+    """The same semantic and evidence checks for national and table research."""
+    decisions = interpret(recovery, pages, units, ocr=ocr, native=native)
+    return decisions, disclosures(recovery, decisions, units, native)

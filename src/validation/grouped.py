@@ -1,18 +1,21 @@
 """Deterministic group separation and stage-specific, occurrence-sensitive evaluation."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+
+from pydantic import Field
 
 from schemas._base import Text
 
 from .field_scores import score
-from .transfer import Identity, _names
+from .transfer import Identity, Reading, _names
 
 LAYERS = ("page", "table", "structure", "cell", "semantic", "publication")
 
 
 class CohortEntry(Identity):
     family: Text
+    template_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 def _components(cases: Sequence[CohortEntry]) -> list[list[str]]:
@@ -21,6 +24,9 @@ def _components(cases: Sequence[CohortEntry]) -> list[list[str]]:
     parent = {c.document_sha256: c.document_sha256 for c in cases}
     if not cases or len(parent) != len(cases):
         raise ValueError("Empty cohort or repeated PDF")
+
+    if any(c.template_sha256 for c in cases) and not all(c.template_sha256 for c in cases):
+        raise ValueError("Incomplete template inventory")
 
     def find(x: str) -> str:
         while x != parent[x]:
@@ -36,6 +42,8 @@ def _components(cases: Sequence[CohortEntry]) -> list[list[str]]:
             ("family", case.family.strip().casefold()),
             *(("name", n) for n in _names(case)),
         ]
+        if case.template_sha256:
+            keys.append(("template", case.template_sha256))
         for key in keys:
             if not key[1]:
                 raise ValueError("Missing identity")
@@ -79,3 +87,19 @@ def six_layers(
         layer: score(reference[layer], predicted[layer]) if layer in reference else None
         for layer in LAYERS
     }
+
+
+def reader_delta(
+    reference: Sequence[Reading], before: Sequence[Reading], after: Sequence[Reading]
+) -> dict[str, int]:
+    """Compare complete rows at the same occurrence, preserving duplicate proposals."""
+    target = Counter(reference)
+    old, new = Counter(before), Counter(after)
+    kept_old, kept_new = target & old, target & new
+    extra_old, extra_new = old - target, new - target
+    return dict(
+        gained=(kept_new - kept_old).total(),
+        lost=(kept_old - kept_new).total(),
+        extra_added=(extra_new - extra_old).total(),
+        extra_removed=(extra_old - extra_new).total(),
+    )

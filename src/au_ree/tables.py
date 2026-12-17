@@ -19,14 +19,14 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from contracts.snapshot import config
-from extraction.disclosures import Disclosure, disclosures
+from extraction.disclosures import Disclosure, evaluate_rows
 from extraction.document_layout import LayoutReader, LayoutResult
 from extraction.image_evidence import ImageCheck, check_images
 from extraction.native_resources import scan
 from extraction.pipeline import approved_pdf
 from extraction.resource_tables import TableRow, locate
 from extraction.table_regions import recover
-from extraction.table_semantics import Decision, interpret
+from extraction.table_semantics import Decision
 from ingestion.coverage_planner import baseline, scanner
 from ingestion.documents import Event, poppler
 from ingestion.intake import read_json
@@ -395,8 +395,9 @@ def analyze(
                 result = LayoutResult({}, recover(digest, pages, rows, {}, {}, {}))
                 words = {}
             recovered[digest] = asdict(result)
-            semantic[digest] = interpret(result.recovery, pages, units, ocr=words, native=rows)
-            grades[digest] = disclosures(result.recovery, semantic[digest], units, rows)
+            semantic[digest], grades[digest] = evaluate_rows(
+                result.recovery, pages, units, rows, words
+            )
             record_semantic_issues(queue, digest, semantic[digest])
             for grade in grades[digest]:
                 for code in grade.reasons:
