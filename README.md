@@ -8,6 +8,8 @@
 
 [JORC 全文抽取診斷](tests/evaluation/jorc_metrics.json)另列 10 個資源量任務與 4 份跨年回歸的欄位評分。[跨專案留出評測](tests/evaluation/holdout_metrics.json)另列凍結結果與事後探索。評測工具不具寫入權限。正式批次在 Docling／OCR 版面之外，另以原生全文核對來源。
 
+[跨專案表格評測](tests/evaluation/generalization_metrics.json)在獨立的 WA／SA 樣本命中 1／5 列。修正分段表頭與數字註腳後，[13 份文件的回歸結果](tests/evaluation/table_regression_metrics.json)為 182／182 列。新樣本已轉為開發資料，尚待其他專案獨立驗證。
+
 ## 快速開始
 
 使用 Python 3.11 或 3.12、uv 及支援檔案鎖與硬連結的 POSIX 環境。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
@@ -106,7 +108,7 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 
 若兩種引擎在同一環境，可直接在該環境用 `python -m au_ree.cli tables` 加上 `--layout-assets "$ASSETS"` 和 `--output` 一次完成。只給快取路徑時缺檔即停止。快取綁定 PDF 雜湊、頁碼和資產清單，OCR 另綁定版面摘要。更換權重、引擎或重試失敗頁時請使用新快取目錄。原始頁面、文字、模型輸出及工作目錄均限本機。
 
-- [選頁](src/extraction/layout_quality.py)先掃描完整文字層，保留資源量訊號、相鄰頁、低文字量與亂碼頁。按頁執行 Docling，異常時以 PaddleOCR 讀取該頁，依不同表頭區域分組。保留每頁分流原因及 OCR 文字框數。
+- [選頁](src/extraction/layout_quality.py)先掃描完整文字層，保留資源量訊號、相鄰頁、低文字量與亂碼頁。按頁執行 Docling，異常時以 PaddleOCR 讀取該頁，依不同表頭區域分組。保留每頁分流原因及 OCR 文字框數。即使版面評等良好，資源表缺欄、分類不明、註腳或單位無法判讀時，也會觸發一次 OCR。新規則可能需要額外頁面的文字框，舊快取須重新執行 `--prepare ocr`。
 - [候選合併](src/extraction/table_regions.py)保留同頁多表、原始文字範圍、格位、標題與各來源讀值。依位置去重，跨頁引用同時保存表格與表頭所在頁碼。單一表格失敗不會移除同頁其他表格的候選。
 - 私有 `layout_candidates.json` 按 PDF 雜湊保存研究候選、來源和異常。`line` 是從 1 起算的 Poppler 行號，無法唯一綁定時為 null。Docling 的 row、col 為頁內表格的零起算索引，OCR 的 col 為原始文字框索引。字元範圍採左閉右開。候選只用於評測，含衝突值及尚未確認資源分類、單位、情境的數值。此命令不產生正式估計、發布核可或排名。
 
@@ -121,7 +123,8 @@ PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr -
 ```
 
 - 由文件 SHA-256 與 `candidate_index` 對應同一輸出目錄 `layout_candidates.json` 內的 `recovery.candidates`，索引自 0 起算。`candidate_id` 綁定該文件與候選證據。表頭來源頁、分類儲存格、原始標籤、期間與邊界品位文字保存在 `context`。OCR 單位證據的 `col` 為單位文字框索引，`row` 為所對應的數值文字框索引。
-- [分類與情境](src/extraction/table_context.py)分開處理礦區、資源分類與彙總層級。明示分類、合併分類、小計和總計都可作為讀值。跨列分類只在明確分類與同名小計封閉的區間內判讀。年代比較、同業比較、儲量、增減、勘探目標和替代情境分流。未明示主情境時不代選版本。
+- [分類與情境](src/extraction/table_context.py)分開處理礦區、資源分類與彙總層級。明示分類、合併分類、小計和總計都可作為讀值。全寬分類標題僅對緊接的一列有效。其他空白分類須有明確分類與同名小計封閉的區間。兩種分類以加號並列時，除已定義的 M+I 外，須有明示總計或同一範圍內相鄰兩列的分類及噸位和支持小計。年代比較、同業比較、儲量、增減、勘探目標和替代情境分流。未明示主情境時不代選版本。
+- [表頭判讀](src/extraction/table_grid.py)保留原始欄名、單位及註腳。單獨的 `Mt`、`kt` 或 `t` 必須有唯一分類欄及唯一 TREO 品位，且不得有其他可能的質量欄。若相同噸位與品位又在正文出現，只有順序與原文相符、至少三個數值且能唯一定位的表格列可消除歧義。
 - [單位與證據](src/extraction/table_semantics.py)使用既有 INV-01 換算 Mt 及 ppm，保留原始位數與來源，Decimal 以字串輸出。`READING` 表示可用於研究比對，`EXCLUDED` 保留範圍外的列，`UNRESOLVED` 附歧義或驗證失敗原因。未解決的問題寫入私有異常佇列。所有狀態的 `publishable` 均為 false。
 - `table_metrics.json` 的 `semantics` 區分 `TEXT_ONLY` 與 `HYBRID`。同一列可有多個異常。不可跨表、跨期間或把彙總與明細直接相加。詳見[研究驗收紀錄](docs/validation.md)與[回歸統計](tests/evaluation/semantic_metrics.json)。
 

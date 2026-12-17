@@ -1,0 +1,101 @@
+{
+  "frozen_commit": "e42bac673cf22cba33782b17424a330a2f0dda3f",
+  "reader": {
+    "config/domain_invariants.yaml": "f37544b90041d593d7efb3e68dab9b14709bd18675a10d1a5b56b2f256edd04a",
+    "config/extraction_assets.json": "17beece73fce87aed82393157e789be87d15be5a46324ec911f2ffd67bcd8524",
+    "src/domain/checks.py": "62636a811ff7b01fe141abb0740908bebf8064af9d83820b1d562e46fc899aa6",
+    "src/domain/headers.py": "e096053cff7a93f46811c0fdc9504567c5b638772ba96718eb3425294383d96b",
+    "src/extraction/docling_parser.py": "bd4c1f0382eff5a08e4d0f133a810b251864db2032decca390eb90411791bcd4",
+    "src/extraction/document_layout.py": "0f167cefe4a0d140ebfb76bb88b243c0ef328e35ef26a97d7f7a4e78ffc647c4",
+    "src/extraction/evaluation.py": "4bb4b417f7284102e0c1a4d0f76de66e665f59fd6e441e3858af1fcfa08f4682",
+    "src/extraction/layout_quality.py": "278f67f4f96b02119772a2594f48c8b1fbbd25060720397d6b7907184e15bac7",
+    "src/extraction/ocr_router.py": "db1d4624fe0edfe8abc2506939d11435618f7ffc8f514dfd058543e54cb37558",
+    "src/extraction/pipeline.py": "ad3d1ec69cdc58dc5311ffa5273b016b58c67aadbf0e734e63cb17c2b4128c7a",
+    "src/extraction/resource_tables.py": "606bfa85b0def8e40774afa1518e4ae4f0bb8327b342360f7709b55967c6a3b0",
+    "src/extraction/table_context.py": "23543c04a32a93196490f26a88f6055887a3329d4e163fef3ab6ab3e1a00f74b",
+    "src/extraction/table_grid.py": "b437e258e9de3eb57cecc42efe33feef07a5f903d0bfcf3a2af6aab4ef789fbb",
+    "src/extraction/table_parser.py": "21c61b184e90a3ba3af9d14e1743f6c4394f876a15cceb6d053384f78378ebfc",
+    "src/extraction/table_regions.py": "9d05d39a8261c81c09ac5c3ad96eb46277a5dc0c973b3a81b30eeba793472610",
+    "src/extraction/table_semantics.py": "379ce961c53ef669c538719a1912fb4bbf627472389d5db3cc4231962f49417d",
+    "src/ingestion/documents.py": "90d3fd8d650e228799414f123e8dd1b6d365d6c9461726d217eacd398ca135e8",
+    "src/validation/checks.py": "af7eea20cb02b6720dc6b455ae34498cef3e17674807f96aedeaa5d43e1a1879",
+    "src/validation/units.py": "8eb767ecf19b4129804ec139310239ae99fa0486ea20168ad77f58f7971e2295"
+  },
+  "archives": {
+    "table_transfer_set.json": "792370051b4ab1a827c3501e02302c654d0f0e466d9b94b78930f20dfb5ccfb1",
+    "australian_transfer_set.json": "329d525d2b4031ab091a75be759526178dcf6b14b8707b3e28523732c61d5414"
+  },
+  "protocol_sha256": "288c1a3f166a6e6374dea66f8afce4bdcf97e6178c7552766263a5f13c5e0892",
+  "pool_sha256": "a65bcbc1fab1c0882d3f856c00cdf1fb701440b95029683ff01894e6728538d4",
+  "use": "RESEARCH_ONLY",
+  "poppler": "25.03.0",
+  "annotations_sha256": "9c67b04022f403e08650fc0e996984f976a459115cf39bb5f6863a1bc99f3e05",
+  "projects": [
+    {
+      "issuer": "HRE",
+      "project": "Cowalinya",
+      "jurisdiction": "AU-WA",
+      "document_sha256": "97d7177470d5cdd79aa885f6ac28be24368f7beb2f26b5b68bf7a46ce6d07ab3",
+      "url": "https://hermes-cdn.investorhub.com/announcement-pdfs/asx/4417694.pdf",
+      "cohort": "JORC",
+      "aliases": [
+        "Subron"
+      ],
+      "project_id": "aff0a02a-deca-551a-a055-5c9d15e40e2c",
+      "layout_sha256": "709cd488cacf512f0e7393f80aec0f64d3057cff08d04ae067d58d5ae7119016",
+      "pages": 63,
+      "reference": [
+        [
+          1,
+          46,
+          "INFERRED",
+          "2ade0acb7c7c5f23cf7bafee0458eb42f475cebb404e1b3b251112297ad12321",
+          "dce5374414e441c6aac9c66110af861d72d8e47c5b9fa6f34c0d5047aa7e8d68"
+        ],
+        [
+          16,
+          10,
+          "INFERRED",
+          "13fa18de2cef02ca14a73d1d84793f3ba013980d3c453704ca5c14760af7dc53",
+          "2d81b041a2d78232326a9489a960fb5201ed2c4b2de637b752b90ff6b912bf09"
+        ],
+        [
+          16,
+          11,
+          "INFERRED",
+          "b7b9a6e543ccfbf237e6a3065a6df05e3ff2a7b49cf5c3840259d4a3e10a80a7",
+          "efe74c809be4cf7462e05682bb93c24bd87a7a21ad7b41cb8e695f2749f5e4e4"
+        ],
+        [
+          16,
+          12,
+          "INFERRED",
+          "d5479fa846f964c8562d06053558a31031c6351de2f31a5c35a516402f02404e",
+          "948d98b90f16c36f30473262694279aa003e2813e3987ad934821624aa08f6d0"
+        ],
+        [
+          16,
+          13,
+          "INFERRED",
+          "f97101d1071eee554297d8b0598f2d56d23bc87dc661a5474686b14976399b25",
+          "0d301ba6b6d1e29bbde1a88ad89df4ece982a91453ac74b914e1544f8e37bba0"
+        ]
+      ]
+    },
+    {
+      "issuer": "ITM",
+      "project": "Caralue Bluff",
+      "jurisdiction": "AU-SA",
+      "document_sha256": "6bc2250be34740feb21cc96fadc0885aa21b916aad95bc8234b9380c3c6661f8",
+      "url": "https://www.itechminerals.com.au/wp-content/uploads/2022/08/20220818ITMExplorationTargetDefinedatCaralueBluff.pdf",
+      "cohort": "CONTROL",
+      "aliases": [
+        "Caralue Bluff West"
+      ],
+      "project_id": "da0ff9df-c023-5b38-845a-ba10bffda6d2",
+      "layout_sha256": "87b35db8b17ec82745dc528a3f897830ef5a362a6bbf74ad8f038e4b1c589862",
+      "pages": 17,
+      "reference": []
+    }
+  ]
+}

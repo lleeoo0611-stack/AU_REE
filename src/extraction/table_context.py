@@ -2,23 +2,34 @@
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 
 from domain.headers import source_units
 
 from .ocr_router import Word
-from .table_grid import Witness
+from .table_grid import (
+    CLASS_HEADER,
+    GRADE_MARK,
+    NUMBER,
+    NUMBERED_TOTAL,
+    SECTION_TITLE,
+    Witness,
+    section_cell,
+    split_caption,
+)
 from .table_parser import Cell, Table
 
 _CLASS = re.compile(
     r"\b(measured\s*(?:and|&|\+)\s*indicated|m\s*\+\s*i|measured|indicated|inferred|sub[ -]?total|total)\b",
     re.I,
 )
-_CLASS_HEADER = re.compile(r"\b(?:class(?:ification)?|category|categories|confidence)\b", re.I)
 _RESERVE = re.compile(
     r"\b(?:(?:ore|mineral) reserves?|reserve estimates?|proved|proven|probable)\b", re.I
 )
 _RESOURCE = re.compile(
-    r"\b(?:mineral resources?|resources? estimates?|MRE|JORC resources?)\b", re.I
+    r"\b(?:mineral resources?|resources? estimates?|MRE|JORC resources?|"
+    r"(?:measured|indicated|inferred)\s+resources?)\b",
+    re.I,
 )
 _PEER = re.compile(
     r"\b(?:peers?|benchmark(?:ing)?|comparative projects?|project comparison|other companies|competitors?)\b",
@@ -103,11 +114,30 @@ def _label(t: Table, c: Cell) -> str:
 def _classes(t: Table, w: Witness, body: list[Cell]) -> list[Clue]:
     if w.ore.col == w.grade.col and w.ore.col is not None:
         return [Clue("COLUMN_CLASS", w.ore.header.split(" | ")[-1], col=w.ore.col)]
-    columns = {i for i, h in enumerate(t.headers) if _CLASS_HEADER.search(h.split(" | ")[-1])}
+    columns = {i for i, h in enumerate(t.headers) if CLASS_HEADER.search(h.split(" | ")[-1])}
     cells = [c for c in body if not columns or any(c.col <= i < c.end_col for i in columns)]
     direct = [Clue("CLASS_CELL", c.text, c.row, c.col) for c in cells if _matches(c.text)]
-    if direct or len(columns) != 1 or any(c.text.strip() for c in cells):
+    section = section_cell(t, w.row - 1)
+    if section:
+        clue = Clue("CLASS_SECTION", section.text, section.row, section.col)
+        if direct:
+            return (
+                [*direct, clue]
+                if all(_matches(c.text) == _matches(section.text) for c in direct)
+                else []
+            )
+        if not any(_matches(c.text) for c in body) and not (
+            columns and any(c.text.strip() for c in cells)
+        ):
+            return [clue]
+    if direct or (columns and any(c.text.strip() for c in cells)):
         return direct
+    totals = [c for c in body if _SCOPE.search(_label(t, c)) and c.text.strip().upper() == "TOTAL"]
+    if len(totals) == 1 and not any(_matches(c.text) for c in body if c not in totals):
+        total = totals[0]
+        return [Clue("SCOPE_TOTAL", total.text, total.row, total.col)]
+    if len(columns) != 1:
+        return []
     # A vertically centred category may appear only once. Infer it only in a
     # contiguous group with an explicit agreeing class AND named closing subtotal.
     col = next(iter(columns))
@@ -131,6 +161,55 @@ def _classes(t: Table, w: Witness, body: list[Cell]) -> list[Clue]:
         else:
             group.append(c)
     return []
+
+
+def _combined_total(t: Table, w: Witness, classes: list[Clue], labels: list[str]) -> list[Clue]:
+    """Two distinct named classes are not interchangeable with the M+I class."""
+    if len(classes) != 1 or classes[0].source != "CLASS_CELL":
+        return []
+    label = classes[0]
+    parts = re.split(r"\s*\+\s*", label.text.strip().casefold())
+    if (
+        len(parts) != 2
+        or len(set(parts)) != 2
+        or not set(parts) <= {"measured", "indicated", "inferred"}
+    ):
+        return []
+    if any(s.strip().upper() == "TOTAL" for s in labels):
+        return [Clue("COMBINED_TOTAL", label.text, w.row, label.col)]
+    # Only the immediately preceding two rows in one scope may close a
+    # subtotal. The grade is read verbatim, never summed or reconstructed.
+    support: list[Clue] = []
+    seen = set()
+    mass = Decimal(0)
+    scopes: dict[int, set[str]] = {}
+    for c in t.cells:
+        if (
+            not c.header
+            and c.row <= w.row
+            and c.end_row > w.row - 2
+            and c.text.strip()
+            and _SCOPE.search(_label(t, c))
+        ):
+            scopes.setdefault(c.col, set()).add(c.text.strip().casefold())
+    if any(len(values) > 1 for values in scopes.values()):
+        return []
+    for n in (w.row - 2, w.row - 1):
+        row = [
+            c
+            for c in t.cells
+            if not c.header and c.row == n and c.end_row == n + 1 and c.end_col == c.col + 1
+        ]
+        names = [c for c in row if c.col == label.col]
+        amounts = [c for c in row if c.col == w.ore.col and re.fullmatch(NUMBER, c.text.strip())]
+        if len(names) != 1 or len(amounts) != 1:
+            return []
+        seen.add(names[0].text.strip().casefold())
+        mass += Decimal(amounts[0].text.replace(",", ""))
+        support.extend(
+            Clue("SUBTOTAL_MEMBER", c.text, c.row, c.col) for c in (names[0], amounts[0])
+        )
+    return support if seen == set(parts) and mass == Decimal(w.ore.raw.replace(",", "")) else []
 
 
 def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> str:
@@ -163,11 +242,11 @@ def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> s
     return "UNKNOWN"
 
 
-def _heading(lines: list[str], first: int) -> Clue | None:
+def _heading(lines: list[str], first: int, grouped: bool) -> Clue | None:
     # Last local title only. A preceding table's classification is not a heading.
     for n in range(first - 1, max(0, first - 11), -1):
         line = lines[n - 1].strip()
-        if not line:
+        if not line or (grouped and SECTION_TITLE.fullmatch(line)):
             continue
         if any(p.search(line) for p in (_RESOURCE, _TARGET, _PEER, _SENSITIVE, _RESERVE)):
             return Clue("TEXT_HEADING", line, n)
@@ -254,6 +333,9 @@ def context(
     if t:
         clues.extend(Clue("CAPTION", x) for x in t.captions)
         headers = " ".join(t.headers)
+        band = split_caption(t)
+        if band:
+            clues.append(Clue("HEADER_BAND", band, row=0))
         body = [c for c in t.cells if not c.header and c.row <= w.row < c.end_row]
         classes = _classes(t, w, body)
         for c in body:
@@ -262,7 +344,7 @@ def context(
             name = _label(t, c)
             if any(
                 _CUTOFF.search(part) and len(part.split()) <= 6
-                for part in t.headers[c.col].split(" | ")
+                for part in t.headers[c.col].split(" | ")[1 if band else 0 :]
             ):
                 name = t.headers[c.col]
                 cutoffs.append(name + " = " + c.text)
@@ -293,6 +375,21 @@ def context(
             or re.search(r"\b(?:company|project|source|issuer)\b", h, re.I)
         )
         clues.extend(Clue("NOTE", x) for x in t.notes if _CUTOFF.search(x))
+        for field, token in (("ORE_HEADER", w.ore), ("GRADE_HEADER", w.grade)):
+            if " | " in token.header:
+                clues.append(Clue(field, token.header, col=token.col))
+        if number := NUMBERED_TOTAL.fullmatch(w.grade.header.split(" | ")[-1]):
+            clues.append(Clue("NUMBERED_GRADE", w.grade.header, col=w.grade.col))
+            clues.extend(
+                Clue("GRADE_NOTE", x) for x in t.notes if re.match(rf"^\s*{number[1]}[.)]?\s+", x)
+            )
+        elif mark := GRADE_MARK.search(w.grade.header):
+            clues.append(Clue("MARKED_GRADE", w.grade.header, col=w.grade.col))
+            clues.extend(
+                Clue("GRADE_NOTE", x)
+                for x in t.notes
+                if (symbol := re.match(r"\s*([*†‡]+)", x)) and symbol[1] == mark[1]
+            )
     else:
         classes = [Clue("ROW_LABEL", w.label, w.row)] if w.ref != "inline" else []
         if w.line and w.engine == "POPPLER":
@@ -300,14 +397,23 @@ def context(
             labels.append(prefix)
             clues.append(Clue("ROW_PREFIX", prefix, w.line))
         headers = " ".join(c.text for c in clues if c.source == "NATIVE_HEADER")
-    title_sources = {"CAPTION", "OCR_TITLE", "PARENT_CAPTION", "TEXT_HEADING", "NATIVE_HEADER"}
+    title_sources = {
+        "CAPTION",
+        "OCR_TITLE",
+        "PARENT_CAPTION",
+        "TEXT_HEADING",
+        "NATIVE_HEADER",
+        "HEADER_BAND",
+    }
+    grouped = any(c.source == "CLASS_SECTION" for c in classes)
     if (
         first
         and not any(c.source in title_sources or c.source == "HEADER" for c in clues)
-        and (heading := _heading(lines, first))
+        and (heading := _heading(lines, first, grouped))
     ):
         clues.append(heading)
     title = " ".join(c.text for c in clues if c.source in title_sources)
+    title += " " + " ".join(c.text for c in classes if c.source == "CLASS_SECTION")
     kind = _kind(title, headers, " ".join(labels), body_flags, variable)
     for clue in clues:
         if (clue.source in title_sources or clue.source == "NOTE") and _CUTOFF.search(clue.text):
@@ -331,6 +437,10 @@ def context(
     codes = {code for c in classes if c.source != "CLOSING_SUBTOTAL" for code in _matches(c.text)}
     # A mixed OCR band has no resolved label column. Its raw numbers remain auditable.
     category, role = (None, None) if w.engine == "OCR" and " | " in w.label else _category(codes)
+    if t and category is None and (support := _combined_total(t, w, classes, labels)):
+        clues.extend(support)
+        codes = {"TOTAL" if support[0].source == "COMBINED_TOTAL" else "SUBTOTAL"}
+        category, role = _category(codes)
     aggregate = bool({"SUBTOTAL", "TOTAL"} & codes) or any("TOTAL" in _matches(x) for x in labels)
     return Context(
         kind,

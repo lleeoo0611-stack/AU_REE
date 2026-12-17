@@ -180,6 +180,47 @@ python tests/evaluation/vertify_image_evidence.py --mode live \
   --rights "$GRANTS" --output "$D/images.json"
 ```
 
+### P5.8　跨專案表格泛化修正
+
+**獨立驗收未達標。** 凍結讀取器在新專案命中 1／5 列。修正新發現的版面問題後，13 份文件回歸命中 182／182 列。這 13 份文件都已參與規則開發，下一次獨立驗收須另選未使用的專案。
+
+#### 評測方法與獨立成績
+
+先重播 P5.7，確認原始結果為 0／16 列。以該四份及 P5.6 的七份文件進行開發。另依發行人、公告標題及公開可取得性，預先選定兩份 WA／SA 文件。先準備文字與版面，於 [e42bac6](https://github.com/lleeoo0611-stack/AU_REE/commit/e42bac673cf22cba33782b17424a330a2f0dda3f) 凍結讀取器後才閱覽新表並標註，在檢視預測前封存參考值。沒有第二位標註者。以發行人、專案 UUID、名稱、已知別名及文件 SHA-256 檢查重疊。[來源與指紋](../tests/evaluation/generalization_set.json)綁定兩組舊清單、讀取器與規則。原始 PDF、逐頁快取及標註原值留在本機。
+
+[全文評測](../tests/evaluation/vertify_australian_transfer.py)不提供目標頁或答案給讀取器。每列必須同時明示分類或彙總層級、礦石噸位及原礦 TREO 品位。兩欄各自核對文件、實體頁與數值行、分類、欄位、原始位數、原始單位、換算值及標準單位。未命中計漏報，任何額外讀值計誤報。不同截止品位、同列多期、勘探目標、儲量、同業比較、鑽孔、正文及不同分母不列入正例。
+
+|[凍結結果](../tests/evaluation/generalization_metrics.json)|文件|全文頁|版面頁|OCR 頁|完整列|TP|FP|FN|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|P5.6 舊回歸集|7|1,000|396|145|161／161|322|0|0|
+|P5.7 轉回歸集|4|358|260|91|16／16|32|0|0|
+|新樣本合計|2|80|44|36|1／5|2|0|8|
+
+- WA [Cowalinya 公告](https://hreltd.com.au/announcements/zjW6Bm-substantial-increase-in-mineral-resources-at-cowalinya)第 1 頁摘要命中，第 16 頁四列漏報。兩頁均已選入。第 16 頁的跨欄標題被切成兩段，同時有數字註腳、去鈰品位與總品位。Docling 未解出可用欄位，OCR 也未取得唯一表頭。第 4 頁的十個邊界品位情境均未放行。
+- SA [Caralue Bluff 公告](https://www.itechminerals.com.au/wp-content/uploads/2022/08/20220818ITMExplorationTargetDefinedatCaralueBluff.pdf)為勘探目標負對照，未產生誤報。新樣本只有一個正例專案，沒有可估計南澳召回率的資料。
+- 獨立樣本的欄位精確率為 100%（2／2），召回率 20%（2／10），F1 為 33.3%。只檢查噸位和 TREO，KPI-02 至 KPI-05 的完整驗收尚未通過。未以開發資料沖淡漏報。
+
+#### 修改範圍與回歸
+
+- [跨行分類及彙總](../src/extraction/table_context.py)保留全寬分類標題、原儲存格、分區與小計的佐證。只用相同範圍連續兩列的分類與精確噸位和確認二分類小計，不推算品位。Jupiter 2／2、Salazar 14／14。Salazar 不同礦種表包含重疊範圍，禁止加總。
+- [表格欄位](../src/extraction/table_grid.py)與[判讀](../src/extraction/table_semantics.py)按 INV-01、INV-02 保存來源尺度與註腳，拒絕多個可能噸位欄、含量、去鈰及比例欄。全寬標題若切斷括號，還須核對相鄰欄跨度、資源量與截止品位語義、期間及單位。數字註腳須唯一連回原表明示含鈰的總量定義。保留發行人列出的氧化物基準，不由公式重算，也不認定各專案基準相同。
+- [語義備援](../src/extraction/document_layout.py)在版面良好但判讀失敗時也能觸發 OCR，每頁最多一次。兩組舊文件的 OCR 頁數由 102、68 增至 145、91。OCR 拆開的分類文字須與同列的結構化證據一致。不同引擎的值、單位或分類有衝突時，仍保留問題。兩次實測都只使用本機 Docling 與 PaddleOCR，沒有呼叫外部 LLM。
+- 獨立結果先封存於 [5084d08](https://github.com/lleeoo0611-stack/AU_REE/commit/5084d0851509593c97ac22f3153754663e794272)。修正分段標題和數字註腳後，[開發回歸](../tests/evaluation/table_regression_metrics.json)以原報告雜湊及完整變動文件的預測指紋重建，只有 Cowalinya 的讀值改變。13 份共 1,438 頁，700 頁進入版面分析，272 頁執行 OCR。258 組候選中 182 組符合研究讀值，39 組未解、37 組排除。命中 364／364 欄，零誤報。摘要、分層與總計按位置分開計數，不代表 182 筆互相獨立的資源量。
+- 沒有新增正式資料或排名。GeoPackage SHA-256 與 P5.7 相同。下次驗收優先補充南澳正例及未見過的發行人，分列含釔基準、合併分類、不同版面與負對照。
+
+#### 重播方法
+
+[合成表格測試](../tests/test_table_generalization.py)和[分組評測測試](../tests/test_transfer_panels.py)只需離線環境。全文重播需要合法本機處理權、以 SHA-256 命名的 13 份 PDF、Poppler 25.03.0 與已備妥的兩套本機模型。以下使用目前版本的 `--regression`。重現凍結結果時，在提交 `5084d08` 執行相同命令，改用 `--generalization` 及不同的輸出路徑。原 P5.7 命令則對應 `4eacf2e` 和四份原始文件。Python 3.11、3.12 對同一批快取重播，兩次評測各自產出的 JSON 逐位元組一致。
+
+```bash
+export PYTHONPATH=src:tests HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+trial=(tests/evaluation/vertify_australian_transfer.py --regression --mode live \
+  --local-rights-confirmed --directory "$TRANSFER_DOCS" --cache "$CACHE")
+"$DOC_PYTHON" "${trial[@]}" --stage layout --assets "$ASSETS"
+"$OCR_PYTHON" "${trial[@]}" --stage ocr --assets "$ASSETS"
+python "${trial[@]}" --stage score --output "$D/regression.json"
+```
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

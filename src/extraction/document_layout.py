@@ -9,7 +9,9 @@ from typing import Any, Literal
 
 from pydantic import TypeAdapter
 
+from contracts.snapshot import config
 from ingestion.intake import read_json
+from validation.units import UnitNormalizer
 
 from .docling_parser import ASSETS, DoclingParser, IncompleteLayout, PaddleReader, include_images
 from .layout_quality import ocr_triggers, route
@@ -18,6 +20,7 @@ from .pipeline import bind, save
 from .resource_tables import TableRow
 from .table_parser import Box, Page
 from .table_regions import Recovery, recover
+from .table_semantics import interpret
 
 
 def _hash(payload: object) -> str:
@@ -115,6 +118,39 @@ class LayoutResult:
     recovery: Recovery
 
 
+def _rechecks(
+    initial: Recovery, pages: list[str], native: list[TableRow], signals: dict[int, tuple[str, ...]]
+) -> dict[int, set[str]]:
+    """Route structural and semantic gaps once, before any OCR evidence exists."""
+    checks: dict[int, set[str]] = {}
+    for issue in initial.issues:
+        if issue.code in {"VALUE_CONFLICT", "UNIT_CONFLICT"} or (
+            issue.code
+            in {
+                "UNRESOLVED_TABLE",
+                "UNRESOLVED_GRID_ROW",
+                "MISSING_HEADER_CONTEXT",
+                "AMBIGUOUS_LINE",
+            }
+            and {"RESOURCE", "GRADE_TONNAGE"} & set(signals.get(issue.page, ()))
+        ):
+            checks.setdefault(issue.page, set()).add(issue.code)
+    for decision in interpret(initial, pages, UnitNormalizer(config().domain), native=native):
+        if decision.status != "UNRESOLVED":
+            continue
+        candidate = initial.candidates[decision.candidate_index]
+        if not any(w.engine == "DOCLING" for w in candidate.evidence):
+            continue
+        for reason in decision.reasons:
+            if reason.startswith(("UNIT_MISSING_", "UNIT_CONFLICT_", "UNRESOLVED_")) or reason in {
+                "UNANCHORED",
+                "CLASS_CONFLICT",
+                "CONTEXT_CONFLICT",
+            }:
+                checks.setdefault(decision.page, set()).add(reason)
+    return checks
+
+
 class LayoutReader:
     """A single pair of lazy local engines per batch. No asset download or remote client."""
 
@@ -186,18 +222,15 @@ class LayoutReader:
         layouts = {n: item.page for n, item in items.items() if item.page is not None}
         failures = {n: "LAYOUT_FAILED" for n in items if n not in layouts}
         initial = recover(digest, pages, native, layouts, {}, failures)
-        conflicts: dict[int, set[str]] = {}
-        for issue in initial.issues:
-            if issue.code in {"VALUE_CONFLICT", "UNIT_CONFLICT"}:
-                conflicts.setdefault(issue.page, set()).add(issue.code)
+        checks = _rechecks(initial, pages, native, signals)
         words: dict[int, tuple[Word, ...]] = {}
         trace = {}
         for n, item in items.items():
             reasons = (
                 ocr_triggers(item.page, signals[n], item.grade) if item.page else ("LAYOUT_FAILED",)
             )
-            if n in conflicts:
-                reasons += tuple(sorted(conflicts[n]))
+            if n in checks:
+                reasons += tuple(sorted(checks[n]))
             if reasons and stage != "layout":
                 words[n] = self._words(data, digest, n, item.checksum)
             trace[n] = PageTrace(
