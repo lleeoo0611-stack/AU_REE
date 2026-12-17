@@ -1,0 +1,200 @@
+"""Page-level, source-bound evidence for the optional hybrid research reader."""
+
+import json
+import re
+from dataclasses import asdict, dataclass, replace
+from hashlib import sha256
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import TypeAdapter
+
+from ingestion.intake import read_json
+
+from .docling_parser import ASSETS, DoclingParser, IncompleteLayout, PaddleReader, include_images
+from .layout_quality import ocr_triggers, route
+from .ocr_router import Word
+from .pipeline import bind, save
+from .resource_tables import TableRow
+from .table_parser import Box, Page
+from .table_regions import Recovery, recover
+
+
+def _hash(payload: object) -> str:
+    return sha256(
+        json.dumps(payload, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+@dataclass(frozen=True)
+class ConvertedPage:
+    page: Page | None
+    checksum: str
+    grade: str | None
+
+
+class LayoutCache:
+    """Write once, verify again on replay. A missing input is never a negative page."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.assets = sha256(ASSETS.read_bytes()).hexdigest()
+
+    def _path(self, digest: str, n: int, kind: str) -> Path:
+        if not re.fullmatch("[0-9a-f]{64}", digest) or n < 1:
+            raise ValueError("Invalid source")
+        path = self.root / digest / f"{n}.{kind}.json"
+        if not path.resolve().is_relative_to(self.root.resolve()):
+            raise ValueError("Cache path escapes root")
+        return path
+
+    def _stage(
+        self, digest: str, n: int, kind: str, parent: str, payload: object = None
+    ) -> tuple[Any, str]:
+        path = self._path(digest, n, kind)
+        identity = dict(source=digest, number=n, assets=self.assets, kind=kind, parent=parent)
+        if payload is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            record = dict(identity=identity, payload=payload)
+            save(path, dict(**record, checksum=_hash(record)))
+        result = read_json(path)
+        if not isinstance(result, dict) or result.get("identity") != identity:
+            raise ValueError("Unexpected layout cache identity")
+        checksum = result.pop("checksum", None)
+        if not isinstance(checksum, str) or checksum != _hash(result):
+            raise ValueError("Corrupt layout cache")
+        return result["payload"], checksum
+
+    def save_page(
+        self, digest: str, n: int, export: dict[str, Any], images: tuple[Box, ...]
+    ) -> None:
+        bind(export, digest, 1, first=n)
+        self._stage(
+            digest, n, "layout", digest, dict(export=export, images=[asdict(b) for b in images])
+        )
+
+    def failed_page(self, digest: str, n: int) -> None:
+        self._stage(digest, n, "layout", digest, {"failure": "LAYOUT_FAILED"})
+
+    def page(self, digest: str, n: int) -> ConvertedPage:
+        payload, key = self._stage(digest, n, "layout", digest)
+        if payload == {"failure": "LAYOUT_FAILED"}:
+            return ConvertedPage(None, key, None)
+        export = payload["export"]
+        (page,) = bind(export, digest, 1, first=n)
+        extra = TypeAdapter(tuple[Box, ...]).validate_json(
+            json.dumps(payload["images"]), strict=True
+        )
+        return ConvertedPage(
+            replace(page, pictures=page.pictures + extra), key, export.get("au_ree_grade")
+        )
+
+    def save_words(self, digest: str, n: int, layout: str, words: tuple[Word, ...]) -> None:
+        self._stage(digest, n, "words", layout, [asdict(w) for w in words])
+
+    def words(self, digest: str, n: int, layout: str) -> tuple[Word, ...]:
+        payload, _ = self._stage(digest, n, "words", layout)
+        return TypeAdapter(tuple[Word, ...]).validate_json(json.dumps(payload), strict=True)
+
+
+@dataclass(frozen=True)
+class PageTrace:
+    reasons: tuple[str, ...]
+    grade: str | None
+    checksum: str
+    ocr_reasons: tuple[str, ...]
+    word_count: int
+    word_hash: str | None
+    body_order: tuple[str, ...]
+    furniture: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LayoutResult:
+    pages: dict[int, PageTrace]
+    recovery: Recovery
+
+
+class LayoutReader:
+    """A single pair of lazy local engines per batch. No asset download or remote client."""
+
+    def __init__(self, cache: Path, assets: Path | None = None):
+        self.cache = LayoutCache(cache)
+        self.assets = assets
+        self.parser: DoclingParser | None = None
+        self.reader: PaddleReader | None = None
+
+    def _page(self, data: bytes, digest: str, n: int) -> ConvertedPage:
+        try:
+            return self.cache.page(digest, n)
+        except FileNotFoundError:
+            if self.assets is None:
+                raise
+        if self.parser is None:
+            self.parser = DoclingParser(self.assets)
+        try:
+            export = self.parser.convert(data, (n, n))
+        except IncompleteLayout:
+            self.cache.failed_page(digest, n)
+            return self.cache.page(digest, n)
+        (page,) = bind(export, digest, 1, first=n)
+        (with_images,) = include_images(data, (page,))
+        self.cache.save_page(digest, n, export, with_images.pictures[len(page.pictures) :])
+        return self.cache.page(digest, n)
+
+    def _words(self, data: bytes, digest: str, n: int, checksum: str) -> tuple[Word, ...]:
+        try:
+            return self.cache.words(digest, n, checksum)
+        except FileNotFoundError:
+            if self.assets is None:
+                raise
+        if self.reader is None:
+            self.reader = PaddleReader(self.assets)
+        self.cache.save_words(digest, n, checksum, tuple(self.reader.read(data, n)))
+        return self.cache.words(digest, n, checksum)
+
+    def analyze(
+        self,
+        data: bytes,
+        digest: str,
+        pages: list[str],
+        native: list[TableRow],
+        *,
+        stage: Literal["layout", "ocr", "all"] = "all",
+    ) -> LayoutResult:
+        if sha256(data).hexdigest() != digest:
+            raise ValueError("Unexpected PDF")
+        signals = route(pages)
+        items = {
+            n: self.cache.page(digest, n) if stage == "ocr" else self._page(data, digest, n)
+            for n in signals
+        }
+        layouts = {n: item.page for n, item in items.items() if item.page is not None}
+        failures = {n: "LAYOUT_FAILED" for n in items if n not in layouts}
+        initial = recover(digest, pages, native, layouts, {}, failures)
+        conflicts: dict[int, set[str]] = {}
+        for issue in initial.issues:
+            if issue.code in {"VALUE_CONFLICT", "UNIT_CONFLICT"}:
+                conflicts.setdefault(issue.page, set()).add(issue.code)
+        words: dict[int, tuple[Word, ...]] = {}
+        trace = {}
+        for n, item in items.items():
+            reasons = (
+                ocr_triggers(item.page, signals[n], item.grade) if item.page else ("LAYOUT_FAILED",)
+            )
+            if n in conflicts:
+                reasons += tuple(sorted(conflicts[n]))
+            if reasons and stage != "layout":
+                words[n] = self._words(data, digest, n, item.checksum)
+            trace[n] = PageTrace(
+                signals[n],
+                item.grade,
+                item.checksum,
+                reasons,
+                len(words.get(n, ())),
+                _hash([asdict(w) for w in words[n]]) if n in words else None,
+                item.page.body_order if item.page else (),
+                item.page.furniture if item.page else (),
+            )
+        result = recover(digest, pages, native, layouts, words, failures) if words else initial
+        return LayoutResult(trace, result)

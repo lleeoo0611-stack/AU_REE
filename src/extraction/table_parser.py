@@ -37,6 +37,8 @@ class Cell:
     text: str
     header: bool
     box: Box | None
+    row_header: bool = False
+    row_section: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class Table:
     headers: tuple[str, ...]
     header_source: str
     section: int | None
+    header_page: int | None = None
 
     def grades(self) -> dict[str, tuple[Cell, ...]]:
         """Resolve each fragment independently. Never allocate merged body cells by guess."""
@@ -89,6 +92,8 @@ class Page:
     pictures: tuple[Box, ...]
     tables: tuple[Table, ...]
     section: int | None
+    body_order: tuple[str, ...] = ()
+    furniture: tuple[str, ...] = ()
 
     @property
     def text(self) -> str:
@@ -121,6 +126,8 @@ def _table(
             item["text"],
             item["column_header"],
             _box(item["bbox"], height) if item.get("bbox") else None,
+            item.get("row_header", False),
+            item.get("row_section", False),
         )
         if not (0 <= c.row < c.end_row <= data["num_rows"] and 0 <= c.col < c.end_col <= cols):
             raise ValueError("Bad cell span")
@@ -147,6 +154,7 @@ def _table(
         tuple(" | ".join(path) for path in paths),
         t["self_ref"],
         section,
+        number,
     )
 
 
@@ -154,6 +162,23 @@ _SECTION = re.compile(
     r"\bsection\s*([1-4])\b[\s.:–-]*(?:sampling|reporting of exploration|estimation|reporting of ore)",
     re.I,
 )
+
+
+def _order(doc: dict[str, Any], layer: str) -> dict[str, int]:
+    """Follow nested Docling reading-order links without recursively trusting a graph."""
+    nodes = {
+        v["self_ref"]: v
+        for kind in ("groups", "texts", "tables", "pictures")
+        for v in doc.get(kind, [])
+    }
+    stack = list(reversed(doc.get(layer, {}).get("children", [])))
+    order: dict[str, int] = {}
+    while stack:
+        ref = stack.pop()["$ref"]
+        if ref not in order and ref in nodes:
+            order[ref] = len(order)
+            stack.extend(reversed(nodes[ref].get("children", [])))
+    return order
 
 
 def parse_layout(doc: dict[str, Any]) -> tuple[Page, ...]:
@@ -166,6 +191,9 @@ def parse_layout(doc: dict[str, Any]) -> tuple[Page, ...]:
         or max(sizes) - min(sizes) + 1 != len(sizes)
     ):
         raise ValueError("Invalid page range")
+    body = _order(doc, "body")
+    furniture = _order(doc, "furniture")
+    refs: dict[int, set[str]] = {n: set() for n in sizes}
     blocks: dict[int, list[Block]] = {n: [] for n in sizes}
     pictures: dict[int, list[Box]] = {n: [] for n in sizes}
     tables: dict[int, list[dict[str, Any]]] = {n: [] for n in sizes}
@@ -178,6 +206,8 @@ def parse_layout(doc: dict[str, Any]) -> tuple[Page, ...]:
                 n = p["page_no"]
                 if n not in sizes:
                     raise ValueError("Orphan page")
+                if item.get("self_ref"):
+                    refs[n].add(item["self_ref"])
                 box = _box(p["bbox"], sizes[n]["height"])
                 if kind == "texts":
                     text = item["text"]
@@ -215,6 +245,8 @@ def parse_layout(doc: dict[str, Any]) -> tuple[Page, ...]:
                 tuple(pictures[n]),
                 tuple(fragments),
                 section,
+                tuple(sorted(refs[n] & body.keys(), key=body.__getitem__)),
+                tuple(sorted(refs[n] & furniture.keys(), key=furniture.__getitem__)),
             )
         )
     return tuple(pages)
@@ -269,7 +301,12 @@ def _continuation(previous: Table, current: Table, height: float) -> Table | Non
     if not continued and (previous.box.bottom < height * 0.7 or len(set(previous.headers)) < 2):
         return None
     if not any(current.headers) and (continued or _aligned_jorc(previous, current)):
-        return replace(current, headers=previous.headers, header_source=previous.header_source)
+        return replace(
+            current,
+            headers=previous.headers,
+            header_source=previous.header_source,
+            header_page=previous.header_page or previous.page,
+        )
     if _signature(previous.headers) == _signature(current.headers):
         return current
     return None

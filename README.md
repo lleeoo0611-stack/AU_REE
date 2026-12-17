@@ -88,9 +88,27 @@ PYTHONPATH=src uv run --offline --frozen python -m ingestion.announcement_archiv
 ```
 
 - 將合法保存的 ASX 年度清單放在 `$D/annual/<公司代碼><四位年份>.html`。按公告日輸出[年度索引對照](tests/evaluation/announcement_matches.csv)。缺清單與查無公告分開處理。年度清單的 idsId 僅用於查詢，不得充當 MarkitDigital 的 documentKey。新取得的來源須按原流程核實權限和識別碼，再重新執行 coverage。
-- [表格命令](src/au_ree/tables.py)讀取相同目錄與授權檔，核對清單、收據、發布時間、文件雜湊和頁數。必須備有本機 pdftotext。以 `-layout` 版面搜尋噸位和 TREO，另用 pypdf 檢查原列文字。這條路徑處理文字層，需 OCR 的頁面仍依原解析管線處理。
+- [表格命令](src/au_ree/tables.py)讀取相同目錄與授權檔，核對清單、收據、發布時間、文件雜湊和頁數。必須備有本機 pdftotext。以 `-layout` 版面搜尋噸位和 TREO，另用 pypdf 檢查原列文字。預設僅處理文字層，下節說明如何啟用混合解析。
 - `resource_rows.json` 保存原欄位、單位、儲存格位置與拒收原因，限本機。異常留在私有帳本的 `review/review_queue.json`。公開的[逐文件](tests/evaluation/table_documents.csv)、[逐案](tests/evaluation/table_projects.csv)與[統計](tests/evaluation/table_metrics.json)只記錄衍生計數及版本。不同年度、重刊、分區、總計與小計都可各自出現，不能加總當作資源量。
 - [跨專案測試](tests/evaluation/table_transfer_metrics.json)可透過 `pytest -q tests/test_table_transfer.py` 以指紋離線重算，不需原件。從頭重做版面解析、核對公告和執行本機模型則需要私有原件及授權。詳見[研究驗收紀錄](docs/validation.md)。
+
+### 高召回率表格候選
+
+`tables` 不帶版面選項時維持原來的文字讀取器。要加入 [Docling 與 PaddleOCR](src/extraction/document_layout.py)，先用已授權的 coverage 帳本，在私有目錄準備版面與 OCR 快取。下例以 Bash 執行，`DOC_PYTHON` 與 `OCR_PYTHON` 分別指向已安裝對應後端與核心依賴的 Python，`ASSETS` 指向符合 [SHA-256 清單](config/extraction_assets.json) 的本機權重。
+
+```bash
+inputs=(--root "$D/ledger" --report "$D/replay/report.json" --catalog "$D/catalog.json"
+        --rights "$D/rights.json" --layout-cache "$D/page-cache")
+PYTHONPATH=src "$DOC_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare layout --layout-assets "$ASSETS"
+PYTHONPATH=src "$OCR_PYTHON" -m au_ree.cli tables "${inputs[@]}" --prepare ocr --layout-assets "$ASSETS"
+./au-ree tables "${inputs[@]}" --output "$D/hybrid"
+```
+
+若兩種引擎在同一環境，可直接在該環境用 `python -m au_ree.cli tables` 加上 `--layout-assets "$ASSETS"` 和 `--output` 一次完成。只給快取路徑時缺檔即停止。快取綁定 PDF 雜湊、頁碼和資產清單，OCR 另綁定版面摘要。更換權重、引擎或重試失敗頁時請使用新快取目錄。原始頁面、文字、模型輸出及工作目錄均限本機。
+
+- [選頁](src/extraction/layout_quality.py)先掃描完整文字層，保留資源量訊號、相鄰頁、低文字量與亂碼頁。按頁執行 Docling，異常時以 PaddleOCR 讀取該頁，依不同表頭區域分組。保留每頁分流原因及 OCR 文字框數。
+- [候選合併](src/extraction/table_regions.py)保留同頁多表、原始文字範圍、格位、標題與各來源讀值。依位置去重，跨頁引用同時保存表格與表頭所在頁碼。單一表格失敗不會移除同頁其他表格的候選。
+- 私有 `layout_candidates.json` 按 PDF 雜湊保存研究候選、來源和異常。`line` 是從 1 起算的 Poppler 行號，無法唯一綁定時為 null。Docling 的 row、col 為頁內表格的零起算索引，OCR 的 col 為原始文字框索引。字元範圍採左閉右開。候選只用於評測，含衝突值及尚未確認資源分類、單位、情境的數值。此命令不產生正式估計、發布核可或排名。
 
 ### 多公司與多文件批次
 
