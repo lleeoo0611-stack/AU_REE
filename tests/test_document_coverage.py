@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import UTC, date
 from io import BytesIO
 from pathlib import Path
 
@@ -381,3 +381,26 @@ def test_research_indexes_reconcile():
         assert len({r["sha256"] for r in documents if r["status"] == "REGISTERED"}) == int(
             row["registered"]
         )
+
+
+def test_separate_local_exchange_and_cross_provider_duplicate():
+    from datetime import datetime
+
+    stamp = datetime(2026, 1, 2, 20, tzinfo=UTC)
+    base = dict(symbol="XYZ", documentKey="x", headline="Mineral Resource Update", date=stamp)
+    uk = Listing(
+        **base,
+        provider="Local",
+        url="https://issuer.example/report.pdf",
+        sha256="a" * 64,
+        exchange="LSE",
+    )
+    assert uk.day == date(2026, 1, 2)
+    other = Listing(**base)
+    page = ["ASX release 3 January 2026"]
+    assert not references(uk, page, [other])
+    assert references(other, page, [uk])[0].status == "UNRESOLVED"
+    us = uk.model_copy(update={"exchange": "ASX"})
+    assert references(other, page, [us])[0].status == "UNRESOLVED"
+    with pytest.raises(ValueError):
+        Listing(**base, exchange="LSE")

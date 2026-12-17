@@ -52,7 +52,7 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 D=data/research/coverage
 ./au-ree coverage --root "$D/ledger" --directory "$D/drop" \
   --catalog "$D/catalog.json" --rights "$D/rights.json" \
-  --as-of 2026-12-17 --limit 160 --depth 1 --poppler --output "$D/replay"
+  --as-of 2026-12-17 --limit 220 --depth 2 --poppler --output "$D/replay"
 ```
 
 - 預設離線。僅在允許取得和保存原件時加上 `--live`。可先用既有 `python -m ingestion.markit` 或其 Scrapling 選項取得公告清單。CLI 接受 LISTED 或已含 SHA-256 的 DOWNLOADED 陣列。原清單應先處理失敗項目，不能靜默忽略。線上只連到由 documentKey 決定的 MarkitDigital 或指定的 InvestorHub 公開 PDF 網址。遇到拒絕或非預期回應，停止該公司的後續網路取件。依公司分開會話並隨機間隔 2–5 秒。
@@ -72,6 +72,25 @@ D=data/research/coverage
 ```
 
 預設以 pypdf 讀取，重播本次結果須用 `--poppler` 及本機 pdftotext。輸出目錄必須尚未存在。report.json 保存來源、命中頁碼、個別缺口、查找方向及引用上下文雜湊。coverage.csv 逐案列出 25 欄。reference_search.csv 依發行人和引用日彙整未找到的公告。來源受限、拒收、超過配額等情況仍輸出結果並回傳 1。OCR_REQUIRED 只表示需要後續處理。相同事件的重播會驗證資料庫收據與 PDF 雜湊，不再向伺服器下載。
+
+### 年度公告索引與多文件資源表
+
+保留來源清單原件。Local 若屬倫敦發布，填入 `"exchange":"LSE"`。其餘預設採雪梨交易日。引用限同公司、未晚於來源的 ASX 公告。來源事件相同、已知同雜湊的轉載和倫敦公告都不當作 ASX 引用目標。相同日期多筆且無唯一相鄰標題時，保留歧義。公司代碼沿革須另有證據。
+
+以下沿用前段 coverage 產出的檔案。若指令因個別來源受限而回傳 1，先讀取事件狀態。tables 只處理已註冊且仍符合授權的來源，會列出其他狀態的筆數。若無有效報告，請先排除輸入錯誤。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python -m ingestion.announcement_archive \
+  "$D/replay/reference_search.csv" "$D/annual" "$D/announcement_matches.csv" --as-of 2026-12-17
+
+./au-ree tables --root "$D/ledger" --report "$D/replay/report.json" \
+  --catalog "$D/catalog.json" --rights "$D/rights.json" --output "$D/tables"
+```
+
+- 將合法保存的 ASX 年度清單放在 `$D/annual/<公司代碼><四位年份>.html`。按公告日輸出[年度索引對照](tests/evaluation/announcement_matches.csv)。缺清單與查無公告分開處理。年度清單的 idsId 僅用於查詢，不得充當 MarkitDigital 的 documentKey。新取得的來源須按原流程核實權限和識別碼，再重新執行 coverage。
+- [表格命令](src/au_ree/tables.py)讀取相同目錄與授權檔，核對清單、收據、發布時間、文件雜湊和頁數。必須備有本機 pdftotext。以 `-layout` 版面搜尋噸位和 TREO，另用 pypdf 檢查原列文字。這條路徑處理文字層，需 OCR 的頁面仍依原解析管線處理。
+- `resource_rows.json` 保存原欄位、單位、儲存格位置與拒收原因，限本機。異常留在私有帳本的 `review/review_queue.json`。公開的[逐文件](tests/evaluation/table_documents.csv)、[逐案](tests/evaluation/table_projects.csv)與[統計](tests/evaluation/table_metrics.json)只記錄衍生計數及版本。不同年度、重刊、分區、總計與小計都可各自出現，不能加總當作資源量。
+- [跨專案測試](tests/evaluation/table_transfer_metrics.json)可透過 `pytest -q tests/test_table_transfer.py` 以指紋離線重算，不需原件。從頭重做版面解析、核對公告和執行本機模型則需要私有原件及授權。詳見[研究驗收紀錄](docs/validation.md)。
 
 ### 多公司與多文件批次
 

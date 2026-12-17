@@ -1,0 +1,95 @@
+{
+  "evidence_sha256": "316230b56e81947b21b20b90f34f3b036ddd463ffe72b1a3d5d2504042a6ed0b",
+  "projects": {
+    "171ffafe-6316-411c-8660-6ad722d5d13c": {
+      "alerts": [],
+      "candidates": 2,
+      "matches": {
+        "PROSE": 1
+      },
+      "project_lead_matches": 1
+    },
+    "2618d4fb-4ea8-4612-a3f7-0541051a32e9": {
+      "alerts": [],
+      "candidates": 1,
+      "matches": {
+        "PROSE": 1
+      },
+      "project_lead_matches": 1
+    },
+    "34b02717-ae5f-4dba-a76d-7d690d869cd6": {
+      "alerts": [
+        "COMPARISON_SCOPE",
+        "CONFLICT"
+      ],
+      "candidates": 5,
+      "matches": {
+        "PRIMARY": 1
+      },
+      "project_lead_matches": 1
+    },
+    "5c05f7a4-a045-418c-ac59-76fc998d00f1": {
+      "alerts": [],
+      "candidates": 2,
+      "matches": {
+        "PERIOD": 1
+      },
+      "project_lead_matches": 1
+    },
+    "815a0c0b-0dca-4e8b-b573-7fe74aaf3eff": {
+      "alerts": [],
+      "candidates": 1,
+      "matches": {
+        "OTHER_LAYOUT": 1
+      },
+      "project_lead_matches": 0
+    },
+    "85a84828-706b-4584-8a0a-ce12fd8fd62a": {
+      "alerts": [],
+      "candidates": 1,
+      "matches": {
+        "PRIMARY": 1
+      },
+      "project_lead_matches": 0
+    },
+    "ad827842-4ab6-4a4d-b699-75095fb46ad9": {
+      "alerts": [
+        "MASS_CONFLICT"
+      ],
+      "candidates": 12,
+      "matches": {},
+      "project_lead_matches": 0
+    },
+    "cde736cd-50f5-4fbf-af20-3997e5a8445a": {
+      "alerts": [],
+      "candidates": 3,
+      "matches": {
+        "COMBINED_OXIDE": 1
+      },
+      "project_lead_matches": 1
+    },
+    "f6b16f17-dbb3-4c40-83b3-3dd1eb841d66": {
+      "alerts": [],
+      "candidates": 5,
+      "matches": {
+        "PRIMARY": 1
+      },
+      "project_lead_matches": 0
+    },
+    "f98b3f8f-d77c-4f10-a573-339b2ec5614c": {
+      "alerts": [
+        "BASIS_UNCONFIRMED"
+      ],
+      "candidates": 4,
+      "matches": {
+        "OTHER_LAYOUT": 1
+      },
+      "project_lead_matches": 1
+    }
+  },
+  "resource_rows_sha256": "b817047976d6eebbfc27feb584b78c2956a955d8545b1c8c3230c145d926d2e1",
+  "use": "RESEARCH_ONLY",
+  "windows": 10,
+  "with_matches": 9,
+  "with_project_lead": 6
+}

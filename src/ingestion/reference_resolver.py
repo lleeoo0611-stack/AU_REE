@@ -24,6 +24,7 @@ class Listing(StrictModel):
     url: str | None = None
     sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     seed: bool = True
+    exchange: Literal["ASX", "LSE"] | None = None
 
     @model_validator(mode="after")
     def safe_source(self) -> Self:
@@ -33,6 +34,8 @@ class Listing(StrictModel):
             raise ValueError(
                 "Only undated local observations may replace publication time with observed_on"
             )
+        if self.exchange is not None and self.provider != "Local":
+            raise ValueError("Only Local sources need an explicit exchange")
         if self.provider == "MarkitDigital":
             if self.url is not None:
                 raise ValueError("Markit URL is derived from documentKey")
@@ -55,12 +58,16 @@ class Listing(StrictModel):
         return self.url or f"{API}/file/{self.documentKey}"
 
     @property
+    def london(self) -> bool:
+        return self.exchange == "LSE" or (self.provider == "InvestorHub" and "/lse/" in self.source)
+
+    @property
     def day(self) -> CalendarDate:
         if self.date is None:
             assert self.observed_on
             return self.observed_on
         return self.date.astimezone(
-            ZoneInfo("Europe/London" if "/lse/" in self.source else "Australia/Sydney")
+            ZoneInfo("Europe/London" if self.london else "Australia/Sydney")
         ).date()
 
 
@@ -93,7 +100,7 @@ def _parse(value: str) -> CalendarDate | None:
 
 
 def references(item: Listing, pages: list[str], catalog: list[Listing]) -> list[Citation]:
-    if item.date is None:
+    if item.date is None or item.london:
         return []
     links = []
     for number, page in enumerate(pages, 1):
@@ -113,7 +120,13 @@ def references(item: Listing, pages: list[str], catalog: list[Listing]) -> list[
                 and row.day == when
                 and row.uid != item.uid
                 and row.date <= item.date
-                and "/lse/" not in row.source
+                and not row.london
+                and not (item.sha256 and item.sha256 == row.sha256)
+                and not (
+                    row.provider != item.provider
+                    and row.date == item.date
+                    and row.headline.strip().casefold() == item.headline.strip().casefold()
+                )
             }
             # Match only an immediately adjacent full headline. Never fuzzy-match
             # against an arbitrary sentence elsewhere on the page.

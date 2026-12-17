@@ -6,24 +6,86 @@
 
 ## 研究文件取得、引用追蹤與專案缺口（2026-12-17）
 
-[逐案矩陣](../tests/evaluation/coverage.csv)涵蓋 WA／SA 17 案、25 欄，共 425 格。依 2026-12-16 試點證據與相關診斷為基線，再加上截至 2026-12-17 的文件線索。清冊、驗證與 GIS 資料按 UUID 對照，檢查試點清單與評分清單 SHA-256 一致。歷史列的研究範圍限制繼續有效。
+P5.1 與 P5.2 擴充[前次試點](https://github.com/lleeoo0611-stack/AU_REE/tree/87efe739f3499c64ffe6f6425976c21c4ddf05e2/tests/evaluation)。P5.3 是全文資源表候選抽取及交叉核對，P5.4 是跨專案留出評測。後兩項只用於研究。未新增正式資源量或排名。
 
-|層次|實測結果|
+### P5.1　逐案缺口
+
+[逐案矩陣](../tests/evaluation/coverage.csv)包括西澳 13 案、南澳 4 案，每案 25 欄，共 425 格。以 UUID 連結清冊、GIS 觀測與歷史抽取結果。單頁只匹配同一發行人的一個清冊專案才納入欄位搜尋。既有欄位的核對結果優先，全文新候選另列，不用搜尋命中消除歷史衝突。
+
+|資料狀態|格數|解讀|
+|---|---:|---|
+|INSUFFICIENT_EVIDENCE|170|前次 181 格。目前缺證，不能判定原文未報。|
+|SEARCH_HIT|162|前次 151 格。MREO 有 6 案、NdPr 有 10 案出現名稱，尚須確認分母和單位。|
+|OBSERVATION_ONLY|68|既有 GIS 研究觀測，未推斷權屬或實際運距。|
+|LITERAL_ONLY、MASS_PASS|13、6|沿用試點目標列的原值和含量驗算。6 格來自兩列。|
+|BASIS_CONFLICT、UNIT_CONFLICT、EXTRACTION_FAILED|3、1、2|保留基準衝突、單位衝突和未抽出的欄位。|
+
+按優先工作分為 8 案查範圍、5 案補資源量披露、2 案辨認資產類型、2 案解決衝突。registered 是已註冊且命中專案的不同 PDF 數，documents 再含本機觀測，including_baseline 再納入舊試點代表文件。跨專案共用文件不可直接加總。
+
+### P5.2　多文件與公告引用
+
+|範圍|[實測結果](../tests/evaluation/document_metrics.json)|
 |---|---|
-|來源|MarkitDigital 實查 12 家 ASX 公司共 60 筆近期清單，另納入發行人網站公開索引及本機研究文件。選樣偏重技術公告、年報、季報及簡報，沒有窮盡歷史公告。|
-|成功註冊|InvestorHub 109 份不同 PDF，起始 90 份、引用追蹤 19 份。這是研究用 Registry，不等於資源量正式入庫。|
-|另作觀測|19 份本機文件有來源和實際雜湊，未核實完整發布時間，僅補充文字搜尋，不當作正式時間序列。|
-|受限|12 份 MarkitDigital PDF 顯示 AES-256 且禁止複製，初次讀取失敗，最終權限清單不再放行。另有 1 個引用候選缺少來源授權。13 項均排除。最終批次保留 SOURCE_RESTRICTED 並回傳 1。|
-|可搜尋|128 份共 5,214 頁，126 份匹配相同發行人的專案名稱。17 案都有線索，15 案至少兩份。Mt Mansbridge 與 Grass Patch 各 1 份。只有 10 案有已註冊的匹配文件，其他 7 案目前只有觀測。|
-|引用|1,028 次符合 ASX 日期樣式，其中 41 次有相鄰標題匹配、88 次只有唯一日期候選、899 次未對上清單。129 次候選涉及 44 個不同事件，其中 118 次對應 37 個已註冊事件，9 次對應 5 個受限事件，2 次對應 2 個追蹤深度以外的事件。未匹配項按發行人與日期彙整成 495 個搜尋任務。|
-|工程限制|引用是待查線索，可能包含頁首或重複提及。日期採澳洲雪梨交易日，引用只在相同發行人、未晚於來源的 ASX 清單中找候選。標題依正規化後的相鄰前綴比對。同日多筆且無法判定時不自動取件。沒有以關鍵字推定礦權歸屬或資源數值。|
+|[事件清單](../tests/evaluation/document_sources.csv)|沿用 MarkitDigital 12 家公司 60 筆近期清單、發行人索引及授權文件，擴展 InvestorHub 與本機來源。按技術公告、年報、季報、簡報及引用取得，未窮盡歷史公告。|
+|已註冊|154 份不同 PDF，前次 109 份。其中 InvestorHub 137 份，本機核實發布事件 17 份。起始 133 份、第一層追蹤 20 份、第二層 1 份。|
+|搜尋範圍|另有 3 份觀測，共 157 份 6,324 頁，155 份有同公司專案命中。17 案都有已註冊文件，前次為 10 案。17 案至少兩份可搜尋，前次為 15 案。16 案至少兩份已註冊。Grass Patch 只有一份，另一份為公司委託研究。其餘兩份觀測是英國年報。|
+|受限|12 個 MarkitDigital 來源在前次因檔案限制排除，本次保留 SOURCE_RESTRICTED。執行 coverage 正確回傳 1，沒有讀取受限內文。|
+|[引用候選](../tests/evaluation/citation_candidates.csv)|1,124 次 ASX 日期樣式命中。44 次相鄰標題符合，98 次只有唯一日期候選。這 142 次中有 141 次對應 41 個已註冊事件，1 次對應受限事件。可能包含頁首、轉述或重複提及。|
+|[待搜尋日期](../tests/evaluation/reference_search.csv)|982 次未在可用清單取得候選，按發行人與引用日分成 535 組。另以 11 家、46 份 ASX 年度清單核對，[344 組單筆、160 組多筆、31 組查無](../tests/evaluation/announcement_matches.csv)，沒有缺年度清單。保留原始缺口，同日唯一不等於證實引用。|
 
-[來源索引](../tests/evaluation/document_sources.csv)按事件保存雜湊、時間與命中專案。registered 是命中專案的已註冊 PDF 數，documents 再含本機觀測，including_baseline 將舊試點的代表文件一併依 SHA-256 去重。跨專案共用同一文件時不可直接加總各案數量。僅在頁面匹配單一清冊專案時搜尋欄位。MREO 有 5 案、NdPr 有 8 案出現檢索線索，仍待表格和數值驗證。
+[本機公告事件](../tests/evaluation/release_sources.csv)中，14 筆以 ASX 年度索引核對發行人、期間、標題關鍵詞、頁數及雪梨發布時間。3 筆 Cobra 半年報以 Investegate 的 RNS 索引核對倫敦時間、全文日期和發布識別碼。將 PDF 與公告各自轉成小寫英數詞，以 PDF 不重複的連續八詞片段為分母，三份重合率依序為 84.141%、86.329%、87.069%，均超過 80%。上述對應只定位公告事件，無法證明各站檔案逐位元相同。下載網址的檔名不可充當交易所識別碼。引用配對排除 LSE 候選和已知同檔轉載。
 
-- 151 格 SEARCH_HIT 僅代表同頁命中，181 格 INSUFFICIENT_EVIDENCE 代表目前缺證，並未判定原文未報。68 格 OBSERVATION_ONLY 是 GIS 研究觀測。
-- 13 格 LITERAL_ONLY、6 格 MASS_PASS 沿用既有試點目標列的診斷結果。3 格 BASIS_CONFLICT、1 格 UNIT_CONFLICT、2 格 EXTRACTION_FAILED 保留原有問題。六格含量驗算通過來自兩筆目標列，不能解讀為六次獨立驗算。
-- [引用候選](../tests/evaluation/citation_candidates.csv)保留來源事件、頁碼、日期、候選鍵及上下文雜湊。[待搜尋清單](../tests/evaluation/reference_search.csv)只供查找原件。來源清單沒有出現某公告，不代表該公告不存在。
-- 依 README 使用相同已釘選雜湊的私有清單及 PDF，在兩個帳本、不同 PYTHONHASHSEED 下各離線執行一次。以 `PYTHONPATH=src python tests/evaluation/vertify_document_coverage.py FIRST SECOND OUTPUT` 比對並輸出[統計及檔案雜湊](../tests/evaluation/document_metrics.json)。僅提交允許公開的來源資訊與衍生索引。沒有呼叫 LLM，沒有新增正式資源量，未驗收數值抽取或 MCDA。
+### P5.3　資源表抽取與交叉核對
+
+[主讀取器](../src/extraction/resource_tables.py)讀取完整文字版面，按表題、表頭、單位和字元範圍對齊。跨頁只延續明確同號續表。噸位與 TREO 需同列成立，品位、扣鈰、含量、氧化物合計及佔比分開保存。依 INV-01～INV-04 核對適用的單位、語義與數值規則。這個研究步驟不驗收完整估計情境或全部發布條件。
+
+- [逐文件](../tests/evaluation/table_documents.csv)統計 154 份，32 份出現 337 列候選，含 92 列總計、小計或合併分類。版本、分區及重刊均可能重複。126 列通過 2% 含量驗算，164 列只有讀值，47 列衝突，其中 38 列超差、9 列噸位為零。另拒收 307 個位置，其中 269 個表頭或單位不明、37 個多重分類、1 個重複表頭。
+- [核對結果](../tests/evaluation/table_metrics.json)中有 278 列在 pypdf 文字層唯一且連續出現。這只核對文字順序。68 列非彙總明細同時通過含量驗算和文字核對。再要求單一專案線索且未觸發分類或比較表警示，剩 48 列，集中於 Yangibana 38 列和 Browns Range 10 列，並非 48 筆獨立估計。另有 4 列 MREO 佔比，沒有可直接對應的 MREO 品位。未推算缺值。
+- [逐專案](../tests/evaluation/table_projects.csv)有 6 案出現主候選，30 列不能唯一對應。另列 159 筆補充線索，含 63 筆合併氧化物、57 筆其他表格、24 筆分欄、2 筆期間、13 筆敘述。只排除主候選已占的物理行。新增線索涵蓋 Splinter Rock 與 Mangaroon，不納入主讀取器的準確率。
+- [既有任務回歸](../tests/evaluation/table_regression.json)用先前 10 個目標的文件、頁、行範圍與整組欄位指紋檢查候選涵蓋。3 個目標在主候選中，另 6 個在補充線索中。只有 6 個目標同時有相符的單一專案線索。Mangaroon 的多組含量與單位衝突保留。此處僅問候選中有沒有原值，未以答案挑選輸出。
+- 新帳本出現 487 個不同警示鍵。其中 38 個為 PROJECT_UNRESOLVED，分別來自 30 個主候選位置和 8 個補充位置。相同位置可有多種異常，不能據此推算失敗列數。來源、原值、單位、表頭及異常紀錄均留在本機。正式 GeoPackage 前後 SHA-256 相同。
+
+[本機模型讀值比對](../tests/evaluation/table_readback.json)對出現主候選的 32 份文件各取第一列非彙總明細，包含 2 列驗算衝突。兩種 Qwen2.5 Instruct Q4_K_M 模型各讀 32 次相同的原始表頭與整列，用同一組來源數字限制輸出，不提供已選欄值。1.5B 的噸位 16 筆、TREO 23 筆、兩欄 15 筆與讀取器一致。7B 分別為 25、23、21 筆。三方同時一致 11 筆。這是已定位資料的讀值一致性，共用同一版面，無法獨立證明表頭、單位或專案歸屬正確。未以模型更改原值或驗收結果。
+
+### P5.4　固定讀取器後的跨專案評測
+
+先在 GitHub 固定[讀取器與相依規則](https://github.com/lleeoo0611-stack/AU_REE/commit/ba949ae4be2759256a2546bec09f0dc6a8b78e91)，再按發行人、文件類型與資源量詞彙選取[7 份測試文件](../tests/evaluation/table_transfer_set.json)，合計 1,000 頁。比對試點、原黃金集、回歸集、前次留出與文件索引的專案識別碼、名稱及已知別名、發行人、檔案 SHA-256。單一標註者先核讀原表，逐列檢查來源與數字順序，先封存答案再跑預測。沒有第二位標註者，亦沒有做母體隨機抽樣。
+
+- JORC 子集含巴西 Ema、Rocha da Rocha、Colossus 和安哥拉 Longonjo。另列巴西 Tiros 的 NI 43-101 報告。澳洲維州 Goschen 與南非 Phalaborwa 為負對照，未找到同時符合欄位和分類的表列。此組沒有 WA／SA 的新正樣本，不能推估兩州整體表現。
+- 只測完整文件的主讀取器，不提供公司、目標分類、頁碼、行號或答案，也不使用補充線索。納入明示分類、合併分類、小計、總計及換行的礦產資源量，要求同一筆同時有明確的礦石噸位和完整 TREO 品位。排除純敘述、儲量、勘探目標、同業對照、邊界品位敏感度表及只有含量或混合基準的列。不同位置的重刊各自計分。
+- 以專案對應文件、頁、行、分類、欄位、原數字與精度、原單位、標準化值和目標單位計分。錯值同時計一次 FP 和 FN，重複提案只配對一次。以 PDF 內容和位置綁定每格指紋。缺乏正樣本的文件不計入專案平均，誤報仍計入整體。
+
+|[實測結果](../tests/evaluation/table_transfer_metrics.json)|完整命中列|TP|FP|FN|Precision|Recall|F1|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|4 份 JORC|35／137|70|14|204|83.33%|25.55%|39.11%|
+|1 份 NI 43-101|16／24|32|2|16|94.12%|66.67%|78.05%|
+|2 份負對照|0／0|0|0|0|無分母|無分母|無分母|
+|全部|51／161|102|16|220|86.44%|31.68%|46.36%|
+
+有候選的參考頁 7／13。噸位與 TREO 各為 51 TP、8 FP、110 FN。正樣本專案平均 F1 為 38.23%。依序移除一份報告再算整體 F1 的範圍為 39.11%～58.97%，不涉及重新訓練。Rocha da Rocha 單案佔 107／161 列。Longonjo 與 Colossus 的並排正文和合併分類完全漏抽。8 筆多餘提案中 4 筆為同業比較，4 筆將 Total 與明細分類混淆。
+
+本次未達 KPI-02～04 的 95% 目標，亦不能推論 KPI-05 全域零換算錯誤。後加的分類與比較表警示只用於試點的風險隔離，未回改留出分數。此測試集下次僅可作為回歸資料。下一次獨立驗收應另備未參與開發的澳洲專案，涵蓋跨欄表頭、跨頁續表、同業比較及不同計量基準。
+
+### 研究重播條件
+
+1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。
+2. 年度搜尋快取使用 `<公司代碼><年份>.html`。本機發布事件的 metadata 快取則按 release_sources.csv 的 index_sha256 與 metadata_sha256，分別命名為 `<SHA-256>.html`。保留原始內容，不下載同名新檔代替歷史快照。留出原件使用 `<SHA-256>.pdf`。
+3. 下面命令各使用新的輸出路徑。只有最後兩次數值核對需要本機 llama-cpp-python 0.3.38、已核實權重及明確的 `--live`。網路只用於取得公開資料，不將原件送至外部模型。預設 pytest 不執行這些命令。
+
+```bash
+export PYTHONPATH=src:tests
+python tests/evaluation/vertify_document_coverage.py "$D/replay" "$D/second" "$D/index"
+python tests/evaluation/vertify_release_sources.py --directory "$D/ledger/raw/pdf" \
+  --rights "$D/rights.json" --catalog "$D/catalog.json" --cache "$D/metadata"
+python tests/evaluation/vertify_table_transfer.py --pilot-rows "$D/tables/resource_rows.json" \
+  --local-rights-confirmed --output "$D/regression.json"
+python tests/evaluation/vertify_table_transfer.py --directory "$D/independent" \
+  --local-rights-confirmed --output "$D/transfer.json"
+python tests/evaluation/vertify_table_readback.py --directory "$D/ledger/raw/pdf" \
+  --rights "$D/rights.json" --models data/research/models --live --output "$D/small.json"
+python tests/evaluation/vertify_table_readback.py --directory "$D/ledger/raw/pdf" \
+  --rights "$D/rights.json" --models data/research/models --live --large --output "$D/large.json"
+```
 
 ## 正式發布整合與跨專案驗證（2026-12-17）
 

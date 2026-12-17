@@ -1,0 +1,59 @@
+{
+  "additional": {
+    "COMBINED_OXIDE": 63,
+    "OTHER_LAYOUT": 57,
+    "PANEL": 24,
+    "PERIOD": 2,
+    "PROSE": 13
+  },
+  "as_of": "2026-12-17",
+  "context_flags": {
+    "AMBIGUOUS_CATEGORY": 2,
+    "COMPARISON_SCOPE": 16
+  },
+  "corroborated": 278,
+  "corroborated_mass_details": 68,
+  "corroborated_mass_project_leads": 48,
+  "coverage_sha256": "68a929068d6cf8e99cbf78b62620c51292abba898bce0527c889db2928434edb",
+  "documents": 154,
+  "events": 154,
+  "fields": {
+    "contained_treo": 171,
+    "dy2o3": 12,
+    "mreo_share_pct": 4,
+    "nd2o3": 12,
+    "ndpr": 23,
+    "pr6o11": 4,
+    "tb4o7": 12,
+    "tonnage": 337,
+    "treo": 337,
+    "treo_no_ce": 4
+  },
+  "files": {
+    "resource_rows.json": "b817047976d6eebbfc27feb584b78c2956a955d8545b1c8c3230c145d926d2e1",
+    "table_documents.csv": "954964bb65387e12b60c3c57f992ea1d0c1b921de9a8109223e9a460f2e074ea",
+    "table_projects.csv": "dd1d87355ea11ac9081e2ff053d410e00d1ec4020abf01eec465d75da90f3395"
+  },
+  "issues": {
+    "MASS_BALANCE_ERROR": 38,
+    "ZERO_TONNAGE": 9
+  },
+  "published": 0,
+  "rejected": {
+    "DUPLICATE_HEADER": 1,
+    "HEADER_OR_UNIT_UNRESOLVED": 269,
+    "MULTIPLE_LABELS": 37
+  },
+  "skipped": {
+    "OBSERVED_ONLY": 3,
+    "SOURCE_RESTRICTED": 12
+  },
+  "status": {
+    "CONFLICT": 47,
+    "LITERAL_ONLY": 164,
+    "MASS_PASS": 126
+  },
+  "use": "RESEARCH_ONLY",
+  "with_rows": 32,
+  "without_unique_project": 30
+}

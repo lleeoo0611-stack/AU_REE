@@ -1,7 +1,7 @@
 """Strict multiset scoring. A mismatched value consumes no reference occurrence."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -20,7 +20,9 @@ class Fact:
     unit: str
 
 
-def score(expected: Sequence[Fact], predicted: Sequence[Fact]) -> dict[str, int | float | None]:
+def score(
+    expected: Sequence[Hashable], predicted: Sequence[Hashable]
+) -> dict[str, int | float | None]:
     tp = (Counter(expected) & Counter(predicted)).total()
     fp = len(predicted) - tp
     fn = len(expected) - tp
