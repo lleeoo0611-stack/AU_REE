@@ -2,12 +2,11 @@
 
 import re
 from decimal import Decimal
-from typing import Annotated, TypeVar
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import AfterValidator, BeforeValidator, Field, PlainSerializer, WithJsonSchema
 
-T = TypeVar("T")
 NUMBER = r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?"
 
 
@@ -19,7 +18,7 @@ def _read_decimal(value: object) -> Decimal:
     raise ValueError("expected a finite Decimal or fixed-point string")
 
 
-def _unique(values: list[T]) -> list[T]:
+def _unique[T](values: list[T]) -> list[T]:
     if len(set(values)) != len(values):
         raise ValueError("duplicate list entries")
     return values

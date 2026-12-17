@@ -12,11 +12,13 @@
 
 [最新分組評測](tests/evaluation/grouped_metrics.json)的六份新文件只有一份含正例。首次獨立測試漏掉 3／3 列。修正多層原礦品位後，[事後回歸](tests/evaluation/grouped_regression.json)命中 3／3 列。尚無足夠獨立樣本估計全澳準確率。
 
-[跨州缺口表](tests/evaluation/cross_state_gaps.csv)列出 59 個候選項目，含 50 個專案。其中 37 個專案有文件關聯，29 個有可計算距離的空間觀測。文件、幾何與資源量驗證分開統計。詳見[判讀與限制](docs/validation.md)。
+[讀取器實測](docs/validation.md#讀取器實測)用 19 份曾用於開發的報告重播 185 列。純文字完整命中 46 列，加入 Docling 後命中 185 列，再加入 PaddleOCR 沒有增加命中。當中 93 列取得 B 級，另外 92 列為 C 級。這批資料用於比較讀取方式，仍需獨立掃描件驗證 OCR 的效益。
+
+[跨州缺口表](tests/evaluation/cross_state_gaps.csv)列出 59 個候選項目，含 50 個專案。其中 37 個專案有文件關聯，29 個有可計算距離的空間觀測。[逐列評測](docs/validation.md#全澳文件的專案涵蓋率)在 39 個可研究專案中找到 4 個具 A 或 B 級明細的專案，只有 10 份文件納入版面快取。文件、幾何與資源量驗證分開統計。詳見[判讀與限制](docs/validation.md)。
 
 ## 快速開始
 
-使用 Python 3.11 或 3.12、uv 及支援檔案鎖與硬連結的 POSIX 環境。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
+使用 Python 3.12.x、uv 及支援檔案鎖與硬連結的 POSIX 環境。原本使用 3.11 的環境請以 3.12 重新同步。第一次安裝需可取得已鎖定的依賴，後續測試與重播均可離線執行。
 
 ```bash
 uv sync --locked --python 3.12
