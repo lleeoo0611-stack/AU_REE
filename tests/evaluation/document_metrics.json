@@ -2,39 +2,39 @@
   "use": "RESEARCH_ONLY",
   "as_of": "2026-12-17",
   "parser": "pdftotext",
-  "limit": 160,
-  "depth": 1,
+  "limit": 220,
+  "depth": 2,
   "inputs": {
-    "catalog": "f98ac2b5781a18632c5887df6e445454355be1a4462f4345c7741adda5fed9ae",
+    "catalog": "67d38807e5027b251110a6074299fc5328655980fdb4bb83c06d822372e3307b",
     "evidence": "316230b56e81947b21b20b90f34f3b036ddd463ffe72b1a3d5d2504042a6ed0b",
     "gis": "7457be6ea4247acf811cd027fa0eb14826d6004ba78d6bf7338ca8903721a317",
-    "grants": "78d9967940944fec5e8ce37e1637ca86be073d9ed41b9ffa5da50dc97d3bd63e",
+    "grants": "f9144b35a112e9a5cafdf21fca63be975ab453bed81301149b8c3b4bf3218b79",
     "metrics": "e441c02060169ed5603a0bc7bc2a2ac121b42ad28d8bce669429b09053b6e354",
     "roster": "4d8266bc20206ed7fb6e3b61a1e9d1920dcbbe581ec39c4678c2a9d47c0018d2"
   },
   "summary": {
-    "available_candidates": 37,
+    "available_candidates": 41,
     "citations": {
-      "DATE_CANDIDATE": 88,
-      "TITLE_CANDIDATE": 41,
-      "UNRESOLVED": 899
+      "DATE_CANDIDATE": 98,
+      "TITLE_CANDIDATE": 44,
+      "UNRESOLVED": 982
     },
     "event_status": {
-      "OBSERVED_ONLY": 19,
-      "REGISTERED": 109,
-      "SOURCE_RESTRICTED": 13
+      "OBSERVED_ONLY": 3,
+      "REGISTERED": 154,
+      "SOURCE_RESTRICTED": 12
     },
-    "followed_events": 19,
-    "pages": 5214,
-    "project_pdfs": 126,
-    "registered_pdfs": 109,
-    "searchable_pdfs": 128,
-    "unique_pdfs": 128,
-    "unresolved_issuer_days": 495
+    "followed_events": 21,
+    "pages": 6324,
+    "project_pdfs": 155,
+    "registered_pdfs": 154,
+    "searchable_pdfs": 157,
+    "unique_pdfs": 157,
+    "unresolved_issuer_days": 535
   },
   "fields": {
-    "INSUFFICIENT_EVIDENCE": 181,
-    "SEARCH_HIT": 151,
+    "INSUFFICIENT_EVIDENCE": 170,
+    "SEARCH_HIT": 162,
     "OBSERVATION_ONLY": 68,
     "LITERAL_ONLY": 13,
     "MASS_PASS": 6,
@@ -43,9 +43,9 @@
     "BASIS_CONFLICT": 3
   },
   "files": {
-    "citation_candidates.csv": "7ff4e9a436a4da47faceae2e39a16edb4314eca7db250be5a276358d910cfccf",
-    "coverage.csv": "b00acc5c12a8c5354b04020ad27fb64a5dc64f3e3bae71b28ab20073f4a23e99",
-    "document_sources.csv": "5106a363183d9058ce80363c57a92718c8af634e44a515aad798870570fc67ef",
-    "reference_search.csv": "8400cc97de0077ac8cd4428f437e942a91ca1427886e21ab59eb972fffc3fad5"
+    "citation_candidates.csv": "1e8a03cf5ab2797195724636f946afd3b7c8abcec67b73d3b76969be2c906b9b",
+    "coverage.csv": "6d62847fdac54db22f40e5944958b254001746cf2e24bc816f14775ba83d9ce1",
+    "document_sources.csv": "005fcfb3df25fbc6f41a7b6b53f96bd268b21b6be2fb9c3ce5821d6f857a7cdd",
+    "reference_search.csv": "e84616a9301aff1bf2dc609f992a403e4a9253669e8473f8247a5a5688c6b6f3"
   }
 }
