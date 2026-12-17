@@ -2,7 +2,7 @@
 
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 from typing import Literal
 
@@ -91,6 +91,49 @@ def _measure(
     except ValueError:
         issues.append("UNIT_ERROR_" + quantity.upper())
         return None
+
+
+def _grade_note_resolved(ctx: Context) -> bool:
+    if not any(c.source == "MARKED_GRADE" for c in ctx.evidence):
+        return True
+    notes = [c.text for c in ctx.evidence if c.source == "GRADE_NOTE"]
+    if len(notes) != 1:
+        return False
+    note = notes[0]
+    return bool(
+        re.search(r"\bTREO\b", note, re.I)
+        and re.search(r"\b(?:CeO2|total rare earth oxides?)\b", note, re.I)
+        and not re.search(
+            r"\b(?:excl\w*|without|minus|recover\w*|leach\w*|contained|HM|concentrate)\b"
+            r"|[-−]\s*Ce|\+\s*Y(?:2O3)?\b",
+            note,
+            re.I,
+        )
+    )
+
+
+def _ocr_matches_grid(ctx: Context, label: str) -> bool:
+    """OCR can split a literal grid label into words. Never infer a new class."""
+    classes = [c for c in ctx.evidence if c.source == "CLASS_CELL"]
+    if len(classes) != 1 or ctx.row_type not in {"DETAIL", "COMBINED_CATEGORY"}:
+        return False
+    cell = classes[0]
+    printed = " ".join(label.replace(" | ", " ").casefold().split())
+    literal = " ".join(cell.text.casefold().split())
+    if printed == literal:
+        return True
+    return (
+        ctx.aggregate
+        and printed == "total " + literal
+        and any(
+            c.source == "SCOPE"
+            and c.text.strip().casefold() == "total"
+            and c.col is not None
+            and cell.col is not None
+            and c.col < cell.col
+            for c in ctx.evidence
+        )
+    )
 
 
 def _preferred(c: Candidate) -> Witness:
@@ -189,6 +232,8 @@ def interpret(
             problems.append(ctx.kind)
         if ctx.category is None:
             problems.append("UNRESOLVED_CATEGORY")
+        if not _grade_note_resolved(ctx):
+            problems.append("UNRESOLVED_GRADE_NOTE")
         mass: set[str] = set()
         grade: set[str] = set()
         for v in c.evidence:
@@ -215,11 +260,15 @@ def interpret(
                 continue
             other = v.label.upper()
             if other and other not in (ctx.category, ctx.row_type):
+                if v.engine == "OCR" and t is not None and _ocr_matches_grid(ctx, v.label):
+                    continue
                 if other == "TOTAL" and ctx.aggregate and t is not None:
                     # A Total domain preceding a distinct class cell is not the class.
                     continue
                 problems.append("CLASS_CONFLICT")
         ore = _measure(units, "ore_mass", c.tonnage, mass, problems)
+        if ore and re.fullmatch(r"million\s+tonnes", w.ore.header.strip(), re.I):
+            ore = replace(ore, raw_unit=w.ore.header.strip())
         treo = _measure(units, "mass_grade", c.treo, grade, problems)
         if ctx.kind not in (
             "UNKNOWN",

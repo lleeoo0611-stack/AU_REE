@@ -44,10 +44,13 @@ def _overlap(a: Box | None, b: Box | None) -> bool:
     )
 
 
-def _anchors(text: str, rows: list[Witness], issues: list[Issue]) -> list[Witness]:
+def _anchors(
+    text: str, rows: list[Witness], issues: list[Issue], tables: dict[str, Table]
+) -> list[Witness]:
     """Link literal pairs to physical lines. Preserve repetitions in reading order."""
     pattern = re.compile(rf"(?<![\w.,]){NUMBER}(?![\w.,])")
-    lines = [pattern.findall(line) for line in text.splitlines()]
+    raw_lines = text.splitlines()
+    lines = [pattern.findall(line) for line in raw_lines]
     groups: dict[tuple[str, str, str], list[int]] = defaultdict(list)
     for i, r in enumerate(rows):
         if r.line is None:
@@ -69,6 +72,30 @@ def _anchors(text: str, rows: list[Witness], issues: list[Issue]) -> list[Witnes
             for n, nums in enumerate(lines, 1)
             if ore in nums and grade in nums and (ore != grade or nums.count(ore) > 1)
         ]
+        if len(indexes) == 1 and len(hits) > 1:
+            w = rows[indexes[0]]
+            if w.engine == "DOCLING":
+                # A pair may be repeated in prose. Require the complete ordered
+                # numeric row, with at least one further independent cell.
+                cells = [
+                    c.text
+                    for c in sorted(tables[w.ref].cells, key=lambda cell: cell.col)
+                    if c.row == w.row and c.end_col == c.col + 1 and c.end_row == c.row + 1
+                ]
+                if sum(bool(re.fullmatch(rf"\s*{NUMBER}\s*%?\s*", cell)) for cell in cells) >= 3:
+                    # A vertically centred leading domain may be on another
+                    # physical line. Retain every number and all printed labels.
+                    line = " ".join(cells)
+                    tokens = line.split()
+                    numbers = pattern.findall(line)
+                    exact = [
+                        n
+                        for n in hits
+                        if lines[n - 1] == numbers
+                        and (parts := raw_lines[n - 1].split()) == tokens[-len(parts) :]
+                    ]
+                    if len(exact) == 1:
+                        hits = exact
         if hits and len(hits) == len(indexes):
             for idx, n in zip(indexes, hits, strict=True):
                 rows[idx] = replace(rows[idx], line=n)
@@ -117,7 +144,9 @@ def _unit_conflict(group: list[Witness]) -> bool:
     return False
 
 
-def _merge(text: str, rows: list[Witness], issues: list[Issue]) -> list[Candidate]:
+def _merge(
+    text: str, rows: list[Witness], issues: list[Issue], tables: dict[str, Table]
+) -> list[Candidate]:
     # Duplicate detections in two overlapping regions must not consume a second
     # native line. Distinct lines with equal amounts remain separate observations.
     unique: list[Witness] = []
@@ -133,7 +162,7 @@ def _merge(text: str, rows: list[Witness], issues: list[Issue]) -> list[Candidat
                 continue
             seen[key] = len(unique)
         unique.append(row)
-    rows = _anchors(text, unique, issues)
+    rows = _anchors(text, unique, issues, tables)
     groups: list[list[Witness]] = []
     for index, row in enumerate(rows):
         matches = [
@@ -231,6 +260,7 @@ def recover(
     candidates = []
     for n, items in sorted(rows.items()):
         if items:
-            candidates.extend(_merge(pages[n - 1], items, issues))
+            regions = {t.ref: t for t in tables if t.page == n}
+            candidates.extend(_merge(pages[n - 1], items, issues, regions))
     verified = _verify_spans(pages, layouts, ocr, candidates)
     return Recovery(digest, tuple(tables), tuple(candidates), tuple(issues), verified)

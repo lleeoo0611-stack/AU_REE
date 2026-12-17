@@ -24,6 +24,7 @@ from validation.units import UnitNormalizer
 
 MANIFEST = PRIOR.with_name("australian_transfer_set.json")
 REPORT = PRIOR.with_name("australian_transfer_metrics.json")
+GENERALIZATION = PRIOR.with_name("generalization_set.json")
 DEPENDENCIES = (
     BASE
     | {"config/extraction_assets.json", "src/domain/headers.py", "src/validation/checks.py"}
@@ -74,11 +75,43 @@ def check(manifest):
 
 def score_trial(manifest, predictions):
     cases = check(manifest)
+    return _score(manifest, predictions, cases, ("initial", "supplement", "pooled"))
+
+
+def panels(frozen):
+    """Bind both development sets by hash and isolate the new projects jointly."""
+    archives = {"legacy": PRIOR, "regression": MANIFEST}
+    if frozen["archives"] != {
+        p.name: sha256(p.read_bytes()).hexdigest() for p in archives.values()
+    }:
+        raise ValueError("Changed regression archive")
+    if (
+        frozen["use"] != "RESEARCH_ONLY"
+        or {p["jurisdiction"] for p in frozen["projects"]} != {"AU-WA", "AU-SA"}
+        or any(p["cohort"] not in {"JORC", "CONTROL"} for p in frozen["projects"])
+    ):
+        raise ValueError("Invalid fresh projects")
+    projects = [
+        dict(p, panel=panel)
+        for panel, path in archives.items()
+        for p in read_json(path)["projects"]
+    ]
+    projects.extend(dict(p, panel="fresh") for p in frozen["projects"])
+    combined = dict(frozen, projects=projects)
+    validate_set(combined)
+    return combined
+
+
+def score_panels(manifest, predictions):
+    return _score(manifest, predictions, validate_set(manifest), ("legacy", "regression", "fresh"))
+
+
+def _score(manifest, predictions, cases, groups):
     items = {p["document_sha256"]: p for p in manifest["projects"]}
     if predictions.keys() != items.keys():
         raise ValueError("Incomplete trial")
     scores = {}
-    for panel in ("initial", "supplement", "pooled"):
+    for panel in groups:
         group = [
             c for c in cases if panel == "pooled" or items[c.document_sha256]["panel"] == panel
         ]
@@ -92,9 +125,14 @@ def score_trial(manifest, predictions):
 
 
 def replay(args):
-    manifest = read_json(MANIFEST)
-    check_reader(manifest)
-    check(manifest)
+    path = GENERALIZATION if args.generalization else MANIFEST
+    frozen = read_json(path)
+    check_reader(frozen)
+    if args.generalization:
+        manifest = panels(frozen)
+    else:
+        manifest = frozen
+        check(manifest)
     rights = Rights(
         license_status="RESTRICTED",
         acquire=args.local_rights_confirmed,
@@ -164,23 +202,37 @@ def replay(args):
             documents[case["issuer"]]["reference_positions_seen"] = sum(
                 (p, n) in positions for p, n, *_ in case["reference"]
             )
-        scores = score_trial(manifest, predictions)
+        scores = (
+            score_panels(manifest, predictions)
+            if args.generalization
+            else score_trial(manifest, predictions)
+        )
         save(
             args.output,
             dict(
                 use="RESEARCH_ONLY",
                 published=0,
-                manifest_sha256=sha256(MANIFEST.read_bytes()).hexdigest(),
+                manifest_sha256=sha256(path.read_bytes()).hexdigest(),
                 documents=documents,
                 predictions=predictions,
                 scores=scores,
             ),
         )
-        print(json.dumps(scores["pooled"], allow_nan=False))
+        summary = (
+            {k: v["overall"] for k, v in scores.items()}
+            if args.generalization
+            else scores["pooled"]
+        )
+        print(json.dumps(summary, allow_nan=False))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--generalization",
+        action="store_true",
+        help="Replay disjoint legacy, regression and fresh panels with the new reader",
+    )
     parser.add_argument("--mode", choices=["live"], required=True)
     parser.add_argument("--local-rights-confirmed", action="store_true", required=True)
     for name in ("directory", "cache", "assets", "output"):

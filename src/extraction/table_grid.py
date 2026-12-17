@@ -9,7 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Literal
 
-from domain.headers import header_field
+from domain.headers import header_field, source_units
 
 from .ocr_router import Word
 from .resource_tables import TableRow
@@ -23,6 +23,13 @@ _INLINE = re.compile(
     re.I,
 )
 _CLASS = re.compile(r"\b(?:measured|inferred|indicated|total|M\s*\+\s*I)\b", re.I)
+CLASS_HEADER = re.compile(r"\b(?:class(?:ification)?|category|categories|confidence)\b", re.I)
+GRADE_MARK = re.compile(r"(?<=\bTREO)\s*([*†‡]+)(?=\s|$|\()", re.I)
+SECTION_TITLE = re.compile(
+    r"(?:measured(?:\s*(?:and|&|\+)\s*indicated)?|indicated|inferred|m\s*\+\s*i)"
+    r"(?:\s+(?:mineral\s+)?resources?)?",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -108,9 +115,27 @@ def inline(page: int, text: str) -> list[Witness]:
     return found
 
 
+def section_cell(t: Table, row: int) -> Cell | None:
+    """Only a single, whole-width, one-row heading can label the next row."""
+    cells = [c for c in t.cells if c.row <= row < c.end_row and c.text.strip()]
+    if len(cells) == 1:
+        c = cells[0]
+        if (
+            not c.header
+            and c.col == 0
+            and c.end_col == len(t.headers)
+            and c.row == row
+            and c.end_row == row + 1
+            and SECTION_TITLE.fullmatch(c.text.strip())
+        ):
+            return c
+    return None
+
+
 def _role(header: str) -> str | None:
     # Only strip display adornments on a working copy. Never strip Ce, Y or a ratio.
-    text = re.sub(r"\bgrade\b", "", header, flags=re.I)
+    text = re.sub(r"\bgrades?\b", "", header, flags=re.I)
+    text = re.sub(r"^ore\s*\|\s*(?=tonnes?\b|tonnage\b)", "", text, flags=re.I)
     text = re.sub(r"\btonnes?\s*\(million\)", "Tonnes Mt", text, flags=re.I)
     return header_field(text, "TREO")
 
@@ -126,7 +151,27 @@ def _roles(headers: tuple[str, ...]) -> list[str | None]:
         and re.search(r"\b(?:figure|table|resources?|MRE)\b", paths[0][0], re.I)
     ):
         paths = [h[1:] for h in paths]
-    return [_role(" | ".join(path)) for path in paths]
+    leaves = [" | ".join(path) for path in paths]
+    roles = [_role(GRADE_MARK.sub("", h)) for h in leaves]
+    # A bare mass scale is usable only in a uniquely typed grid. Never infer
+    # ore mass from a contained-metal column or choose between competing masses.
+    bare = [
+        i for i, h in enumerate(leaves) if re.fullmatch(r"(?:Mt|kt|t|\((?:Mt|kt|t)\))", h.strip())
+    ]
+    if bare:
+        if (
+            len(bare) == 1
+            and roles.count("treo_ppm") == 1
+            and "tonnage_mt" not in roles
+            and sum(bool(CLASS_HEADER.fullmatch(path[-1].strip())) for path in paths) == 1
+            and not any(
+                source_units(h) & {"Mt", "kt", "t"} for i, h in enumerate(leaves) if i not in bare
+            )
+        ):
+            roles[bare[0]] = "tonnage_mt"
+        else:
+            roles = [None if role == "tonnage_mt" else role for role in roles]
+    return roles
 
 
 def _cell_token(c: Cell, h: str) -> Token | None:
@@ -177,7 +222,7 @@ def grid_rows(table: Table, issues: list[Issue]) -> list[Witness]:
                     found.append(Witness("DOCLING", table.page, table.ref, idx, *pair, labels))
         if "treo_ppm" not in roles or "tonnage_mt" not in roles:
             continue
-        if not any(c.text.strip() for c in items):
+        if not any(c.text.strip() for c in items) or (len(items) == 1 and section_cell(table, idx)):
             continue
         pairs = []
         for role in ("tonnage_mt", "treo_ppm"):
