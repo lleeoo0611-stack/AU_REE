@@ -1,0 +1,266 @@
+"""Bound, local evidence trials. Release only counts and document-level hashes."""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from dataclasses import asdict
+from hashlib import sha256
+from pathlib import Path
+
+from contracts.snapshot import config
+from evaluation.vertify_australian_transfer import DEPENDENCIES, GENERALIZATION, ROOT, panels
+from evaluation.vertify_table_semantics import prediction
+from evaluation.vertify_table_transfer import identity, validate_set
+from extraction.disclosures import disclosures
+from extraction.document_layout import LayoutReader
+from extraction.pipeline import approved_pdf, save
+from extraction.resource_tables import locate
+from extraction.table_regions import recover
+from extraction.table_semantics import interpret
+from ingestion.documents import poppler
+from ingestion.intake import read_json
+from ingestion.local_importer import Rights
+from validation.grouped import CohortEntry, check_split, folds, six_layers
+from validation.transfer import Reading, assess
+from validation.units import UnitNormalizer
+
+SET = GENERALIZATION.with_name("grouped_set.json")
+
+
+def frozen_reader():
+    paths = DEPENDENCIES | {
+        "src/domain/basis.py",
+        "src/extraction/disclosures.py",
+        "src/extraction/llm_mapper.py",
+        "src/extraction/source_rows.py",
+        "src/validation/transfer.py",
+        "src/validation/field_scores.py",
+        "src/validation/grouped.py",
+        "tests/evaluation/vertify_table_transfer.py",
+        "tests/evaluation/vertify_australian_transfer.py",
+        "tests/evaluation/vertify_table_semantics.py",
+        "tests/evaluation/vertify_disclosures.py",
+        "uv.lock",
+    }
+    return sha256(
+        json.dumps(
+            {k: sha256((ROOT / k).read_bytes()).hexdigest() for k in sorted(paths)}, sort_keys=True
+        ).encode()
+    ).hexdigest()
+
+
+def groups(items):
+    return [
+        CohortEntry(**identity(p).model_dump(), family=p.get("family", p["project"])) for p in items
+    ]
+
+
+def validate_trial(dataset):
+    past = panels(read_json(GENERALIZATION))
+    if dataset["use"] != "UNSEEN_RESEARCH" or dataset["reader"] != frozen_reader():
+        raise ValueError("Unfrozen trial")
+    new = dataset["projects"]
+    check_split(groups(past["projects"]), groups(new))
+    for p in new:
+        if p["cohort"] not in {"JORC", "CONTROL"} or not p["family"]:
+            raise ValueError("Unknown disclosure scope")
+        validate_set(dict(past, projects=past["projects"] + [p]))
+        if {a[0] for a in p["reference"]} != {a[0] for a in p["table_anchors"]}:
+            raise ValueError("Missing table reference")
+    return folds(groups(new), 3)
+
+
+def _labels(rows, pages, tables, structure):
+    return dict(
+        page=sorted(set(map(str, pages))),
+        table=[f"{p}/{line}" for p, line in tables],
+        structure=[f"{p}/{line}" for p, line in structure],
+        cell=[
+            f"{p}/{line}/{category}/{k}/{value}"
+            for p, line, category, *fields in rows
+            for k, value in enumerate(fields)
+        ],
+        semantic=[f"{p}/{line}/{category}" for p, line, category, *_ in rows],
+    )
+
+
+def measure(case, result, rows, grades):
+    digest = case["document_sha256"]
+    expected = case["reference"]
+    result_score = assess(
+        [identity(case)],
+        [Reading(digest, *r) for r in expected],
+        [Reading(digest, *r) for r in rows],
+    )
+    line_hits = []
+    first = {}
+    for c in result.recovery.candidates:
+        for v in c.evidence:
+            if v.engine == "DOCLING":
+                key = (c.page, v.ref)
+                first[key] = min(first.get(key, float("inf")), c.line or float("inf"))
+                line_hits.append((c.page, c.line))
+    refs = _labels(
+        expected, [r[0] for r in expected], case.get("table_anchors", []), [r[:2] for r in expected]
+    )
+    labels = _labels(rows, result.pages, [(p, n) for (p, _), n in first.items()], line_hits)
+    if "table_anchors" not in case:
+        for entry in (refs, labels):
+            entry.pop("table")
+    metrics = six_layers(refs, labels)
+    if metrics["cell"] != result_score["overall"]:
+        raise ValueError("Inconsistent field count")
+    return dict(
+        pages=case["pages"],
+        layout=len(result.pages),
+        ocr=sum(bool(v.ocr_reasons) for v in result.pages.values()),
+        candidates=len(result.recovery.candidates),
+        exact=result_score["rows_exact"],
+        rows=len(rows),
+        reference=len(expected),
+        layers=metrics,
+        levels=dict(Counter(g.level for g in grades)),
+        grid=dict(Counter(g.grid_status for g in grades)),
+        contained=dict(Counter(g.mass_status for g in grades)),
+        reported_rows=sum(bool(g.reports) for g in grades),
+    )
+
+
+def pool(items):
+    scores = {}
+    for layer in next(iter(items))["layers"]:
+        values = [d["layers"][layer] for d in items]
+        if any(v is None for v in values):
+            scores[layer] = None
+            continue
+        tp, fp, fn = [sum(v[k] for v in values) for k in ("tp", "fp", "fn")]
+        scores[layer] = dict(
+            tp=tp,
+            fp=fp,
+            fn=fn,
+            precision=tp / (tp + fp) if tp + fp else None,
+            recall=tp / (tp + fn) if tp + fn else None,
+            f1=2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None,
+        )
+    return dict(
+        layers=scores,
+        **{
+            k: sum(d[k] for d in items)
+            for k in (
+                "pages",
+                "layout",
+                "ocr",
+                "candidates",
+                "exact",
+                "rows",
+                "reference",
+                "reported_rows",
+            )
+        },
+        **{
+            k: dict(sum((Counter(d[k]) for d in items), Counter()))
+            for k in ("levels", "grid", "contained")
+        },
+    )
+
+
+def execute(args):
+    source = GENERALIZATION if args.regression else SET
+    dataset = read_json(source)
+    if args.regression:
+        cases = panels(dataset)["projects"]
+        allocation = folds(groups(cases), 3)
+    else:
+        allocation = validate_trial(dataset)
+        cases = dataset["projects"]
+    reader = LayoutReader(args.cache, args.assets)
+    units = UnitNormalizer(config().domain)
+    rights = Rights(
+        license_status="RESTRICTED",
+        acquire=args.local_rights_confirmed,
+        retain=args.local_rights_confirmed,
+        basis="Local validation only",
+    )
+    documents = {}
+    for case in cases:
+        digest = case["document_sha256"]
+        data = approved_pdf(args.directory, digest, rights, digest)
+        pages = poppler(data)
+        if (
+            len(pages) != case["pages"]
+            or sha256("\f".join(pages).encode()).hexdigest() != case["layout_sha256"]
+        ):
+            raise ValueError("Source pages changed")
+        native = locate(pages, units).rows
+        result = reader.analyze(data, digest, pages, native, stage=args.stage)
+        if args.stage != "all":
+            continue
+        words = reader.candidate_words(result)
+        decisions = interpret(result.recovery, pages, units, ocr=words, native=native)
+        checks = disclosures(result.recovery, decisions, units, native)
+        selected = [g for g, d in zip(checks, decisions, strict=True) if d.status == "READING"]
+        rows = prediction(data, digest, decisions)
+        doc = measure(case, result, rows, selected)
+        if args.diagnostics:
+            args.diagnostics.mkdir(parents=True, exist_ok=True)
+            save(
+                args.diagnostics / (digest + ".json"),
+                json.loads(json.dumps([asdict(d) for d in checks], default=str)),
+            )
+        # Ablate only inputs. Keep identical ground truth and count abstentions.
+        layouts = {k: v for k in result.pages if (v := reader.cache.page(digest, k).page)}
+        options = {
+            "text": recover(digest, pages, native, {}, {}, {}),
+            "layout": recover(digest, pages, native, layouts, {}, {}),
+            "hybrid": result.recovery,
+        }
+        engines = {}
+        for name, inventory in options.items():
+            pred = (
+                rows
+                if name == "hybrid"
+                else prediction(data, digest, interpret(inventory, pages, units, native=native))
+            )
+            engines[name] = assess(
+                [identity(case)],
+                [Reading(digest, *r) for r in case["reference"]],
+                [Reading(digest, *r) for r in pred],
+            )["overall"]
+        documents[digest] = dict(
+            doc, fold=allocation[digest], issuer=case["issuer"], engines=engines
+        )
+    if args.stage == "all":
+        report = summarize(documents)
+        report.update(
+            reader=frozen_reader(),
+            published=0,
+            use="DEVELOPMENT" if args.regression else "UNSEEN_RESEARCH",
+            manifest_sha256=sha256(source.read_bytes()).hexdigest(),
+        )
+        save(args.output, report)
+        print(json.dumps(report["pooled"]))
+
+
+def summarize(documents):
+    by_fold = defaultdict(list)
+    for d in documents.values():
+        by_fold[str(d["fold"])].append(d)
+    return dict(
+        documents=documents,
+        pooled=pool(list(documents.values())),
+        groups={key: pool(items) for key, items in sorted(by_fold.items())},
+    )
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mode", choices=["live"], required=True)
+    p.add_argument("--local-rights-confirmed", action="store_true", required=True)
+    p.add_argument("--regression", action="store_true")
+    p.add_argument("--stage", choices=["layout", "ocr", "all"], default="all")
+    for name in ("directory", "cache", "output", "assets", "diagnostics"):
+        p.add_argument("--" + name, type=Path, required=name in ("directory", "cache"))
+    a = p.parse_args()
+    if a.stage == "all" and (not a.output or a.output.exists()):
+        p.error("Supply a new output path")
+    execute(a)

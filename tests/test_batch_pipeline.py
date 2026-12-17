@@ -29,6 +29,8 @@ def document(
     other=None,
     omitted="",
     spaced=False,
+    omit_contained=False,
+    section=False,
 ):
     company, project, deposit = s.companies[n], s.projects[n], s.deposits[n]
     title = f"{company.company_name} {project.project_name} {deposit.deposit_name} Mineral Resource 2025-03-01"
@@ -50,6 +52,11 @@ def document(
     gap = "      " if spaced else " "
     header = gap.join(["Category", tonnes[0], "TREO (%)", "Contained TREO (kt)"])
     row = gap.join(["Indicated", tonnes[1], "1.2", value])
+    if omit_contained:
+        header = header.removesuffix(gap + "Contained TREO (kt)")
+        row = row.removesuffix(gap + value)
+    if section:
+        row = row.replace("Indicated ", "Indicated) Tj 0 -20 Td (")
     stream.set_data(
         f"BT /F 10 Tf 10 500 Td ({title}) Tj 0 -20 Td ({header}) Tj 0 -20 Td ({row}) Tj {extra} {omitted} ET".encode()
     )
@@ -85,6 +92,17 @@ def document(
         )
         for i, text in enumerate(pair)
     ]
+    if omit_contained:
+        grid = [cell for cell in grid if cell["start_col_offset_idx"] != 3]
+    if section:
+        for cell in grid:
+            if cell["column_header"]:
+                continue
+            if cell["text"] == "Indicated":
+                cell["end_col_offset_idx"] = 4
+            else:
+                cell["start_row_offset_idx"] = 2
+                cell["end_row_offset_idx"] = 3
     if second:
         grid.extend(
             [
@@ -107,7 +125,11 @@ def document(
             dict(
                 self_ref="table1",
                 prov=[dict(page_no=1, bbox=dict(l=0, t=0, r=600, b=120, coord_origin="TOPLEFT"))],
-                data=dict(num_rows=3 if second else 2, num_cols=4, table_cells=grid),
+                data=dict(
+                    num_rows=3 if second or section else 2,
+                    num_cols=3 if omit_contained else 4,
+                    table_cells=grid,
+                ),
             )
         ],
     )
@@ -570,3 +592,74 @@ def test_research_reading_must_agree_with_each_live_job(
     [result] = batch(tmp_path, catalog, [document(tmp_path, catalog, 0)])
     assert result["status"] == "QUARANTINED" and not repo.path.exists()
     assert result["reason"].startswith("SEMANTIC_")
+
+
+def test_one_annual_report_two_estimates_reuses_pdf_but_never_rows(tmp_path, catalog, repo, sdk):
+    other = f"{catalog.companies[1].company_name} {catalog.projects[1].project_name} {catalog.deposits[1].deposit_name} Mineral Resource 2025-03-01"
+    source = document(tmp_path, catalog, 0, other=other)
+    other_source = dict(source, company_id=str(catalog.companies[1].company_id))
+    results = batch(
+        tmp_path, catalog, [source, other_source, source, dict(source, resource_domain_id="B")]
+    )
+    assert [r["status"] for r in results] == [
+        "PUBLISHED",
+        "PUBLISHED",
+        "DUPLICATE",
+        "QUARANTINED",
+    ], results
+    stored = repo.load()
+    assert len(stored.versions) == 2 and len({v.estimate.document_id for v in stored.versions}) == 1
+    assert {e.page_number for e in stored.evidence if e.field_name == "treo_ppm"} == {1, 2}
+    assert len(sdk) == 4 and repo.audit().covered == 2
+    from validation.grouped import six_layers
+
+    expected = [
+        f"{d.deposit_id}/{v['estimate_id']}/INDICATED"
+        for d, v in zip(catalog.deposits[:2], results[:2], strict=True)
+    ]
+    actual = [
+        f"{v.estimate.deposit_id}/{v.estimate.estimate_set_id}/{r.category}"
+        for v in stored.versions
+        for r in v.rows
+    ]
+    level = six_layers({"publication": expected}, {"publication": actual})["publication"]
+    assert (level["tp"], level["fp"], level["fn"]) == (2, 0, 0)
+
+
+def test_misleading_basis_in_pdf_cannot_be_cleared_by_model(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, suffix=" TREO does not include CeO2")
+    result = batch(tmp_path, catalog, [doc])[0]
+    assert result["status"] == "QUARANTINED" and not repo.path.exists()
+
+
+def test_absent_contained_retains_research_without_llm_or_publication(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, omit_contained=True)
+    [one, two] = batch(tmp_path, catalog, [doc, doc])
+    assert one["status"] == "RESEARCH_ONLY" and two["status"] == "DUPLICATE"
+    from pathlib import Path
+
+    [row] = json.loads(Path(one["disclosures"]).read_bytes())["rows"]
+    assert row["level"] == "B" and row["mass_status"] == "NOT_REPORTED"
+    from decimal import Decimal
+
+    assert row["reported_kt"] is None and Decimal(row["derived_kt"]) == 1200
+    assert not repo.path.exists() and not sdk
+
+
+def test_independent_section_label_with_contiguous_original(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, section=True)
+    [result] = batch(tmp_path, catalog, [doc])
+    assert result["status"] == "PUBLISHED", result
+    assert repo.load().versions[0].rows[0].category == "INDICATED"
+
+
+def test_local_disclosure_without_external_processing_rights(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, omit_contained=True, external=False)
+    [result] = batch(tmp_path, catalog, [doc])
+    assert result["status"] == "RESEARCH_ONLY" and not sdk and not repo.path.exists()
+
+
+def test_absent_contained_never_overrides_native_adverse_definition(tmp_path, catalog, repo, sdk):
+    doc = document(tmp_path, catalog, 0, suffix=" TREO does not include CeO2", omit_contained=True)
+    [result] = batch(tmp_path, catalog, [doc])
+    assert result["status"] == "QUARANTINED" and not repo.path.exists() and not sdk

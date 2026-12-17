@@ -7,8 +7,9 @@ from uuid import UUID, uuid5
 
 from pydantic import Field, PositiveInt
 
+from domain.basis import resolve_basis
 from domain.headers import _UNIT as _UNIT
-from domain.headers import header_field as header_field
+from domain.headers import grid_field as header_field
 from domain.headers import source_units
 from ingestion.golden import Digest
 from ingestion.registry import content_id
@@ -19,6 +20,8 @@ from validation.checks import mass_balance
 from validation.units import UnitNormalizer
 
 from .llm_provider import Candidate, FieldName, RawValue, TableKind
+from .table_context import context as table_context
+from .table_grid import column_roles, grid_rows, header_paths
 from .table_parser import Box, Table
 
 
@@ -50,6 +53,13 @@ class SourceCell(StrictModel):
     text: str
     box: Box | None = None
     method: Literal["DOCLING", "OCR"] = "DOCLING"
+    original_header: str | None = None
+    bare_ore: bool = False
+
+    def field(self, basis: str) -> FieldName | None:
+        if self.bare_ore and re.fullmatch(r"(?:Mt|kt|t|\((?:Mt|kt|t)\))", self.header.strip()):
+            return "tonnage_mt"
+        return header_field(self.header, basis)
 
 
 class Record(StrictModel):
@@ -74,7 +84,7 @@ class Record(StrictModel):
             and re.search(r"\b(?:mineral\s+resources?|MRE)\b", page_text, re.I)
             and re.search(r"\bTREO\b", page_text, re.I)
             and {"tonnage_mt", "treo_ppm"}
-            <= {header_field(c.header, self.context.oxide_basis) for c in self.cells}
+            <= {c.field(self.context.oxide_basis) for c in self.cells}
         )
 
     def prompt(self) -> dict[str, object]:
@@ -84,7 +94,7 @@ class Record(StrictModel):
             cells.append(
                 dict(
                     cell.model_dump(mode="json"),
-                    field_hint=header_field(cell.header, self.context.oxide_basis),
+                    field_hint=cell.field(self.context.oxide_basis),
                     unit_hint=next(iter(units)) if len(units) == 1 else None,
                 )
             )
@@ -118,11 +128,20 @@ def _category(label: str) -> str:
     return aliases.get(name, "UNCLASSIFIED")
 
 
-def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
+def grid_record(table: Table, row: int, basis: str) -> tuple[list[SourceCell], str]:
     """Keep only single-column cells with resolved headers. Row IDs are local to the page."""
     cells = []
     labels = []
-    required = {i for i, h in enumerate(table.headers) if header_field(h, context.oxide_basis)}
+    roles = column_roles(table, basis)
+    paths = header_paths(table)
+    required = {i for i, role in enumerate(roles) if role}
+    if any(roles.count(role) > 1 for role in roles if role):
+        raise ValueError("HEADER_MAPPING_ERROR")
+    if any(
+        roles[i] == "treo_ppm" and not resolve_basis(paths[i], table.notes + table.captions).usable
+        for i in required
+    ):
+        raise ValueError("SEMANTIC_BASIS_CONFLICT")
     seen: set[int] = set()
     for c in table.cells:
         if c.header or not c.row <= row < c.end_row:
@@ -134,24 +153,64 @@ def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
         if c.col in seen:
             raise ValueError("HEADER_MAPPING_ERROR")
         seen.add(c.col)
-        h = table.headers[c.col]
+        h = paths[c.col]
         if _category(c.text) != "UNCLASSIFIED":
             if c.col in required:
                 raise ValueError("SEMANTIC_AMBIGUITY")
             labels.append(c.text)
         elif h:
-            cells.append(SourceCell(header=h, text=c.text, box=c.box))
+            cells.append(
+                SourceCell(
+                    header=h,
+                    text=c.text,
+                    box=c.box,
+                    original_header=table.headers[c.col] if h != table.headers[c.col] else None,
+                    bare_ore=roles[c.col] == "tonnage_mt" and header_field(h, basis) is None,
+                )
+            )
     if not required.issubset(seen):
         raise ValueError("INSUFFICIENT_EVIDENCE")
+    # Only a physically present class supported by this grid may supply the label.
+    if len(labels) != 1:
+        witnesses = [w for w in grid_rows(table, []) if w.row == row]
+        if len(witnesses) == 1:
+            local = table_context(table, witnesses[0], [], None)
+            scope_total = any(
+                c.source == "SCOPE" and c.text.strip().casefold() == "total" for c in local.evidence
+            )
+            if local.row_type in {"DETAIL", "COMBINED_CATEGORY"} and (
+                not local.aggregate or scope_total
+            ):
+                support = [
+                    c.text
+                    for c in local.evidence
+                    if c.source in {"CLASS_CELL", "CLASS_SECTION", "CLASS_BLOCK"}
+                    and _category(c.text) == local.category
+                ]
+                if support and (
+                    not labels
+                    or (
+                        scope_total
+                        and len(labels) == 2
+                        and support[0] in labels
+                        and "TOTAL" in {_category(x) for x in labels}
+                    )
+                ):
+                    labels = [support[0]]
     if len(labels) != 1:
         raise ValueError("SEMANTIC_AMBIGUITY")
+    return cells, labels[0]
+
+
+def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
+    cells, label = grid_record(table, row, context.oxide_basis)
     return Record(
         sha256=digest,
         context=context,
         page_number=table.page,
         table_id=table.ref,
         row=row,
-        label=labels[0],
+        label=label,
         cells=cells,
         notes=list(table.captions + table.notes),
     )
@@ -195,7 +254,7 @@ def _resolve(record: Record, value: RawValue) -> SourceCell:
         raise MappingError("UNIT_ERROR", value.field)
     if source_number(cell, value.unit) != value.value:
         raise MappingError("INSUFFICIENT_EVIDENCE", value.field)
-    if header_field(cell.header, record.context.oxide_basis) != value.field:
+    if cell.field(record.context.oxide_basis) != value.field:
         raise MappingError("HEADER_MAPPING_ERROR", value.field)
     return cell
 
@@ -208,6 +267,11 @@ def validate_row(
     if content_id(record.sha256) != e.document_id or not item.values:
         raise MappingError("INSUFFICIENT_EVIDENCE")
     resolved = [(v, _resolve(record, v)) for v in item.values]
+    if any(
+        v.field == "treo_ppm" and not resolve_basis(v.header, tuple(record.notes)).usable
+        for v in item.values
+    ):
+        raise MappingError("SEMANTIC_BASIS_CONFLICT", "treo_ppm")
     if item.project != context.project or item.deposit != context.deposit:
         raise MappingError("ESTIMATE_CONFLICT")
     if (
@@ -249,7 +313,7 @@ def validate_row(
                 page_number=record.page_number,
                 table_id=record.table_id,
                 row_label=record.label,
-                column_header=cell.header,
+                column_header=cell.original_header or cell.header,
                 bounding_box=[Decimal(str(n)) for n in (box.left, box.top, box.right, box.bottom)]
                 if box
                 else None,
@@ -264,11 +328,11 @@ def validate_row(
             )
         )
 
-    expected = [k for c in record.cells if (k := header_field(c.header, context.oxide_basis))]
+    expected = [k for c in record.cells if (k := c.field(context.oxide_basis))]
     if len(set(expected)) != len(expected):
         raise MappingError("HEADER_MAPPING_ERROR")
     if any(
-        header_field(c.header, context.oxide_basis) in context.not_reported
+        c.field(context.oxide_basis) in context.not_reported
         and c.text.strip() not in ("", "-", "—", "N/A")
         for c in record.cells
     ):

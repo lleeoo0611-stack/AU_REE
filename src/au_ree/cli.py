@@ -10,6 +10,14 @@ from uuid import UUID
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:2] == ["gis", "sarig"]:
+        from ingestion.sarig import main as sarig
+
+        return sarig(argv[2:])
+    if argv[:1] == ["table-compare"]:
+        from .table_compare import main as compare
+
+        return compare(argv[1:])
     if argv[:1] == ["tables"]:
         from .tables import main as tables
 
@@ -39,7 +47,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="au-ree",
         description=__doc__,
-        epilog="Additional commands: coverage, tables, ingest, extract, gis sync (each accepts --help)",
+        epilog="Additional commands: coverage, tables, table-compare, ingest, extract, gis sync, gis sarig (each accepts --help)",
     )
     commands = parser.add_subparsers(dest="cmd", required=True)
     for cmd in (

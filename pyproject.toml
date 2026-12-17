@@ -22,6 +22,7 @@ gis = [
 ]
 documents = ["docling>=2.30,<3"]
 ocr = ["paddleocr>=3.0,<4"]
+table-engines = ["paddleocr==3.8.0", "paddlex[ocr]==3.8.0", "pdfplumber>=0.11,<0.12"]
 llm = ["openai>=2.0,<3"]
 graph = ["networkx>=3.3,<4"]
 mcda = ["numpy>=1.26,<3", "pandas>=2.2,<3", "pymcdm>=1.3,<2"]

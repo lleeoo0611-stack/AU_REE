@@ -6,13 +6,14 @@ from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 from typing import Literal
 
+from domain.basis import GradeBasis, resolve_basis
 from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
 
 from .ocr_router import Word
 from .resource_tables import TableRow, locate
 from .table_context import Clue, Context, context, ocr_clues
-from .table_grid import Witness, primary
+from .table_grid import GRID_ENGINES, Witness, primary
 from .table_parser import Table
 from .table_regions import Candidate, Recovery
 
@@ -93,32 +94,15 @@ def _measure(
         return None
 
 
-def _grade_note_resolved(ctx: Context) -> bool:
-    numbered = any(c.source == "NUMBERED_GRADE" for c in ctx.evidence)
-    if not numbered and not any(c.source == "MARKED_GRADE" for c in ctx.evidence):
-        return True
-    notes = [c.text for c in ctx.evidence if c.source == "GRADE_NOTE"]
-    if len(notes) != 1:
-        return False
-    note = notes[0]
-    # A numbered formula must define the issuer's total explicitly. Preserve
-    # the entire formula. Neither recompute it nor add Y to the printed grade.
-    if numbered and not (
-        re.match(r"^\s*\d+[.)]?\s+Total REO\s*\(TREO\)\s*=", note, re.I)
-        and re.search(r"\bCeO2\b", note, re.I)
-    ):
-        return False
-    return bool(
-        re.search(r"\bTREO\b", note, re.I)
-        and re.search(r"\b(?:CeO2|total rare earth oxides?)\b", note, re.I)
-        and (numbered or not re.search(r"\+\s*Y(?:2O3)?\b", note, re.I))
-        and not re.search(
-            r"\b(?:excl\w*|without|minus|recover\w*|leach\w*|contained|HM|concentrate)\b"
-            r"|[-−]\s*Ce",
-            note,
-            re.I,
-        )
+def grade_basis(w: Witness, t: Table | None, ctx: Context) -> GradeBasis:
+    notes = t.notes if t else ()
+    # HEADER_BAND is the separate cut-off caption resolved by split_caption.
+    headings = tuple(
+        c.text
+        for c in ctx.evidence
+        if c.source in {"TEXT_HEADING", "CAPTION", "PARENT_CAPTION", "OCR_TITLE"}
     )
+    return resolve_basis(w.grade.header, notes + headings)
 
 
 def _ocr_matches_grid(ctx: Context, label: str) -> bool:
@@ -146,7 +130,7 @@ def _ocr_matches_grid(ctx: Context, label: str) -> bool:
 
 
 def _preferred(c: Candidate) -> Witness:
-    return next((w for w in c.evidence if w.engine == "DOCLING"), c.evidence[0])
+    return next((w for w in c.evidence if w.engine in GRID_ENGINES), c.evidence[0])
 
 
 def _source_header(row: TableRow, pages: list[str]) -> Clue:
@@ -170,7 +154,7 @@ def _context(
     pages: list[str],
     clues: tuple[Clue, ...],
 ) -> Context:
-    t = tables[w.page, w.ref] if w.engine == "DOCLING" else None
+    t = tables[w.page, w.ref] if w.engine in GRID_ENGINES else None
     header_page = w.page
     if t and t.header_page and t.header_page != w.page:
         header_page = t.header_page
@@ -222,7 +206,7 @@ def interpret(
     for index, c in enumerate(recovery.candidates):
         w = _preferred(c)
         key = (c.page, w.ref)
-        t = tables[key] if w.engine == "DOCLING" else None
+        t = tables[key] if w.engine in GRID_ENGINES else None
         words = (ocr or {}).get(c.page, ())
         extra = {
             v: tuple(ocr_clues(v, words))
@@ -241,7 +225,7 @@ def interpret(
             problems.append(ctx.kind)
         if ctx.category is None:
             problems.append("UNRESOLVED_CATEGORY")
-        if not _grade_note_resolved(ctx):
+        if not grade_basis(w, t, ctx).usable:
             problems.append("UNRESOLVED_GRADE_NOTE")
         mass: set[str] = set()
         grade: set[str] = set()
@@ -261,7 +245,7 @@ def interpret(
                         r"\b(?:measured|indicated|inferred)\b", prefix, re.I
                     ):
                         problems.append("AMBIGUOUS_CATEGORY")
-            region = tables[v.page, v.ref] if v.engine == "DOCLING" else None
+            region = tables[v.page, v.ref] if v.engine in GRID_ENGINES else None
             a, b = _units(v, region, words, extra.get(v, ()))
             mass.update(a)
             grade.update(b)
