@@ -55,7 +55,7 @@ _PERIOD = re.compile(
     r"\b(?:FY\s*\d{2,4}|(?:19|20)\d{2}|previous|current|prior|historic(?:al)?)\b", re.I
 )
 _SCOPE = re.compile(
-    r"\b(?:domain|deposit|prospect|licen[cs]e|material|zone|region|area|period|scenario|year|date|resource|case)\b",
+    r"\b(?:domain|deposit|prospect|licen[cs]e|material|zone|region|area|period|scenario|year|date|resource|case|ownership|interest|attributable|weathering|horizon)\b",
     re.I,
 )
 
@@ -300,6 +300,17 @@ def ocr_clues(w: Witness, words: tuple[Word, ...]) -> list[Clue]:
             <= max(w.ore.box.bottom, w.grade.box.bottom) + 4 * height
         )
     )
+    # A spanning qualifier can sit above the word containing the analyte.
+    # Keep it as a veto even if the remaining OCR cells agree with the grid.
+    xgrade = (w.grade.box.left + w.grade.box.right) / 2
+    for i, v in local:
+        if (
+            v.box.left <= xgrade <= v.box.right
+            and anchor.top - 2 * height <= v.box.top < anchor.top
+            and not source_units(v.text)
+            and not _RESOURCE.search(v.text)
+        ):
+            clues.append(Clue("OCR_PARENT", v.text, col=i))
     if titles:
         _, index, title = max(titles)
         clues.append(Clue("OCR_TITLE", title, col=index))

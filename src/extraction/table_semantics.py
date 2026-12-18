@@ -10,10 +10,11 @@ from domain.basis import GradeBasis, resolve_basis
 from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
 
+from .logical_evidence import Anchor, cell_anchor, fingerprint, image_anchor, ocr_fingerprint
 from .ocr_router import Word
 from .resource_tables import TableRow, assay_notes, locate
 from .table_context import Clue, Context, context, ocr_clues
-from .table_grid import GRID_ENGINES, Witness, primary
+from .table_grid import GRID_ENGINES, Witness, column_roles, primary
 from .table_parser import Table
 from .table_regions import Candidate, Recovery
 
@@ -29,6 +30,7 @@ class Decision:
     treo: Measurement | None
     status: Literal["READING", "EXCLUDED", "UNRESOLVED"]
     reasons: tuple[str, ...]
+    anchor: Anchor | None = None
     publishable: bool = field(default=False, init=False)
 
 
@@ -180,6 +182,100 @@ def _context(
     return context(t, w, lines, first, clues, header_page)
 
 
+def _incomplete_grid(w: Witness, tables: dict[tuple[int, str], Table]) -> tuple[Clue, ...]:
+    """Borrow context only from a uniquely aligned row with one blank and one literal."""
+    matches = []
+    for (page, _), t in tables.items():
+        if page != w.page or not t.captions:
+            continue
+        roles = column_roles(t)
+        support = []
+        for token, role in ((w.ore, "tonnage_mt"), (w.grade, "treo_ppm")):
+            if roles.count(role) != 1 or token.box is None:
+                break
+            x = (token.box.left + token.box.right) / 2
+            y = (token.box.top + token.box.bottom) / 2
+            hits = [
+                c
+                for c in t.cells
+                if not c.header
+                and c.box
+                and c.col == roles.index(role)
+                and c.end_col == c.col + 1
+                and c.end_row == c.row + 1
+                and c.box.left <= x <= c.box.right
+                and c.box.top <= y <= c.box.bottom
+                and c.text.strip() in ("", token.raw)
+            ]
+            if len(hits) != 1 or source_units(t.headers[hits[0].col]) != source_units(token.header):
+                break
+            support.append(hits[0])
+        if (
+            len(support) == 2
+            and support[0].row == support[1].row
+            and sum(bool(c.text.strip()) for c in support) == 1
+            and any(
+                not c.header and c.row == support[0].row and c.text.strip() == w.label
+                for c in t.cells
+            )
+        ):
+            matches.append(t)
+    if len(matches) != 1:
+        return ()
+    return tuple(Clue("CAPTION", s) for s in matches[0].captions) + tuple(
+        Clue("ASSAY_NOTE", s) for s in (*matches[0].notes, *matches[0].headers)
+    )
+
+
+def _locator(
+    recovery: Recovery,
+    c: Candidate,
+    w: Witness,
+    t: Table | None,
+    lines: list[str],
+    words: tuple[Word, ...],
+    ocr_hash: str | None,
+) -> Anchor | None:
+    if c.line is not None:
+        return Anchor(
+            "TEXT_LINE",
+            recovery.sha256,
+            c.page,
+            w.ref,
+            c.line,
+            (),
+            fingerprint(
+                recovery.sha256, c.page, c.line, lines[c.line - 1], w.ore.header, w.grade.header
+            ),
+        )
+    cell = None
+    if t is not None and w.ore.col is not None and w.grade.col is not None:
+        cell = cell_anchor(recovery.sha256, t, w.row, (w.ore.col, w.grade.col))
+    if ocr_hash is None or c.conflict:
+        return cell
+    if any(
+        i.page == c.page
+        and i.code
+        in {"AMBIGUOUS_LINE", "AMBIGUOUS_REGION", "DUPLICATE_REGION", "AMBIGUOUS_OCR_CLASS"}
+        and any(i.ref == v.ref and i.row == v.row for v in c.evidence)
+        for i in recovery.issues
+    ):
+        return cell
+    ocr = [v for v in c.evidence if v.engine == "OCR"]
+    if len(ocr) != 1 or len(c.evidence) != (2 if t else 1):
+        return cell
+    if t and (
+        w.engine != "DOCLING" or w.ore.col == w.grade.col or not t.captions or not all(t.headers)
+    ):
+        return cell
+    if cell is None and c.page not in recovery.image_pages:
+        return None
+    confirmed = image_anchor(recovery.sha256, ocr[0], cell, words, ocr_hash, t)
+    if confirmed and c.page not in recovery.image_pages:
+        return replace(confirmed, kind="TABLE_CELL")
+    return confirmed or cell
+
+
 def interpret(
     recovery: Recovery,
     pages: list[str],
@@ -214,6 +310,10 @@ def interpret(
                 raise ValueError("Invalid candidate line")
             key = (c.page, w.ref)
             first[key] = min(first.get(key, c.line), c.line)
+    ocr_hashes = dict(recovery.ocr_hashes)
+    for n, bound in ocr_hashes.items():
+        if ocr is None or n not in ocr or ocr_fingerprint(ocr[n]) != bound:
+            raise ValueError("Image witness changed after recovery")
     results = []
     for index, c in enumerate(recovery.candidates):
         w = _preferred(c)
@@ -225,18 +325,33 @@ def interpret(
             for v in c.evidence
             if v.engine == "OCR" and ocr is not None
         }
-        ctx = _context(w, tables, text[c.page], first.get(key), by_witness, pages, extra.get(w, ()))
+        clues = extra.get(w, ())
+        if (
+            w.engine == "OCR"
+            and c.line is None
+            and c.page in recovery.image_pages
+            and c.page in ocr_hashes
+        ):
+            clues += _incomplete_grid(w, tables)
+        ctx = _context(w, tables, text[c.page], first.get(key), by_witness, pages, clues)
         problems = []
         if any(
-            not resolve_basis("TREO", (clue.text,)).usable
+            not (
+                resolve_basis(clue.text + " | TREO")
+                if clue.source == "OCR_PARENT"
+                else resolve_basis("TREO", (clue.text,))
+            ).usable
             for items in extra.values()
             for clue in items
-            if clue.source == "OCR_ASSAY"
+            if clue.source in {"OCR_ASSAY", "OCR_PARENT"}
         ):
             problems.append("UNRESOLVED_GRADE_NOTE")
         if c.conflict:
             problems.append("WITNESS_CONFLICT")
-        if c.line is None:
+        anchor = _locator(recovery, c, w, t, text[c.page], words, ocr_hashes.get(c.page))
+        if c.line is None and not (
+            anchor and (anchor.kind == "IMAGE_TABLE" or anchor.corroborated)
+        ):
             problems.append("UNANCHORED")
         if ctx.kind == "UNKNOWN":
             problems.append("UNRESOLVED_CONTEXT")
@@ -266,6 +381,11 @@ def interpret(
                         problems.append("AMBIGUOUS_CATEGORY")
             region = tables[v.page, v.ref] if v.engine in GRID_ENGINES else None
             a, b = _units(v, region, words, extra.get(v, ()))
+            if anchor and anchor.corroborated:
+                if len(a) != 1 or len(b) != 1:
+                    problems.append("INCOMPLETE_WITNESS_UNITS")
+                if v.engine == "OCR" and not resolve_basis(v.grade.header).usable:
+                    problems.append("UNRESOLVED_GRADE_NOTE")
             mass.update(a)
             grade.update(b)
             if v == w or v.ref == "inline":
@@ -281,7 +401,11 @@ def interpret(
         ore = _measure(units, "ore_mass", c.tonnage, mass, problems)
         if ore and re.fullmatch(r"million\s+tonnes", w.ore.header.strip(), re.I):
             ore = replace(ore, raw_unit=w.ore.header.strip())
-        treo = _measure(units, "mass_grade", c.treo, grade, problems)
+        treo = (
+            None
+            if "UNRESOLVED_GRADE_NOTE" in problems
+            else _measure(units, "mass_grade", c.treo, grade, problems)
+        )
         if ctx.kind not in (
             "UNKNOWN",
             "MINERAL_RESOURCE",
@@ -295,7 +419,9 @@ def interpret(
         key_data = json.dumps([recovery.sha256, asdict(c)], sort_keys=True, allow_nan=False)
         results.append(
             Decision(
-                sha256(key_data.encode()).hexdigest(),
+                anchor.fingerprint
+                if anchor and (anchor.kind == "IMAGE_TABLE" or anchor.corroborated)
+                else sha256(key_data.encode()).hexdigest(),
                 index,
                 c.page,
                 c.line,
@@ -304,6 +430,7 @@ def interpret(
                 treo,
                 status,
                 tuple(dict.fromkeys(problems)),
+                anchor,
             )
         )
     return results

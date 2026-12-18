@@ -103,8 +103,23 @@ def header_field(header: str, basis: str) -> FieldName | None:
     return "treo_ppm"
 
 
+_TOTAL_LABEL = re.compile(
+    r"(?<!\w)(?:Σ\s*REO|sum\s+reo|trey|treo|total reo|total rare earth oxides?)\b", re.I
+)
+
+
+def grade_analyte(header: str) -> str | None:
+    """The printed analyte is a lead. Only a resolved definition permits normalization."""
+    match = _TOTAL_LABEL.search(normalize("NFKC", header))
+    return match[0] if match else None
+
+
 def grid_field(header: str, basis: str) -> FieldName | None:
     """Candidate only. A marked grade still needs the matching local definition."""
+    if re.fullmatch(
+        r"(?:σ\s*reo|sum\s+reo)", _UNIT.sub("", header).strip(" |()").casefold()
+    ) and source_units(header) in ({"ppm"}, {"%"}, {"g/t"}, {"wt%"}):
+        return "treo_ppm"
     if (path := oxide_path(header)) is not None:
         oxide, denominator = path
         if denominator != "WHOLE_ORE":
@@ -172,3 +187,16 @@ def research_column(header: str) -> tuple[str, str] | None:
     if name in GRADE_FIELDS:
         return name, unit
     return None
+
+
+PERIOD_PARENT = re.compile(
+    r"(?P<period>(?:current|previous|prior|historical)(?: (?:year|period|estimate))?|(?:FY\s*)?(?:19|20)\d{2})"
+    r"(?: (?:mineral )?resources?(?: estimate)?)?",
+    re.I,
+)
+
+
+def column_period(header: str) -> str | None:
+    parent, separator, _ = header.partition(" | ")
+    match = PERIOD_PARENT.fullmatch(parent.strip())
+    return match["period"] if separator and match else None

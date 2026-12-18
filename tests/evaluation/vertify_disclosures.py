@@ -29,8 +29,13 @@ SET = GENERALIZATION.with_name("grouped_set.json")
 def frozen_reader():
     paths = DEPENDENCIES | {
         "src/domain/basis.py",
+        "src/domain/headers.py",
+        "src/extraction/visual_screen.py",
+        "src/extraction/logical_evidence.py",
+        "tests/evaluation/vertify_reader_trial.py",
         "src/au_ree/row_audit.py",
         "src/au_ree/document_audit.py",
+        "src/au_ree/audit_diagnostics.py",
         "src/extraction/native_resources.py",
         "src/resolution/row_projects.py",
         "src/extraction/disclosures.py",

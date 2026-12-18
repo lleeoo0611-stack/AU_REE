@@ -22,6 +22,7 @@ from .resource_tables import TableRow
 from .table_parser import Box, Page
 from .table_regions import Recovery, recover
 from .table_semantics import interpret
+from .visual_screen import visual_pages
 
 
 def _hash(payload: object) -> str:
@@ -249,7 +250,8 @@ def _assemble(
         raise ValueError("Layout page mismatch")
     layouts = {n: item.page for n, item in items.items() if item.page is not None}
     failures = {n: "LAYOUT_FAILED" for n in items if n not in layouts}
-    initial = recover(digest, pages, native, layouts, {}, failures)
+    image_pages = tuple(n for n, flags in signals.items() if "RASTER_TABLE" in flags)
+    initial = recover(digest, pages, native, layouts, {}, failures, image_pages=image_pages)
     checks = _rechecks(initial, pages, native, signals)
     words: dict[int, tuple[Word, ...]] = {}
     trace = {}
@@ -259,10 +261,27 @@ def _assemble(
         )
         if n in checks:
             reasons += tuple(sorted(checks[n]))
+        if n in image_pages and item.page is not None:
+            reasons += ("RASTER_TABLE",)
         original = reasons
         reasons = focused_ocr(reasons, signals[n], n in selected, selective=selective)
         if reasons and recognize is not None:
             words[n] = recognize(n, item)
+            if selective:
+                # Word indices refer to logical reading order, independent of backend batching.
+                words[n] = tuple(
+                    sorted(
+                        words[n],
+                        key=lambda w: (
+                            w.box.top,
+                            w.box.left,
+                            w.box.bottom,
+                            w.box.right,
+                            w.text,
+                            w.confidence,
+                        ),
+                    )
+                )
         trace[n] = PageTrace(
             signals[n],
             item.grade,
@@ -274,7 +293,20 @@ def _assemble(
             item.page.furniture if item.page else (),
             original if not reasons else (),
         )
-    result = recover(digest, pages, native, layouts, words, failures) if words else initial
+    result = (
+        recover(
+            digest,
+            pages,
+            native,
+            layouts,
+            words,
+            failures,
+            image_pages=image_pages,
+            bind_ocr=selective,
+        )
+        if words
+        else initial
+    )
     return LayoutResult(trace, result), words
 
 
@@ -300,6 +332,9 @@ class PriorityReader:
         if not pages or sha256(data).hexdigest() != digest:
             raise ValueError("Unexpected PDF")
         selected = priority_pages(pages)
+        for n in sorted(visual_pages(data, pages)):
+            selected[n] = (*selected.get(n, ()), "RASTER_TABLE")
+        selected = dict(sorted(selected.items()))
         signals = route(pages)
         items = {n: self.convert(data, n) for n in selected}
         if any(item.checksum != digest for item in items.values()):

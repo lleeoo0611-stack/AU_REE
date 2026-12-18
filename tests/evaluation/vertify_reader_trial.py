@@ -21,6 +21,7 @@ from ingestion.intake import read_json
 from ingestion.local_importer import Rights
 from ingestion.national_roster import identity, load_roster
 from validation.grouped import check_split
+from validation.transfer import signature
 from validation.units import UnitNormalizer
 
 TRIAL = Path(__file__).with_name("reader_trial.json")
@@ -66,6 +67,12 @@ def _check_roster(case, roster, *, australian):
         raise ValueError("National source overlap")
 
 
+def reference_digest(design):
+    """Bind the selected reader and both sets of references, including logical image rows."""
+    payload = {k: v for k, v in design.items() if k != "reference_sha256"}
+    return sha256(json.dumps(payload, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
 def validate(design, *, replay=True):
     if replay and design["reader"] != frozen_reader():
         raise ValueError("Replay with the frozen reader")
@@ -80,6 +87,10 @@ def validate(design, *, replay=True):
         sha256(json.dumps(selection).encode()).hexdigest() != design["preregistration"]
     ):
         raise ValueError("Changed selection or scoring scope")
+    if ("reference_sha256" in design or any("image_signatures" in p for p in cases)) and (
+        design.get("reference_sha256") != reference_digest(design)
+    ):
+        raise ValueError("Changed or missing reference lock")
     previous = []
     if australian:
         if (
@@ -104,6 +115,18 @@ def validate(design, *, replay=True):
             or bool(c["signatures"] or images) != (c["target_page"] is not None)
         ):
             raise ValueError("Invalid reference coverage")
+        visual = c.get("image_signatures", {})
+        if not isinstance(visual, dict) or (
+            "image_signatures" in c
+            and (
+                len(visual) != images
+                or any(
+                    not isinstance(v, str) or not re.fullmatch("[0-9a-f]{64}", v)
+                    for v in (*visual, *visual.values())
+                )
+            )
+        ):
+            raise ValueError("Invalid image references")
         sig = c["signatures"]
         if (
             (c["target_page"] is None) != (c["cohort"] == "CONTROL")
@@ -122,6 +145,20 @@ def validate(design, *, replay=True):
         for c in previous + cases
     ]
     validate_set(dict(use="RESEARCH_ONLY", projects=projects))
+
+
+def new_design(path):
+    """Allow new, locked Australian trials without repurposing either opened panel."""
+    trial = read_json(path)
+    if trial.get("use") != "AUSTRALIAN_TRANSFER" or trial.get(
+        "reference_sha256"
+    ) != reference_digest(trial):
+        raise ValueError("A new Australian trial needs a reference lock")
+    validate(trial)
+    check_split(groups(read_json(AU_TRIAL)["projects"]), groups(trial["projects"]))
+    if len({p["issuer"] for p in trial["projects"]}) != len(trial["projects"]):
+        raise ValueError("An issuer cannot overwrite a prior trial result")
+    return trial
 
 
 def load_design(panel):
@@ -143,6 +180,46 @@ def load_design(panel):
 
 def stamp(value):
     return sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
+
+
+def image_proposals(digest, decisions):
+    """Logical slots and value signatures, scored separately from printed line numbers."""
+
+    def value(m):
+        return signature(m.raw_value, m.raw_unit, str(m.normalized_value), m.normalized_unit)
+
+    for d in decisions:
+        if d.status != "READING" or d.line is not None:
+            continue
+        a = d.anchor
+        if (
+            not a
+            or not (a.kind == "IMAGE_TABLE" or (a.kind == "TABLE_CELL" and a.corroborated))
+            or a.sha256 != digest
+            or a.page != d.page
+            or d.publishable
+        ):
+            raise ValueError("Unbound image proposal")
+        slot = stamp([digest, a.page, a.kind, a.ref, a.row, a.columns])
+        yield (
+            slot,
+            stamp(
+                [slot, "TREO", d.context.category, d.context.row_type, value(d.ore), value(d.treo)]
+            ),
+        )
+
+
+def image_scores(digest, decisions, reference, target):
+    """A count alone provides no truth signatures. Do not score it as a success."""
+    observed = Counter(image_proposals(digest, [d for d in decisions if d.page == target]))
+    truth = Counter(reference.items())
+    hit = (truth & observed).total()
+    return dict(
+        expected=truth.total(),
+        exact=hit,
+        extra=observed.total() - hit if truth else 0,
+        missed=truth.total() - hit,
+    )
 
 
 def compare(digest, signatures, proposals, *, basis_aware=False, image_only=False):
@@ -176,6 +253,10 @@ def summarize_trial(results):
     proposed = tp + counts["extra"]
     return dict(
         **counts,
+        image_scores={
+            key: sum(r.get("image_scores", {}).get(key, 0) for r in results)
+            for key in ("expected", "exact", "extra", "missed")
+        },
         target_pages=len(results) - len(controls),
         target_hits=sum(r["target_hit"] is True for r in results),
         precision=tp / proposed if proposed else None,
@@ -203,10 +284,14 @@ def evaluate(case, data, reader):
     decisions, grades = evaluate_rows(
         result.recovery, pages, units, native, reader.candidate_words(result)
     )
-    proposals = prediction(data, digest, decisions)
+    proposals = prediction(data, digest, [d for d in decisions if d.line is not None])
     # Join the opaque reference keys only after discovery and interpretation.
     target = case["target_page"]
     images = case.get("image_only_rows", 0)
+    visual = list(image_proposals(digest, decisions))
+    if target is None:
+        # Every reading on a control is an alert, including image-only hits.
+        proposals.extend([[None, slot, bound] for slot, bound in visual])
     anchors = set()
     blocked = Counter()
     for decision, grade in zip(decisions, grades, strict=True):
@@ -235,6 +320,8 @@ def evaluate(case, data, reader):
         unresolved_reasons=dict(blocked),
         target_issues=dict(target_issues),
         image_only_rows=images,
+        image_readings=len(visual),
+        image_scores=image_scores(digest, decisions, case.get("image_signatures", {}), target),
         target_readings=sum(row[0] == target for row in proposals),
         **compare(
             digest,
@@ -268,9 +355,14 @@ if __name__ == "__main__":
         const="regression",
         help="Recheck the earlier opened trial with the Australian reader",
     )
+    group.add_argument("--design", type=Path, help="New locked independent Australian trial")
     cli.set_defaults(panel="original")
     args = cli.parse_args()
-    trial = load_design(args.panel)
+    if args.design:
+        trial = new_design(args.design)
+        args.panel = "independent"
+    else:
+        trial = load_design(args.panel)
     rights = Rights(
         license_status="RESTRICTED",
         acquire=args.local_rights_confirmed,

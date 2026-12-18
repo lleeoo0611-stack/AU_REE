@@ -52,7 +52,8 @@ _CLASS = re.compile(r"\b(?:measured|indicated|inferred)\b", re.I)
 _OXIDE = re.compile(r"\b(?:TRE[OY]|MREO|REO|total rare earth oxides?)\b", re.I)
 _MASS = re.compile(r"(?:\b(?:mass|tonnes?|tonnage|Mt|kt)\b|\d\s*Mt\b)", re.I)
 _CAPTION = re.compile(
-    r"\btable\s*\d+.{0,90}\b(?:mineral resources?|MRE|resource estimates?)\b", re.I
+    r"\btable\s*(?:\d+[a-z]?|[a-z]\b).{0,90}\b(?:mineral resources?|MRE|resource estimates?)\b",
+    re.I,
 )
 _CONTINUED = re.compile(r"\b(?:continued|cont[’']?d)\b", re.I)
 _FIGURE = re.compile(r"(?<!\w)\d[\d,]*(?:\.\d+)?")
