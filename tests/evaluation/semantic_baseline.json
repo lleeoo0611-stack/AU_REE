@@ -1,0 +1,29 @@
+{
+  "reference_commit": "ac9f12400271b753c31172d4277d4a87114750d2",
+  "use": "HISTORICAL_RESEARCH_ONLY",
+  "research": {
+    "projects": 39,
+    "documents": 169,
+    "covered": 6
+  },
+  "development": {
+    "exact": 185,
+    "reference": 185
+  },
+  "opened_trial": {
+    "exact": 0,
+    "reference": 5,
+    "unscored_images": 10
+  },
+  "snapshot": "791cb133765f44ae2366802bfc2f5293b67b0663e7efa4ec0d0d9fe1e296b6a7",
+  "checksum": "b289c32a8818c667cf8b714a9c88e710be8d9aff9694db9d886675a498bca947",
+  "case_review_sha256": "046e2d7d8b588ab6ffdaddcd005cbfae95b8c3b7455b221fa331e28da55f8a55",
+  "files": {
+    "reader_trial.json": "eb19c81ca44b58d145a3f4a1d47f78b3da6b960423137088b6edf2dc7cd9ef31",
+    "australian_reader_trial.json": "8b349acde0a059c858a232141b5f145082cbfb91129083b1f63430e83631d4f1",
+    "table_regression_metrics.json": "f59b726199db7f86faadf93beedfe5c7a46b9b6ba4c22e01376897544f770ba4",
+    "disclosure_metrics.json": "9b091875ace9eb799839d6d432275006c112822090b86b2c509fd24c39006c82",
+    "grouped_regression.json": "2c89ceea2548613a2ba65f6c38e16aae1a5f9d4028488f5e3cd8447fb31119ff",
+    "research_controls.json": "1e44dd9043aa552ce928218176fdd8d3edde3b911d4b1d37525bb1930b43493e"
+  }
+}

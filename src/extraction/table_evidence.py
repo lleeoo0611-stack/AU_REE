@@ -1,0 +1,166 @@
+"""Immutable model inputs, scoped to one rebuilt table. No geometry or role inference."""
+
+import json
+import re
+from collections.abc import Iterator, Mapping
+from dataclasses import asdict, dataclass
+
+from .logical_evidence import fingerprint
+from .ocr_router import Word
+from .table_parser import Page, Table, rebuild
+
+
+@dataclass(frozen=True)
+class Passage:
+    id: str
+    kind: str
+    text: str
+    confidence: float | None = None
+
+
+@dataclass(frozen=True)
+class GridCell:
+    id: str
+    row_id: str
+    row: int
+    end_row: int
+    col: int
+    end_col: int
+    text: str
+    header: bool
+    row_header: bool
+    row_section: bool
+
+
+@dataclass(frozen=True)
+class Fragment:
+    id: str
+    page: int
+    ref: str
+    header_origin: str
+    width: int
+    context: tuple[Passage, ...]
+    cells: tuple[GridCell, ...]
+
+
+@dataclass(frozen=True)
+class TableInput:
+    document_sha256: str
+    parts: tuple[Fragment, ...]
+    parser: str
+    contract: str = "table-evidence/1"
+
+    @property
+    def source_id(self) -> str:
+        return fingerprint(asdict(self))
+
+    def prompt(self) -> str:
+        return json.dumps(
+            dict(source_id=self.source_id, **asdict(self)),
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+        )
+
+    def index(self) -> dict[str, Passage | GridCell]:
+        entries: dict[str, Passage | GridCell] = {}
+        for part in self.parts:
+            values: tuple[Passage | GridCell, ...] = (*part.context, *part.cells)
+            for entry in values:
+                if entry.id in entries:
+                    raise ValueError("Repeated evidence ID")
+                entries[entry.id] = entry
+        return entries
+
+
+def _context(page: Page, table: Table, key: str, words: tuple[Word, ...]) -> Iterator[Passage]:
+    # Reading order, never a fixed number of text lines. Don't borrow another
+    # table's lead or present page-wide OCR as a witness to a specific grid.
+    refs = {t.ref for t in page.tables}
+    blocks = {b.ref: b for b in page.blocks if b.ref not in page.furniture}
+    if table.ref in page.body_order:
+        i = page.body_order.index(table.ref)
+        start = max((j + 1 for j, r in enumerate(page.body_order[:i]) if r in refs), default=0)
+        before = page.body_order[start:i]
+        after = page.body_order[i + 1 :] if len(refs) == 1 else ()
+        local = [blocks[r] for r in (*before, *after) if r in blocks]
+    else:
+        local = list(blocks.values()) if len(refs) == 1 else []
+    for i, b in enumerate(local):
+        kind = "SECTION" if b.label in {"title", "section_header"} else "TEXT"
+        yield Passage(f"{key}:B{i}", kind, b.text)
+    for kind, values in (("CAPTION", table.captions), ("FOOTNOTE", table.notes)):
+        for i, text in enumerate(values):
+            yield Passage(f"{key}:{kind}{i}", kind, text)
+    if len(refs) == 1:
+        for i, w in enumerate(words):
+            yield Passage(f"{key}:OCR{i}", "OCR", w.text, w.confidence)
+
+
+def _cells(table: Table, key: str) -> Iterator[GridCell]:
+    # Spans are half-open. Preserve explicit blanks without inventing missing cells.
+    active: dict[int, int] = {}
+    for cell in sorted(table.cells, key=lambda c: (c.row, c.col)):
+        if not (
+            0 <= cell.row < cell.end_row and 0 <= cell.col < cell.end_col <= len(table.headers)
+        ):
+            raise ValueError("Invalid cell span")
+        for col in range(cell.col, cell.end_col):
+            if active.get(col, 0) > cell.row:
+                raise ValueError("Overlapping cell spans")
+            active[col] = cell.end_row
+        row = f"{key}:R{cell.row}"
+        yield GridCell(
+            f"{row}:C{cell.col}",
+            row,
+            cell.row,
+            cell.end_row,
+            cell.col,
+            cell.end_col,
+            cell.text,
+            cell.header,
+            cell.row_header,
+            cell.row_section,
+        )
+
+
+def table_inputs(
+    digest: str,
+    pages: tuple[Page, ...],
+    ocr: Mapping[int, tuple[Word, ...]] | None = None,
+    *,
+    parser: str = "docling",
+) -> Iterator[TableInput]:
+    """Consume the existing layout before any TREO, project or unit filters."""
+    if not re.fullmatch("[a-f0-9]{64}", digest) or not parser.strip():
+        raise ValueError("Invalid source identity")
+    by_page = {p.number: p for p in pages}
+    if len(by_page) != len(pages) or any(
+        p.number < 1
+        or len({t.ref for t in p.tables}) != len(p.tables)
+        or any(t.page != p.number or not t.ref for t in p.tables)
+        for p in pages
+    ):
+        raise ValueError("Ambiguous table address")
+    for group in rebuild(pages):
+        origins: dict[tuple[int, str], str] = {}
+        parts = []
+        for i, t in enumerate(group, 1):
+            key = f"T{i}"
+            origins[t.page, t.ref] = key
+            parent = origins.get((t.header_page or t.page, t.header_source))
+            if not parent:
+                raise ValueError("Unbound header source")
+            context = _context(by_page[t.page], t, key, (ocr or {}).get(t.page, ()))
+            parts.append(
+                Fragment(
+                    key,
+                    t.page,
+                    t.ref,
+                    parent,
+                    len(t.headers),
+                    tuple(context),
+                    tuple(_cells(t, key)),
+                )
+            )
+        yield TableInput(digest, tuple(parts), parser)

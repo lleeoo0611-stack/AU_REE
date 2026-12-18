@@ -1,6 +1,8 @@
 """Explicit mock/live boundary. Treat PDF text and OCR as untrusted data."""
 
+import json
 from collections.abc import Callable
+from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Literal
@@ -11,6 +13,8 @@ from schemas._base import StrictModel
 from schemas.policies import Escalation, LLMSettings, Model
 
 from .mock_provider import Stage, replay
+from .semantic import INSTRUCTIONS, TablePlan, TableRun, readback
+from .table_evidence import TableInput
 
 TableKind = Literal["MINERAL_RESOURCE", "ORE_RESERVE", "UNKNOWN"]
 
@@ -125,6 +129,39 @@ class Provider:
             "Keep the original header with the unit abbreviation. Never use a neighbouring cell. "
             "Do not use totals as details. On retry inspect the source again."
         )
+        return self._complete(model, schema, instructions, data)
+
+    def table(self, receipt: Receipt, source: TableInput) -> TableRun:
+        """One request per logical table. Never fall back to row extraction or live mode."""
+        self.authorize(receipt)
+        if receipt.document.sha256 != source.document_sha256:
+            raise ValueError("SOURCE_CONFLICT")
+        data = source.prompt()
+        if self.mode == "mock":
+            model = "mock"
+            folder = Path(self.settings.offline.fixtures_path) / "tables"
+            raw = (folder / (source.source_id + ".json")).read_text(encoding="utf-8")
+        else:
+            model = self.model("extract")
+            raw = self._complete(model, TablePlan, INSTRUCTIONS, data)
+        plan = TablePlan.model_validate_json(raw)
+        values = readback(source, plan)
+        trace = dict(
+            document_sha256=source.document_sha256,
+            source_id=source.source_id,
+            parser=source.parser,
+            mode=self.mode,
+            model=model,
+            prompt_sha256=sha256(INSTRUCTIONS.encode()).hexdigest(),
+            schema_sha256=sha256(
+                json.dumps(TablePlan.model_json_schema(), sort_keys=True).encode()
+            ).hexdigest(),
+            response_sha256=sha256(raw.encode()).hexdigest(),
+            validation_version="readback/1",
+        )
+        return TableRun(plan, values, trace)
+
+    def _complete(self, model: str, schema: type[StrictModel], instructions: str, data: str) -> str:
         result = self._client_factory().responses.create(
             model=model,
             store=False,

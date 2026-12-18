@@ -529,6 +529,34 @@ PYTHONPATH=src:tests python -m evaluation.vertify_reader_trial \
 
 [重播工具](../tests/evaluation/vertify_reader_trial.py)要求本機權利、對應文件與凍結讀取器。沿用上節命令加 `--australian` 重播澳洲組，或加 `--opened-regression` 使用這次的讀取器重播前次組。無參數切換的原試驗需在原版讀取器執行。只有具原始行號的簽章才核對數值，新組另綁定分析物。測試以 [test_selective_layout.py](../tests/test_selective_layout.py)檢查來源隔離、重複計數、影像列與零分母。
 
+### 表格級語義抽取與原值回讀
+
+P6.1 至 P6.3 的新入口與逐列管線並存。只輸出研究候選，不授予 A／B 級、發布資格或 MCDA 用途。既有 `batch`、`extract` 與發布驗證器維持原流程。
+
+**比較基準**　[基準清單](../tests/evaluation/semantic_baseline.json)鎖定舊版提交、既有回歸檔及私有診斷的指紋。39 案中有 6 案取得 A／B 級證據。開發組曾命中 185／185 列，已開封的澳洲組曾命中 0／5 列，另 10 列影像沒有逐值答案。以上均為歷史結果。
+
+```bash
+PYTHONPATH=src uv run --offline --frozen python tests/evaluation/vertify_semantic_baseline.py --split tests/fixtures/extraction/semantic_split.json
+uv run --offline --frozen pytest -q tests/test_semantic_baseline.py tests/test_table_evidence.py tests/test_semantic_mapping.py tests/test_semantic_cli.py
+```
+
+分組檔分為 `history`、`trial`。沿用 [分組檢查](../src/validation/grouped.py)，隔離公司、專案、別名、文件與報告系列。重刊同一估計須沿用相同的 `estimate_versions` 識別碼。隨附分組只含合成資料。真正獨立的實測必須另備未參與開發的報告，先鎖定分組再看結果。
+
+可另以 `--case-review` 比對私有逐案清單指紋，或以 `--compare 舊診斷 新診斷` 比對同一批次的 `project-audit/1`。計數分開列出新增、保留、流失。只有提供獨立標註的負例專案 ID 陣列 `--negatives` 時才統計誤收，缺標註回傳 null。模型候選不可當作此診斷的驗證結果。
+
+**證據與模型**　[輸入契約](../src/extraction/table_evidence.py)使用既有 Docling 版面與續表關係，不預先要求命中特定品位或噸位表頭。儲存格的列欄跨度採零起算、右端不含。證據 ID 只在同一 `source_id` 內有效。文件、表頭、註腳、原值或上下文變更都會改變指紋。模型不接收座標、清冊答案或舊管線的欄位判定。
+
+[語義契約](../src/extraction/semantic.py)要求整組表格只提出一次映射。模型引用儲存格與上下文，Python 按表頭來源、欄位路徑、單位和列清單回讀原值。無法確定時可棄答。OCR 文字只提供上下文，純影像沒有可定位的格位時不得補造數字。即使所有 ID 有效，模型仍可能誤解同單位欄、分類或品位分母。`NOT_REPORTED` 仍是模型提議，須經後續獨立驗證。
+
+**離線操作**　使用已授權且已建立研究關聯的封閉索引，以及相同文件的既有解析快取。第一行只列出表格指紋與頁碼。第二行依指紋讀取 `$FIXTURES/tables/$SOURCE_ID.json`，缺少回放即停止。兩行都不建立資料庫或寫入研究結果。
+
+```bash
+./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE"
+./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" --source-id "$SOURCE_ID" --fixtures "$FIXTURES"
+```
+
+命令列只顯示狀態、數量與版本指紋。Python 端的 `Provider.table` 在記憶體保留候選、原值及來源 ID。外部模式需另行授權、明確指定單表和 live，並通過來源權限檢查。合成回放及替身測試無法證明真實模型的準確率、涵蓋率或成本。
+
 ### 圖片與跨期表格驗證
 
 P5.21.2 修復新文件的研究讀取器。舊文件快取及已開封樣本保留原狀。這次只用合成資料，未重跑真實文件。6／39 是先前的專案涵蓋率，獨立組 0／5 及另 10 列影像計數仍是歷史紀錄。

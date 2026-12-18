@@ -1,0 +1,34 @@
+{
+  "history": [
+    {
+      "project_id": "04ae18e9-d0f9-53ba-8dc2-4cf60a009554",
+      "issuer": "ZZ1",
+      "project": "Example Ridge",
+      "document_sha256": "3f48d11458e37cd22c904295e44cb2e10fec3d19095046a0c9197efb3c5286c7",
+      "family": "synthetic development",
+      "estimate_versions": [
+        "Example Ridge synthetic edition"
+      ]
+    }
+  ],
+  "trial": [
+    {
+      "project_id": "b6c001f2-782c-59ce-89b9-ed18cc252d1f",
+      "issuer": "ZZ2",
+      "project": "Synthetic Plateau",
+      "document_sha256": "d27ce074431c44e4ee0cb2e9ca4aac1f14689e581292a8884c7d4182e5c3ddb4",
+      "family": "synthetic continuation",
+      "estimate_versions": [
+        "Synthetic Plateau synthetic edition"
+      ]
+    },
+    {
+      "project_id": "b136778c-7c1d-5df4-b9db-d3cb7e95df4e",
+      "issuer": "ZZ3",
+      "project": "Synthetic Hollow",
+      "document_sha256": "4aec6fea9cee798799aa556bb8f6ece6b79938e49e8644cc6c885ddb73690d95",
+      "family": "synthetic control",
+      "estimate_versions": []
+    }
+  ]
+}

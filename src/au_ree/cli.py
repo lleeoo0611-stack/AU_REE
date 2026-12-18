@@ -10,6 +10,10 @@ from uuid import UUID
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["semantic"]:
+        from .semantic_audit import main as semantic
+
+        return semantic(argv[1:])
     if argv[:1] == ["national"]:
         from .national import main as national
 
@@ -51,7 +55,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="au-ree",
         description=__doc__,
-        epilog="Additional commands: national, coverage, tables, table-compare, ingest, extract, gis sync, gis sarig (each accepts --help)",
+        epilog="Additional commands: national, coverage, tables, table-compare, semantic, ingest, extract, gis sync, gis sarig (each accepts --help)",
     )
     commands = parser.add_subparsers(dest="cmd", required=True)
     for cmd in (
