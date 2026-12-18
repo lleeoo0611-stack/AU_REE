@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from domain.headers import source_units
 
-from .ocr_router import Word
+from .ocr_router import Word, assay_lines
 from .table_grid import (
     CLASS_HEADER,
     GRADE_MARK,
@@ -14,6 +14,7 @@ from .table_grid import (
     NUMBERED_TOTAL,
     SECTION_TITLE,
     Witness,
+    column_period,
     section_cell,
     split_caption,
 )
@@ -28,7 +29,7 @@ _RESERVE = re.compile(
 )
 _RESOURCE = re.compile(
     r"\b(?:mineral resources?|resources? estimates?|MRE|JORC resources?|"
-    r"(?:measured|indicated|inferred)\s+resources?)\b",
+    r"(?:measured|indicated|inferred)\s+resources?|(?:estimated |JORC (?:2012 )?)?rare[ -]earth (?:oxide )?resources?)\b",
     re.I,
 )
 _PEER = re.compile(
@@ -83,6 +84,8 @@ class Context:
 
 def _matches(text: str) -> set[str]:
     labels = set()
+    if re.fullmatch(r"meas\.?\s*(?:\+|&|and)\s*ind\.?", text.strip(), re.I):
+        return {"MEASURED_INDICATED"}
     for m in _CLASS.finditer(text.replace("_", " ")):
         s = re.sub(r"[- ]", "", m[0].upper())
         labels.add(
@@ -219,14 +222,14 @@ def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> s
         and re.search(r"\b(?:project|asset|source|ticker)\b", headers, re.I)
     ):
         return "PEER_COMPARISON"
-    if re.search(r"\b(?:comparison|comparative|vs\.?)\b", heading, re.I):
-        if len(set(_PERIOD.findall(heading))) > 1:
-            return "PERIOD_COMPARISON"
-        return "AMBIGUOUS_COMPARISON"
     if _RESERVE.search(heading) or _RESERVE.search(body):
         return "ORE_RESERVE"
     if _TARGET.search(heading):
         return "EXPLORATION_TARGET"
+    if re.search(r"\b(?:comparison|comparative|compared (?:with|to)|vs\.?)\b", heading, re.I):
+        if len(set(_PERIOD.findall(heading))) > 1:
+            return "PERIOD_COMPARISON"
+        return "AMBIGUOUS_COMPARISON"
     if _DELTA.search(labels) or re.search(
         r"\b(?:change in|changes in|movement in|reconciliation of)\b", title, re.I
     ):
@@ -250,7 +253,7 @@ def _heading(lines: list[str], first: int, grouped: bool) -> Clue | None:
             continue
         if any(p.search(line) for p in (_RESOURCE, _TARGET, _PEER, _SENSITIVE, _RESERVE)):
             return Clue("TEXT_HEADING", line, n)
-        if re.search(r"^\s*(?:table|figure)\s+\d", line, re.I) or (
+        if re.search(r"^\s*(?:table|figure)\s+(?:\d+|[a-z]\b)", line, re.I) or (
             _CLASS.search(line) and re.search(r"\d", line)
         ):
             break
@@ -277,7 +280,7 @@ def ocr_clues(w: Witness, words: tuple[Word, ...]) -> list[Clue]:
     height = anchor.bottom - anchor.top
     if height <= 0:
         return []
-    clues = []
+    clues: list[Clue] = []
     local = [(i, item) for i, item in enumerate(words) if item.confidence >= 0.6]
     titles = [
         (v.box.bottom, i, v.text)
@@ -285,6 +288,18 @@ def ocr_clues(w: Witness, words: tuple[Word, ...]) -> list[Clue]:
         if 0 <= anchor.top - v.box.bottom <= 4 * height
         and any(p.search(v.text) for p in (_RESOURCE, _RESERVE, _SENSITIVE, _TARGET, _PEER))
     ]
+    if w.ore.box is None or w.grade.box is None:
+        raise ValueError("Unbound OCR cell")
+    clues.extend(
+        Clue("OCR_ASSAY", text)
+        for text in assay_lines(
+            v
+            for _, v in local
+            if anchor.top - 4 * height
+            <= v.box.top
+            <= max(w.ore.box.bottom, w.grade.box.bottom) + 4 * height
+        )
+    )
     if titles:
         _, index, title = max(titles)
         clues.append(Clue("OCR_TITLE", title, col=index))
@@ -445,6 +460,11 @@ def context(
     for clue in clues:
         if (clue.source in title_sources or clue.source == "NOTE") and _CUTOFF.search(clue.text):
             cutoffs.append(clue.text)
+    if (column_scope := column_period(w.grade.header)) and column_period(
+        w.ore.header
+    ) == column_scope:
+        labels.append(column_scope)
+        clues.append(Clue("PERIOD_HEADER", column_scope, col=w.grade.col))
     periods = tuple(s for s in labels if _PERIOD.search(s))
     scenario = "UNSPECIFIED"
     if kind in {

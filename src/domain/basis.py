@@ -15,6 +15,18 @@ Sample = Literal[
     "RECOVERED",
     "UNKNOWN",
 ]
+Method = Literal[
+    "TOTAL_DIGESTION", "PARTIAL_DIGESTION", "SALT_EXTRACTION", "LEACH", "UNSPECIFIED", "UNKNOWN"
+]
+Measurement = Literal["TOTAL", "SOLUBLE", "EXCHANGEABLE", "EXTRACTABLE", "RECOVERED", "UNKNOWN"]
+_PARTIAL = re.compile(r"\b(?:partial|incomplete|selective|weak[ -]acid)\s+digest\w*\b")
+_TOTAL = re.compile(r"\b(?:full|complete|total)\s+digest\w*\b")
+_SALT = re.compile(r"(?:\bammonium[ -](?:sulphate|sulfate|chloride|nitrate)\b|\(nh4\)2\s*so4\b)")
+_SOLUBLE = re.compile(r"\b(?:soluble|solubility|dissolved)\b")
+_EXCHANGE = re.compile(r"\b(?:exchangeable|ion[ -]exchange|desorb\w*)\b")
+_EXTRACT = re.compile(r"\b(?:extract(?:able|ible|ed|ion)|leach\w*)\b")
+_RECOVER = re.compile(r"\brecover\w*\b")
+_ANALYTE = re.compile(r"\b(?:treo|total reo|total rare earth oxides?)\b")
 GRADE_MARK = re.compile(r"(?<=\bTREO)\s*([*†‡]+)(?=\s|$|\()", re.I)
 NUMBERED_TOTAL = re.compile(
     r"(?:total\s+REO\s+)?TREO\s+(\d{1,2})\s+(?:total\s+)?\((?:ppm|%|wt%|g/t)\)", re.I
@@ -37,6 +49,9 @@ class GradeBasis:
     sample: Sample
     definition: str | None
     issues: tuple[str, ...]
+    material: Sample
+    method: Method
+    measurement: Measurement
 
     @property
     def usable(self) -> bool:
@@ -63,22 +78,79 @@ def _inclusion(text: str, component: str) -> Inclusion:
     return "UNSPECIFIED"
 
 
-def sample_basis(text: str) -> Sample:
+def _assay(text: str) -> tuple[Method, Measurement]:
+    """A total-ore denominator does not imply total digestion."""
+    if re.search(
+        r"\b(?:un(?:known|specified|clear)|not (?:reported|specified))\b", text
+    ) and re.search(r"\b(?:analytical method|assay|extraction|digestion)\b", text):
+        return "UNKNOWN", "UNKNOWN"
+    total = _TOTAL.search(text)
+    partial = _PARTIAL.search(text)
+    salt = _SALT.search(text)
+    extract = _EXTRACT.search(text)
+    soluble = _SOLUBLE.search(text)
+    exchange = _EXCHANGE.search(text)
+    recovered = _RECOVER.search(text)
+    if total and (partial or salt or extract or soluble or exchange or recovered):
+        return "UNKNOWN", "UNKNOWN"
+    if recovered:
+        return "UNSPECIFIED", "RECOVERED"
+    if partial:
+        return "PARTIAL_DIGESTION", "EXTRACTABLE"
+    if total:
+        return "TOTAL_DIGESTION", "TOTAL"
+    method: Method = "UNSPECIFIED"
+    if salt:
+        method = "SALT_EXTRACTION"
+    elif re.search(r"\bleach\w*", text):
+        method = "LEACH"
+    if exchange:
+        return method, "EXCHANGEABLE"
+    if soluble:
+        return method, "SOLUBLE"
+    if extract or salt or method == "LEACH":
+        return method, "EXTRACTABLE"
+    return "UNSPECIFIED", "TOTAL"
+
+
+def _explicit_equivalence(note: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(?:total reo|total rare earth oxides?)\s*(?:\(treo\)|(?:=|means|is)\s*treo\b)"
+            r"|\btreo\s*(?:=|means|is|is defined as|refers to|denotes)\s*total (?:reo|rare earth oxides?)\b",
+            note,
+        )
+    )
+
+
+def assay_note(text: str) -> bool:
     folded = _fold(text)
+    return bool(_ANALYTE.search(folded) and _assay(folded) != ("UNSPECIFIED", "TOTAL"))
+
+
+def _material(folded: str) -> Sample:
     options: list[Sample] = []
     if _FRACTION.search(folded):
         options.append("HEAVY_MINERAL_FRACTION")
     if re.search(r"\bconcentrat(?:e|es|ed)\b", folded):
         options.append("CONCENTRATE")
-    if re.search(r"\bleach\w*", folded):
-        options.append("LEACHABLE")
-    if re.search(r"\brecover\w*", folded):
-        options.append("RECOVERED")
     if options:
         return options[0] if len(options) == 1 else "UNKNOWN"
     if _DENOM.search(folded) and not re.search(r"\bof (?:the )?(?:whole |total )?ore\b", folded):
         return "UNKNOWN"
     return "WHOLE_ORE"
+
+
+def sample_basis(text: str) -> Sample:
+    """Compatibility view for readers that used the combined sample code."""
+    folded = _fold(text)
+    material = _material(folded)
+    _, measurement = _assay(folded)
+    if measurement == "TOTAL":
+        return material
+    if material != "WHOLE_ORE" or measurement == "UNKNOWN":
+        return "UNKNOWN"
+    return "RECOVERED" if measurement == "RECOVERED" else "LEACHABLE"
 
 
 def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
@@ -91,7 +163,14 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     elif mark:
         relevant = [x for x in notes if (m := re.match(r"\s*([*†‡]+)", x)) and m[1] == mark[1]]
     else:
-        relevant = [x for x in notes if _DEFINITION.search(_fold(x)) or _DENOM.search(_fold(x))]
+        relevant = [
+            x
+            for x in notes
+            if _DEFINITION.search(_fold(x))
+            or _DENOM.search(_fold(x))
+            or assay_note(x)
+            or _explicit_equivalence(_fold(x))
+        ]
     for candidate in notes:
         normalized = _fold(candidate)
         # A separate numbered definition can describe a cut-off, e.g. TREO minus Ce.
@@ -112,7 +191,14 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     note = _fold(definition or "")
     ce, y, sc = (_inclusion(text, k) for k in _COMPONENTS)
     sample = sample_basis(text)
+    method, measurement = _assay(text)
     issues = []
+    if (
+        re.search(r"\btotal\s+reo\b", _fold(header))
+        and not re.search(r"\btreo\b", _fold(header))
+        and not (definition and _explicit_equivalence(note))
+    ):
+        issues.append("UNRESOLVED_FORMULA")
     if (number or mark) and not definition or len(relevant) > 1:
         issues.append("AMBIGUOUS_DEFINITION")
     if number and not (
@@ -131,7 +217,9 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
         issues.append("OXIDE_BASKET_CONFLICT")
     if sample != "WHOLE_ORE":
         issues.append("MEASUREMENT_BASIS_CONFLICT")
-    return GradeBasis(ce, y, sc, sample, definition, tuple(issues))
+    return GradeBasis(
+        ce, y, sc, sample, definition, tuple(issues), _material(text), method, measurement
+    )
 
 
 # Parse the complete path. A final "ppm" on its own says nothing about the sample.

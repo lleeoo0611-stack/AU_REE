@@ -10,16 +10,20 @@ from dataclasses import dataclass
 from decimal import Decimal
 from hashlib import sha256
 
+from domain.basis import assay_note, resolve_basis
 from domain.checks import component_conflicts, mass_balance
 from domain.headers import GRADE_FIELDS, research_column
 from validation.units import UnitNormalizer
 
-_SCOPE = re.compile(r"\b(?:mineral resources?|resources? estimate|MRE|JORC resources?)\b", re.I)
+_SCOPE = re.compile(
+    r"\b(?:mineral resources?|resources? estimate|MRE|JORC resources?|rare[ -]earth (?:oxide )?resources?)\b",
+    re.I,
+)
 _STOP = re.compile(
     r"\b(?:ore reserves?|mineral reserves?|proved|probable|exploration targets?|drill results?|assay results?)\b",
     re.I,
 )
-_TABLE = re.compile(r"\btable\s+(\d+[a-z]?)\b", re.I)
+_TABLE = re.compile(r"\btable\s+(\d+[a-z]?|[a-z])\b", re.I)
 _LABEL = re.compile(
     r"\b(measured\s*(?:and|&|\+)\s*indicated|m\s*\+\s*i|measured|indicated|inferred|sub[ -]?total|total)\b",
     re.I,
@@ -198,10 +202,37 @@ def _align(
     return cells
 
 
+def assay_notes(lines: list[str], line: int) -> tuple[str, ...]:
+    """Collect local, explicit measurement qualifiers without crossing a table boundary."""
+    notes = []
+    for indices in (range(line - 2, -1, -1), range(line, len(lines))):
+        for i in indices:
+            label = lines[i].strip()
+            if (
+                _TABLE.match(label)
+                or _STOP.search(label)
+                or re.match(r"^figure\s+\w+", label, re.I)
+            ):
+                break
+            if assay_note(label):
+                notes.append(label)
+            elif _SCOPE.search(label) and not _LABEL.match(label):
+                break
+    return tuple(notes)
+
+
 def _record(
-    band: _Band, page: int, line: int, raw: str, category: str, cells: dict[str, Cell]
+    band: _Band,
+    page: int,
+    line: int,
+    raw: str,
+    category: str,
+    cells: dict[str, Cell],
+    notes: tuple[str, ...],
 ) -> TableRow:
     issues = []
+    if notes and not resolve_basis(cells["treo"].header, notes).usable:
+        issues.append("UNRESOLVED_GRADE_NOTE")
     ore = cells["tonnage"].value
     grade = cells["treo"].value
     if ore <= 0:
@@ -337,6 +368,9 @@ def locate(pages: list[str], units: UnitNormalizer) -> Discovery:
             except ValueError as exc:
                 rejected.append(Rejection(page, i + 1, str(exc)))
                 continue
-            rows.append(_record(band, page, i + 1, raw, _category(label[1]), cells))
+            notes = assay_notes(lines, i + 1)
+            if band.page != page:
+                notes += assay_notes(pages[band.page - 1].splitlines(), band.last + 1)
+            rows.append(_record(band, page, i + 1, raw, _category(label[1]), cells, notes))
         previous = band
     return Discovery(rows, rejected)

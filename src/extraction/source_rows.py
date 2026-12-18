@@ -3,12 +3,13 @@
 from dataclasses import dataclass
 from statistics import median
 
+from domain.basis import resolve_basis
 from domain.headers import grid_field as header_field
 from domain.headers import source_units
 
 from .llm_mapper import _UNIT, SourceCell, _category, source_number
 from .llm_provider import RawValue
-from .ocr_router import Word
+from .ocr_router import Word, assay_lines
 
 
 def literal_values(cells: list[SourceCell], basis: str) -> list[RawValue]:
@@ -53,6 +54,8 @@ def ocr_rows(words: tuple[Word, ...]) -> list[OCRRow]:
     anchors = [w for w in good if w.text.strip().casefold() in ("category", "classification")]
     if len(anchors) != 1:
         raise ValueError("REPARSE_OR_OCR")
+    if not resolve_basis("TREO", tuple(assay_lines(good))).usable:
+        raise ValueError("SEMANTIC_BASIS_CONFLICT")
     anchor = anchors[0]
     height = median(w.box.bottom - w.box.top for w in good)
     headers = [

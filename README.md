@@ -120,6 +120,13 @@ PYTHONPATH=src python -m au_ree.cli national audit-tables \
 - 預設僅統計新頁面的 OCR 需求，使用 `--ocr` 才呼叫本機 PaddleOCR，需在執行環境備妥相容後端。已提供的完整快取沿用既有 OCR 證據。`ocr_requests` 為依規則所需頁數，`ocr_processed` 包含快取重播。兩者不等時不可宣稱已完成 OCR。
 - `baseline` 用既有快取加上其餘文件的原生文字，`combined` 以同版規則加入候選頁版面。`gained`、`lost` 以可研究的專案 ID 去重。`projects_ab` 是至少一列達 A 或 B 的專案聯集。詳見[選頁評測及限制](docs/validation.md#候選頁與跨專案驗證)。
 
+獲得獨立評測授權後，可用下列命令重播[澳洲稀土跨專案試驗](docs/validation.md#分析基準與澳洲跨專案試驗)。`PDF_DIR` 需含以文件 SHA-256 命名的本機 PDF，`ASSETS` 指向已備妥的模型。改用 `--opened-regression` 可用同版讀取器重播前次已開封組。兩組分開計分。只有行號與來源均可核對的列參與逐值評分，影像表的可見列數另列，精確率分母為零時輸出 `null`。
+
+```bash
+PYTHONPATH=src:tests python -m evaluation.vertify_reader_trial --australian \
+  --mode live --local-rights-confirmed --directory "$PDF_DIR" --assets "$ASSETS" --ocr
+```
+
 全澳研究的 `national spatial --audit` 保留逐頁輸出，另產生 `row_evidence.json`。新報表不含原文、數值、幾何或座標。決定資料是否適合研究時要看各列的理由，頁面標籤只用來找線索。相同數值在不同列出現仍保留各自的來源識別碼，不代表有多筆獨立估計。
 
 |欄位|用途|

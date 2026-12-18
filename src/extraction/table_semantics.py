@@ -11,7 +11,7 @@ from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
 
 from .ocr_router import Word
-from .resource_tables import TableRow, locate
+from .resource_tables import TableRow, assay_notes, locate
 from .table_context import Clue, Context, context, ocr_clues
 from .table_grid import GRID_ENGINES, Witness, primary
 from .table_parser import Table
@@ -100,9 +100,18 @@ def grade_basis(w: Witness, t: Table | None, ctx: Context) -> GradeBasis:
     headings = tuple(
         c.text
         for c in ctx.evidence
-        if c.source in {"TEXT_HEADING", "CAPTION", "PARENT_CAPTION", "OCR_TITLE"}
+        if c.source
+        in {
+            "TEXT_HEADING",
+            "CAPTION",
+            "PARENT_CAPTION",
+            "OCR_TITLE",
+            "ASSAY_NOTE",
+            "PARENT_NOTE",
+            "OCR_ASSAY",
+        }
     )
-    return resolve_basis(w.grade.header, notes + headings)
+    return resolve_basis(w.grade.header, notes + tuple(h for h in headings if h not in notes))
 
 
 def _ocr_matches_grid(ctx: Context, label: str) -> bool:
@@ -162,9 +171,12 @@ def _context(
         if not parent or parent.headers != t.headers or parent.page >= t.page:
             raise ValueError("Missing source of continued header")
         clues += tuple(Clue("PARENT_CAPTION", x) for x in parent.captions)
+        clues += tuple(Clue("PARENT_NOTE", x) for x in parent.notes)
     if w in native:
         header_page = native[w].header_page
         clues += (_source_header(native[w], pages),)
+    if first:
+        clues += tuple(Clue("ASSAY_NOTE", text) for text in assay_notes(lines, first))
     return context(t, w, lines, first, clues, header_page)
 
 
@@ -215,6 +227,13 @@ def interpret(
         }
         ctx = _context(w, tables, text[c.page], first.get(key), by_witness, pages, extra.get(w, ()))
         problems = []
+        if any(
+            not resolve_basis("TREO", (clue.text,)).usable
+            for items in extra.values()
+            for clue in items
+            if clue.source == "OCR_ASSAY"
+        ):
+            problems.append("UNRESOLVED_GRADE_NOTE")
         if c.conflict:
             problems.append("WITNESS_CONFLICT")
         if c.line is None:

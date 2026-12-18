@@ -45,6 +45,9 @@ def _canonical(header: str) -> str:
     name = re.sub(r"\btonnes?\s*\(million\)", "Tonnes Mt", name, flags=re.I)
     if re.fullmatch(r"\s*(?:contained\s+)?treo(?:\s+content)?[\s|(]*tonnes?\)?\s*", name, re.I):
         name = re.sub(r"\btonnes?\b", "t", name, flags=re.I)
+    name = re.sub(
+        r"\b((?:oxide|metal) content|contained material)\s*\(tonnes?\)", r"\1 (t)", name, flags=re.I
+    )
     return _THOUSAND.sub("kt ", _MILLION.sub("Mt ", name))
 
 
@@ -53,13 +56,40 @@ def source_units(header: str, text: str = "") -> set[str]:
     return set(_UNIT.findall(_canonical(header) + " " + text))
 
 
+def _layered_role(name: str) -> FieldName | None:
+    """Resolve the parent, analyte and scale together. Never discard arbitrary qualifiers."""
+    units = set(_UNIT.findall(name))
+    if len(units) != 1:
+        return None
+    path = " ".join(re.sub(r"[|()\[\]]", " ", _UNIT.sub("", name)).casefold().split())
+    if units <= {"ppm", "%", "g/t", "wt%"} and re.fullmatch(
+        r"(?:(?:oxide (?:total )?)?grades? (?:treo|total reo|total rare earth oxides?)|"
+        r"(?:treo|total rare earth oxides?) grades?|total rare earth oxides?)",
+        path,
+    ):
+        return "treo_ppm"
+    if units <= {"t", "kt", "Mt"} and re.fullmatch(
+        r"(?:contained (?:material|metal|oxides?)|(?:oxide|metal) content) (?:treo|total reo|total rare earth oxides?)",
+        path,
+    ):
+        return "contained_treo_kt"
+    return None
+
+
 def header_field(header: str, basis: str) -> FieldName | None:
     name = _canonical(header)
+    if len(source_units(header)) > 1:
+        return None
+    if role := _layered_role(name):
+        return role
     compact = re.sub(r"[\s|()%]+", "", _UNIT.sub("", name)).casefold()
     if compact in {"treo", "mreo"} and source_units(header) & {"t", "kt", "Mt"}:
         return "contained_treo_kt" if compact == "treo" else "contained_mreo_kt"
     if compact in _NAMES:
-        return _NAMES[compact]
+        role = _NAMES[compact]
+        if role.endswith("_kt") and source_units(header) & {"ppm", "%", "wt%", "g/t"}:
+            return None
+        return role
     if compact == "treo+y2o3" and re.sub(r"\s", "", basis).casefold() == compact:
         return "treo_ppm"
     if "treo" not in compact or "/" in compact:
@@ -82,6 +112,14 @@ def grid_field(header: str, basis: str) -> FieldName | None:
         return header_field(oxide, basis)
     if NUMBERED_TOTAL.fullmatch(header):
         return "treo_ppm"
+    if len(source_units(header)) > 1:
+        # Retain a single conflicting literal for diagnostics. No grade is
+        # normalized until the unit validator finds exactly one scale.
+        return "treo_ppm" if re.fullmatch(r"TREO[\s()%]*", _UNIT.sub("", header), re.I) else None
+    if role := _layered_role(_canonical(header)):
+        return role
+    if re.search(r"\bgrades?\b", header, re.I) and source_units(header) & {"t", "kt", "Mt"}:
+        return None
     text = re.sub(r"\bgrades?\b", "", GRADE_MARK.sub("", header), flags=re.I)
     text = re.sub(r"^ore\s*\|\s*(?=tonnes?\b|tonnage\b)", "", text, flags=re.I)
     return header_field(text, basis)
@@ -103,6 +141,9 @@ GRADE_FIELDS = {
 
 def research_column(header: str) -> tuple[str, str] | None:
     """Match only whole analytes; enrichment, ratios and oxide sums are different bases."""
+    name = _canonical(header)
+    if role := _layered_role(name):
+        return role.rsplit("_", 1)[0], next(iter(source_units(header)))
     text = normalize("NFKC", header).replace("−", "-").replace("–", "-")
     text = re.sub(r"[*†‡]+", "", text).replace("|", " ")
     text = re.sub(r"\b(?:(?i:millions?)|M)\b(?=[() ]*(?i:tonnes)\b)", "Mt", text)

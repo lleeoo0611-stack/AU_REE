@@ -534,6 +534,10 @@ def test_positive_native_layout_and_model_agreement(tmp_path, catalog, repo, sdk
         " sensitivity analysis",
         " peer comparison",
         " % of total HM",
+        " soluble TREO",
+        " exchangeable TREO",
+        " TREO by ammonium sulphate extraction",
+        " partial digestion TREO",
     ],
 )
 def test_untrusted_scenario_cannot_be_promoted_by_a_live_receipt(
