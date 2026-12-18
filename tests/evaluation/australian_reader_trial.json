@@ -1,0 +1,62 @@
+{
+  "reader": "0fd7148472fc4ad26759eebe0af00c1bed423de53d03f605b30c98c3e182ad2e",
+  "preregistration": "3e9c60693c5126aab16d035f035ce6bc2df3b621b9e6543fcda95e2a0b2360b3",
+  "use": "AUSTRALIAN_TRANSFER",
+  "scope": "Issuer-level split. First current classified project mineral resource estimate with whole-ore rare earth grade and tonnage in each positive report. Evaluate ore mass, grade, units and category including labelled subtotals and totals. Count other positive lines as unlabelled. Screen whole negative reports. If no such table, report as out of scope. Keep all documents.",
+  "projects": [
+    {
+      "issuer": "AHK",
+      "project": "Sandy Mitchell",
+      "jurisdiction": "AU-QLD",
+      "cohort": "JORC",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03155008-2A1706863",
+      "family": "Sandy Mitchell",
+      "aliases": [],
+      "project_id": "37182049-968f-5663-bec4-9660531ea10c",
+      "document_sha256": "9976b3edf18cfcca78d849be1ec54d3d1b164a25a680a9b448f5acc7d773ea76",
+      "pages": 17,
+      "layout_sha256": "d5ff6d1fbf439671d5908286b941ffe2ac88e218e4f67e168121ddff988f4711",
+      "target_page": 5,
+      "signatures": {
+        "b1ddb59d875826455593c812e236137202337b6226db154662cd764a5da608dc": "003f8174d8ce2b6a1d97cda5fe38698a9b6c82d28414800c300f6453e6d25256",
+        "1d2c69ba08cdcbf4caf0566903eaf65d99f4fa3eaca0c837419c27f640865705": "5d343ab4e9f849fd817fff995112b02be8766e5ec70cac7d12bc76047627bbf2",
+        "727f22d1cdfb1ca69034504fc03e8cad08a51deab78053b15b8d708ae62a8dbc": "aae7b69745b09bbd9a964bd931992db121aa2f7fd2c5e84e98fd8cb44fa4dbaa",
+        "c1bfb1baecdc4fff1a484f6766595cbaec7fba94e72aa0f219af06b18cb2b175": "1fbc3ef5b13a4a2a87456364ca30d0b1e7c1a292f6f714001fd5d54c9743550c",
+        "721cabe11f6301728ef86d52c9b4d08a31d54019cc37383da2104f598b57fcd9": "e78d7aa9a819703478231565dfd86d3ca702f28e30aa65bd83ec6ba76fc1ba55"
+      },
+      "image_only_rows": 0
+    },
+    {
+      "issuer": "GRL",
+      "project": "Narraburra",
+      "jurisdiction": "AU-NSW",
+      "cohort": "JORC",
+      "url": "https://orbitresources.au/downloads/announcements/grl_2023041901.pdf",
+      "family": "Narraburra",
+      "aliases": [],
+      "project_id": "28510b00-e73b-52f0-8591-7070bb9acc8a",
+      "document_sha256": "d15d328c5c4d023ba6fed4a6f7b6f80bcf2d94a5561683749ec7544e0972a716",
+      "pages": 40,
+      "layout_sha256": "25c479547fda08a30cd4db3fe0801382203390b04c371e50a28b5bbfbd46144f",
+      "target_page": 6,
+      "signatures": {},
+      "image_only_rows": 10
+    },
+    {
+      "issuer": "KFM",
+      "project": "Copper Blow",
+      "jurisdiction": "AU-NSW",
+      "cohort": "CONTROL",
+      "url": "https://asx.api.markitdigital.com/asx-research/1.0/file/2924-03173038-6A1359829",
+      "family": "Copper Blow",
+      "aliases": [],
+      "project_id": "0bc8b069-7062-54a7-b2a1-81e3e3b5454b",
+      "document_sha256": "98b8653083e184975f531903a72ca5b0c03bac9f1b117a007449dbce4de412cf",
+      "pages": 22,
+      "layout_sha256": "ff46ca02688e56116ab15e4848649f37e75eb47749636e3346170164fb42d03d",
+      "target_page": null,
+      "signatures": {},
+      "image_only_rows": 0
+    }
+  ]
+}

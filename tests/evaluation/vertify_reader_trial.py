@@ -24,6 +24,7 @@ from validation.grouped import check_split
 from validation.units import UnitNormalizer
 
 TRIAL = Path(__file__).with_name("reader_trial.json")
+AU_TRIAL = TRIAL.with_name("australian_reader_trial.json")
 SELECTION = (
     "issuer",
     "project",
@@ -37,6 +38,34 @@ SELECTION = (
 )
 
 
+def _check_roster(case, roster, *, australian):
+    names = {identity(v) for v in (case["project"], case["family"], *case["aliases"])}
+    for p in roster.projects:
+        same_id = case["project_id"] == str(p.project_id)
+        if (
+            australian
+            and p.project_id in roster.reserved
+            and same_id
+            and (p.issuer is None or case["issuer"] == p.issuer)
+            and case["jurisdiction"] == f"AU-{p.state}"
+            and (case["project"], case["family"], case["aliases"]) == (p.name, p.family, p.aliases)
+        ):
+            # An exact prospective identity can be opened for evaluation only.
+            # Always check all other projects and the source archive as well.
+            continue
+        if (
+            same_id
+            or case["issuer"] == p.issuer
+            or names.intersection(identity(v) for v in (p.name, p.family, *p.aliases))
+        ):
+            raise ValueError("National roster overlap")
+    if any(
+        case["url"] == src.url or case["document_sha256"] == src.sha256
+        for src in roster.sources.values()
+    ):
+        raise ValueError("National source overlap")
+
+
 def validate(design, *, replay=True):
     if replay and design["reader"] != frozen_reader():
         raise ValueError("Replay with the frozen reader")
@@ -46,35 +75,35 @@ def validate(design, *, replay=True):
         scope=design["scope"],
         projects=[{k: p[k] for k in SELECTION} for p in cases],
     )
-    if design["use"] != "INDEPENDENT_PAGE_TRIAL" or (
+    australian = design["use"] == "AUSTRALIAN_TRANSFER"
+    if design["use"] not in {"AUSTRALIAN_TRANSFER", "INDEPENDENT_PAGE_TRIAL"} or (
         sha256(json.dumps(selection).encode()).hexdigest() != design["preregistration"]
     ):
         raise ValueError("Changed selection or scoring scope")
-    if len({c["cohort"] for c in cases}) != len(cases):
+    previous = []
+    if australian:
+        if (
+            {p["cohort"] for p in cases} != {"JORC", "CONTROL"}
+            or not all(p["jurisdiction"].startswith("AU-") for p in cases)
+            or len({identity(p["family"]) for p in cases}) != len(cases)
+        ):
+            raise ValueError("Invalid Australian trial groups")
+        previous = read_json(TRIAL)["projects"]
+    elif len({c["cohort"] for c in cases}) != len(cases):
         raise ValueError("One report per trial cohort expected")
     history = panels(read_json(GENERALIZATION))["projects"] + read_json(SET)["projects"]
-    check_split(groups(history), groups(cases))
-    # Reuse the pilot and archive collision checks. Only the page list is needed here.
-    projects = []
-    for c in cases:
-        positive = bool(c["signatures"])
-        if positive != (c["target_page"] is not None):
-            raise ValueError("Inconsistent target page")
-        projects.append(dict(c, reference=[[c["target_page"]]] if positive else []))
-    validate_set(dict(use="RESEARCH_ONLY", projects=projects))
+    check_split(groups(history + previous), groups(cases))
     roster = load_roster()
-    excluded = {identity(v) for p in roster.projects for v in (p.name, p.family, *p.aliases)}
     for c in cases:
+        _check_roster(c, roster, australian=australian)
+        images = c["image_only_rows"] if australian else 0
         if (
-            c["issuer"] in {p.issuer for p in roster.projects}
-            or c["project_id"] in {str(p.project_id) for p in roster.projects}
-            or any(identity(v) in excluded for v in (c["project"], c["family"], *c["aliases"]))
-            or any(
-                c["url"] == s.url or c["document_sha256"] == s.sha256
-                for s in roster.sources.values()
-            )
+            type(images) is not int
+            or images < 0
+            or (images and c["signatures"])
+            or bool(c["signatures"] or images) != (c["target_page"] is not None)
         ):
-            raise ValueError("National roster overlap")
+            raise ValueError("Invalid reference coverage")
         sig = c["signatures"]
         if (
             (c["target_page"] is None) != (c["cohort"] == "CONTROL")
@@ -86,15 +115,44 @@ def validate(design, *, replay=True):
         ):
             raise ValueError("Invalid reference signatures")
 
+    # The older trial includes all three cohorts required by the archive validator.
+    # Archival cases are only used for collision checks, never for scoring.
+    projects = [
+        dict(c, reference=[[c["target_page"]]] if c["target_page"] is not None else [])
+        for c in previous + cases
+    ]
+    validate_set(dict(use="RESEARCH_ONLY", projects=projects))
+
+
+def load_design(panel):
+    """The original run keeps its own reader lock even after it becomes regression data."""
+    if panel == "original":
+        trial = read_json(TRIAL)
+        validate(trial)
+        return trial
+    if panel not in {"australian", "regression"}:
+        raise ValueError("Unknown trial panel")
+    current = read_json(AU_TRIAL)
+    validate(current)
+    if panel == "australian":
+        return current
+    previous = read_json(TRIAL)
+    validate(previous, replay=False)
+    return previous
+
 
 def stamp(value):
     return sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
 
 
-def compare(digest, signatures, proposals):
+def compare(digest, signatures, proposals, *, basis_aware=False, image_only=False):
     """Score only preregistered lines in positives. All lines count in a control."""
+    # The current prediction contract exports only TREO. Never infer the
+    # proposal's analyte from a reference, even if both numbers coincide.
     scored = Counter(
-        stamp(row) for row in proposals if not signatures or stamp([digest, *row[:2]]) in signatures
+        stamp(["TREO", *row]) if basis_aware else stamp(row)
+        for row in proposals
+        if not image_only and (not signatures or stamp([digest, *row[:2]]) in signatures)
     )
     expected = Counter(signatures.values())
     hits = (expected & scored).total()
@@ -104,6 +162,28 @@ def compare(digest, signatures, proposals):
         extra=scored.total() - hits,
         missed=expected.total() - hits,
         unscored=len(proposals) - scored.total(),
+    )
+
+
+def summarize_trial(results):
+    """Keep count-only tables separate from exact rows and whole control documents."""
+    controls = [r for r in results if r["target_hit"] is None]
+    counts = Counter()
+    for r in results:
+        for key in ("expected", "exact", "extra", "missed", "unscored", "image_only_rows"):
+            counts[key] += r[key]
+    tp = counts["exact"]
+    proposed = tp + counts["extra"]
+    return dict(
+        **counts,
+        target_pages=len(results) - len(controls),
+        target_hits=sum(r["target_hit"] is True for r in results),
+        precision=tp / proposed if proposed else None,
+        recall=tp / counts["expected"] if counts["expected"] else None,
+        controls=len(controls),
+        control_alert_rate=sum(r["extra"] > 0 for r in controls) / len(controls)
+        if controls
+        else None,
     )
 
 
@@ -126,10 +206,13 @@ def evaluate(case, data, reader):
     proposals = prediction(data, digest, decisions)
     # Join the opaque reference keys only after discovery and interpretation.
     target = case["target_page"]
+    images = case.get("image_only_rows", 0)
     anchors = set()
     blocked = Counter()
     for decision, grade in zip(decisions, grades, strict=True):
         key = stamp([digest, decision.page, decision.line])
+        if images and decision.page == target and decision.status != "READING":
+            blocked.update(grade.reasons)
         if key in case["signatures"]:
             if decision.page != target:
                 raise ValueError("Reference outside target page")
@@ -137,6 +220,11 @@ def evaluate(case, data, reader):
             if decision.status != "READING":
                 blocked.update(grade.reasons)
 
+    target_issues = Counter(
+        issue.code for issue in result.recovery.issues if target and issue.page == target
+    )
+    if target is not None and target not in result.pages:
+        target_issues.update(["TARGET_NOT_SELECTED"])
     return dict(
         pages=len(pages),
         selected=len(result.pages),
@@ -145,7 +233,16 @@ def evaluate(case, data, reader):
         target_hit=target in result.pages if target is not None else None,
         anchored=len(anchors),
         unresolved_reasons=dict(blocked),
-        **compare(digest, case["signatures"], proposals),
+        target_issues=dict(target_issues),
+        image_only_rows=images,
+        target_readings=sum(row[0] == target for row in proposals),
+        **compare(
+            digest,
+            case["signatures"],
+            proposals,
+            basis_aware="image_only_rows" in case,
+            image_only=bool(images),
+        ),
     )
 
 
@@ -156,9 +253,24 @@ if __name__ == "__main__":
     cli.add_argument("--directory", type=Path, required=True)
     cli.add_argument("--assets", type=Path, required=True)
     cli.add_argument("--ocr", action="store_true")
+    group = cli.add_mutually_exclusive_group()
+    group.add_argument(
+        "--australian",
+        dest="panel",
+        action="store_const",
+        const="australian",
+        help="Replay the Australian assay trial",
+    )
+    group.add_argument(
+        "--opened-regression",
+        dest="panel",
+        action="store_const",
+        const="regression",
+        help="Recheck the earlier opened trial with the Australian reader",
+    )
+    cli.set_defaults(panel="original")
     args = cli.parse_args()
-    trial = read_json(TRIAL)
-    validate(trial)
+    trial = load_design(args.panel)
     rights = Rights(
         license_status="RESTRICTED",
         acquire=args.local_rights_confirmed,
@@ -174,5 +286,13 @@ if __name__ == "__main__":
     counts = {}
     for case in trial["projects"]:
         d = case["document_sha256"]
-        counts[case["cohort"]] = evaluate(case, approved_pdf(args.directory, d, rights, d), reader)
+        key = case["issuer"] if args.panel != "original" else case["cohort"]
+        counts[key] = evaluate(case, approved_pdf(args.directory, d, rights, d), reader)
+    if args.panel != "original":
+        counts = dict(
+            panel=args.panel,
+            reader=frozen_reader(),
+            reports=counts,
+            summary=summarize_trial(list(counts.values())),
+        )
     print(json.dumps(counts, sort_keys=True))

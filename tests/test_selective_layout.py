@@ -305,3 +305,119 @@ def test_trial_refuses_changed_pdf_and_text_before_layout(monkeypatch):
     monkeypatch.setattr(trial, "poppler", lambda data: ["changed"])
     with pytest.raises(ValueError, match="layout"):
         trial.evaluate(case, b"input", None)
+
+
+def test_australian_selection_is_sealed_and_has_no_duplicate_trial_or_development_identity():
+    from hashlib import sha256
+
+    import pytest
+
+    from evaluation.vertify_reader_trial import AU_TRIAL, validate
+    from ingestion.intake import read_json
+
+    assert sha256(AU_TRIAL.read_bytes().rstrip()).hexdigest() == (
+        "324d5cdf26d7c71e33a9ca454ebd77cb1934ea20429e17ccf6dcfe9fa1050692"
+    )
+    design = read_json(AU_TRIAL)
+    validate(design, replay=False)
+    case = next(p for p in design["projects"] if p["image_only_rows"])
+    case["image_only_rows"] = -1
+    with pytest.raises(ValueError, match="reference"):
+        validate(design, replay=False)
+    case["issuer"] = design["projects"][0]["issuer"]
+    with pytest.raises(ValueError, match="selection"):
+        validate(design, replay=False)
+
+
+def test_basis_is_part_of_the_independent_signature_even_with_identical_numbers():
+    from evaluation.vertify_reader_trial import compare, stamp
+
+    doc = "d" * 64
+    row = [1, 3, "MEASURED", "1" * 64, "2" * 64]
+    key = stamp([doc, 1, 3])
+    for spec, hits in [("TREO", 1), ("TREO+Y", 0), ("EXTRACTABLE", 0)]:
+        result = compare(doc, {key: stamp([spec, *row])}, [row], basis_aware=True)
+        assert result["exact"] == hits
+        assert result["extra"] == result["missed"] == 1 - hits
+
+
+def test_image_counts_do_not_turn_into_true_negatives_or_perfect_precision():
+    from evaluation.vertify_reader_trial import compare, summarize_trial
+
+    text = dict(target_hit=True, image_only_rows=0, **compare("d", {"a": "b"}, []))
+    image = dict(target_hit=False, image_only_rows=3, **compare("d", {}, [], image_only=True))
+    control = dict(target_hit=None, image_only_rows=0, **compare("d", {}, []))
+    scores = summarize_trial([text, image, control])
+    assert scores["target_pages"] == 2 and scores["target_hits"] == 1
+    assert scores["image_only_rows"] == 3
+    assert scores["missed"] == 1 and scores["recall"] == 0
+    assert scores["precision"] is None
+    assert scores["controls"] == 1 and scores["control_alert_rate"] == 0
+    proposal = [1, 2, "TOTAL", "a", "b"]
+    assert compare("d", {}, [proposal], image_only=True)["unscored"] == 1
+    assert compare("d", {}, [proposal], image_only=True)["extra"] == 0
+    negative = dict(control, extra=2)
+    assert summarize_trial([negative, control])["control_alert_rate"] == 0.5
+    assert summarize_trial([text])["control_alert_rate"] is None
+
+
+def test_prior_trial_is_replayable_as_regression_only_with_a_bound_reader(monkeypatch):
+    import pytest
+
+    from evaluation import vertify_reader_trial as trial
+
+    previous = trial.read_json(trial.TRIAL)
+    current = trial.read_json(trial.AU_TRIAL)
+    monkeypatch.setattr(trial, "frozen_reader", lambda: current["reader"])
+    assert trial.load_design("australian") == current
+    assert trial.load_design("regression") == previous
+    with pytest.raises(ValueError, match="reader"):
+        trial.load_design("original")
+    monkeypatch.setattr(trial, "frozen_reader", lambda: "0" * 64)
+    with pytest.raises(ValueError, match="reader"):
+        trial.load_design("regression")
+
+
+def test_prospective_exception_cannot_open_a_training_project_or_a_renamed_holdout():
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    import pytest
+
+    from evaluation.vertify_reader_trial import _check_roster
+
+    project = SimpleNamespace(
+        project_id=UUID(int=1), issuer=None, state="SA", name="Sample", family="Sample", aliases=[]
+    )
+    roster = SimpleNamespace(projects=[project], reserved=[project.project_id], sources={})
+    case = dict(
+        project_id=str(project.project_id),
+        issuer="XYZ",
+        jurisdiction="AU-SA",
+        project="Sample",
+        family="Sample",
+        aliases=[],
+    )
+    _check_roster(case, roster, australian=True)
+    for change in [{"project": "Another"}, {"jurisdiction": "AU-VIC"}, {"aliases": ["Unrelated"]}]:
+        with pytest.raises(ValueError, match="roster"):
+            _check_roster(case | change, roster, australian=True)
+    with pytest.raises(ValueError, match="roster"):
+        _check_roster(case, roster, australian=False)
+    roster.reserved.clear()
+    with pytest.raises(ValueError, match="roster"):
+        _check_roster(case, roster, australian=True)
+
+
+def test_scoped_metrics_count_wrong_values_as_an_extra_and_a_miss():
+    from evaluation.vertify_reader_trial import compare, stamp, summarize_trial
+
+    key = "f" * 64
+    a = [1, 1, "TOTAL", "mass", "grade"]
+    b = [1, 2, "MEASURED", "mass", "grade"]
+    anchors = {stamp([key, *r[:2]]): stamp(r) for r in (a, b)}
+    proposals = [a, [*b[:-1], "wrong"], [3, *a[1:]]]
+    scored = dict(target_hit=True, image_only_rows=0, **compare(key, anchors, proposals))
+    totals = summarize_trial([scored])
+    assert (totals["exact"], totals["extra"], totals["missed"], totals["unscored"]) == (1, 1, 1, 1)
+    assert totals["precision"] == totals["recall"] == 0.5

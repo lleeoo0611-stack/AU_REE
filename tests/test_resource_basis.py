@@ -43,6 +43,18 @@ def test_partial_extraction_never_upgraded_by_mass_or_missing_amount(description
     assert not resolve_basis("TREO", tuple(text.splitlines())).usable
 
 
+@pytest.mark.parametrize("contained", [True, False])
+def test_explicit_total_digest_keeps_existing_positive_evidence(contained):
+    note = "TREO is defined as total digestion TREO."
+    h = HEAD + (("Contained TREO (kt)",) if contained else ())
+    row = ("Measured", "2", "500") + (("1",) if contained else ())
+    text = "\n".join((TITLE, band(*h), band(*row), note))
+    grid = replace(table(h, [row], title=TITLE), notes=(note,))
+    assert grid_record(grid, 1, "TREO")[1] == "Measured"
+    assert [r.level for r in read(text).rows] == ["A" if contained else "C"]
+    assert [r.level for r in read(text, reader=Cached(grid)).rows] == ["A" if contained else "B"]
+
+
 def test_distinguish_sample_from_method_and_measured_quantity():
     whole = resolve_basis("TREO ppm", ("TREO is determined by total digestion.",))
     assert whole.usable and whole.method == "TOTAL_DIGESTION" and whole.material == "WHOLE_ORE"
