@@ -6,6 +6,7 @@ from decimal import Decimal, localcontext
 
 from pydantic import Field, TypeAdapter
 
+from domain.checks import component_conflicts
 from schemas._base import StrictModel, Text
 from schemas.ontology import WireDecimal
 from schemas.policies import DomainConfig
@@ -32,6 +33,33 @@ class UnitNormalizer:
         for name, spec in self._units.items():
             if spec.factors.get(spec.target) != 1 or any(f <= 0 for f in spec.factors.values()):
                 raise ValueError(f"UNIT_ERROR: invalid conversion factors for {name}")
+
+    def resource_field(self, name: str, raw: str, unit: str) -> Measurement:
+        kind = (
+            "ore_mass"
+            if name == "tonnage_mt"
+            else "contained_mass"
+            if name.startswith("contained")
+            else "mass_grade"
+        )
+        return self.convert(kind, raw, unit, source_basis=name, target_basis=name)
+
+    def component_issues(
+        self, total: Decimal, role: str, text: str, unit: str | None
+    ) -> tuple[str, ...]:
+        """Screen a printed grade. This never supplies an absent basket definition."""
+        if not unit:
+            return ("UNRESOLVED_COMPONENT",)
+        try:
+            raw = text.strip().removesuffix(unit).strip()
+            value = self.resource_field(role, raw, unit).normalized_value
+        except ValueError:
+            return ("UNRESOLVED_COMPONENT",)
+        return component_conflicts(
+            total,
+            without_cerium=value if role == "treo_no_ce_ppm" else None,
+            magnetic=value if role == "mreo_ppm" else None,
+        )
 
     def convert(
         self,

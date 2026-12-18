@@ -159,6 +159,45 @@ def sample_basis(text: str) -> Sample:
     return "RECOVERED" if measurement == "RECOVERED" else "LEACHABLE"
 
 
+_CUTOFF = re.compile(
+    r"\(\s*(?:≥|>=?|≤|<=?)?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*ppm\s+treo\s*\+\s*sc2o3"
+    r"\s+cut[ -]?off(?: grade)?\s*\)\.?$"
+)
+
+
+def is_separate_cutoff(caption: str, columns: tuple[str, ...]) -> bool:
+    """Only a complete threshold clause with distinct, unambiguous grade columns.
+
+    This never establishes whether the issuer includes Sc in the printed TREO.
+    Do not apply to a footnote, a column label or unconstrained page text.
+    """
+    text = _fold(caption)
+    clause = _CUTOFF.search(text)
+    if not clause:
+        return False
+    title = text[: clause.start()].strip()
+    if sample_basis(title) != "WHOLE_ORE" or _assay(title) != ("UNSPECIFIED", "TOTAL"):
+        return False
+    if not re.search(r"\b(?:mre|mineral resources?(?: estimate)?)$", title) or re.search(
+        r"\b(?:treo|sc2o3|scandium)\b", title
+    ):
+        return False
+    labels = [_fold(x) for x in columns]
+    for analyte in ("treo", "sc2o3"):
+        if sum(bool(re.fullmatch(analyte + r"\s*(?:\(ppm\)|ppm)", x)) for x in labels) != 1:
+            return False
+    return not any(_EXTRA_OXIDE.search(x) for x in labels)
+
+
+def resolve_table_basis(
+    header: str, columns: tuple[str, ...], captions: tuple[str, ...], notes: tuple[str, ...]
+) -> GradeBasis:
+    """Scope the caption only. Every independent note retains its veto."""
+    if len(captions) == 1 and is_separate_cutoff(captions[0], columns):
+        return resolve_basis(header, notes)
+    return resolve_basis(header, notes + captions)
+
+
 def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     """Bind a marked note exactly once. Unmarked definitions also veto contradictions."""
     folded = _fold(header)

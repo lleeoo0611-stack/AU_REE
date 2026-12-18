@@ -2,7 +2,14 @@ import re
 from typing import Literal
 from unicodedata import normalize
 
-from .basis import GRADE_MARK, NUMBERED_TOTAL, oxide_path
+from .basis import (
+    GRADE_MARK,
+    NUMBERED_TOTAL,
+    GradeBasis,
+    is_separate_cutoff,
+    oxide_path,
+    resolve_basis,
+)
 from .checks import treo_columns
 
 FieldName = Literal[
@@ -114,6 +121,17 @@ def grade_analyte(header: str) -> str | None:
     return match[0] if match else None
 
 
+def inventory_issue(header: str, numeric: bool) -> str | None:
+    """An unidentified data column can conceal an additional grade or amount."""
+    if numeric and re.fullmatch(r"[\s()|]*(?:Mt|kt|t|ppm|wt%|%)?[\s()|]*", header):
+        return "INCOMPLETE_COLUMN_INVENTORY"
+    if re.search(r"\b(?:contained|metal content)\b", header, re.I) or (
+        "treo" in header.casefold() and source_units(header) & {"Mt", "kt", "t"}
+    ):
+        return "UNRESOLVED_CONTAINED_HEADER"
+    return None
+
+
 def grid_field(header: str, basis: str) -> FieldName | None:
     """Candidate only. A marked grade still needs the matching local definition."""
     if re.fullmatch(
@@ -200,3 +218,24 @@ def column_period(header: str) -> str | None:
     parent, separator, _ = header.partition(" | ")
     match = PERIOD_PARENT.fullmatch(parent.strip())
     return match["period"] if separator and match else None
+
+
+def native_basis(text: str, columns: tuple[str, ...], captions: tuple[str, ...]) -> GradeBasis:
+    """Scope only a uniquely corroborated caption and complete printed header."""
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    key = " ".join(" ".join(columns).split())
+    if not key or lines.count(key) != 1:
+        return resolve_basis("TREO", tuple(lines))
+    header = lines.index(key)
+    if len(captions) == 1 and is_separate_cutoff(captions[0], columns):
+        caption = " ".join(captions[0].split())
+        if lines.count(caption) == 1 and lines.index(caption) < header:
+            lines[lines.index(caption)] = ""
+    # A neighbouring, fully identified minus-Ce column is not a basket definition.
+    # Keep the rest of the printed line and every other occurrence as vetoes.
+    roles = [grid_field(label, "TREO") for label in columns]
+    if roles.count("treo_ppm") == roles.count("treo_no_ce_ppm") == 1:
+        lines[header] = " ".join(
+            label for label, role in zip(columns, roles, strict=True) if role != "treo_no_ce_ppm"
+        )
+    return resolve_basis("TREO", tuple(lines))

@@ -205,7 +205,11 @@ def header_paths(table: Table) -> list[str]:
 
 
 def column_roles(table: Table, basis: str = "TREO") -> list[str | None]:
-    leaves = header_paths(table)
+    return path_roles(header_paths(table), basis)
+
+
+def path_roles(leaves: list[str], basis: str = "TREO") -> list[str | None]:
+    """Resolve complete paths identically for the grid and a model-independent audit."""
     roles: list[str | None] = [grid_field(h, basis) for h in leaves]
     # A bare mass scale is usable only in a uniquely typed grid. Never infer
     # ore mass from a contained-metal column or choose between competing masses.

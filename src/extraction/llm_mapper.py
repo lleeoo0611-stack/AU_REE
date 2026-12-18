@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 
 from pydantic import Field, PositiveInt
 
-from domain.basis import resolve_basis
+from domain.basis import resolve_table_basis
 from domain.headers import _UNIT as _UNIT
 from domain.headers import grid_field as header_field
 from domain.headers import source_units
@@ -70,6 +70,7 @@ class Record(StrictModel):
     row: int = Field(ge=0)
     label: Text
     cells: list[SourceCell]
+    captions: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
     @property
@@ -109,7 +110,7 @@ class Record(StrictModel):
             row=self.row,
             label=self.label,
             cells=cells,
-            notes=self.notes,
+            notes=self.captions + self.notes,
         )
 
 
@@ -150,7 +151,7 @@ def grid_record(table: Table, row: int, basis: str) -> tuple[list[SourceCell], s
         raise ValueError("HEADER_MAPPING_ERROR")
     if any(
         roles[i] in {"treo_ppm", "contained_treo_kt"}
-        and not resolve_basis(paths[i], table.notes + table.captions).usable
+        and not resolve_table_basis(paths[i], tuple(paths), table.captions, table.notes).usable
         for i in required
     ):
         raise ValueError("SEMANTIC_BASIS_CONFLICT")
@@ -224,7 +225,8 @@ def from_table(table: Table, row: int, context: Context, digest: str) -> Record:
         row=row,
         label=label,
         cells=cells,
-        notes=list(table.captions + table.notes),
+        captions=list(table.captions),
+        notes=list(table.notes),
     )
 
 
@@ -281,7 +283,12 @@ def validate_row(
     resolved = [(v, _resolve(record, v)) for v in item.values]
     if any(
         v.field in {"treo_ppm", "contained_treo_kt"}
-        and not resolve_basis(v.header, tuple(record.notes)).usable
+        and not resolve_table_basis(
+            v.header,
+            tuple(c.header for c in record.cells),
+            tuple(record.captions),
+            tuple(record.notes),
+        ).usable
         for v in item.values
     ):
         raise MappingError("SEMANTIC_BASIS_CONFLICT", "treo_ppm")
@@ -304,17 +311,8 @@ def validate_row(
         field = raw.field
         if field in values:
             raise MappingError("HEADER_MAPPING_ERROR", field)
-        kind = (
-            "ore_mass"
-            if field == "tonnage_mt"
-            else "contained_mass"
-            if field.startswith("contained")
-            else "mass_grade"
-        )
         try:
-            measure = units.convert(
-                kind, raw.value, raw.unit, source_basis=field, target_basis=field
-            )
+            measure = units.resource_field(field, raw.value, raw.unit)
         except ValueError as exc:
             raise MappingError("UNIT_ERROR", field) from exc
         values[field] = measure.normalized_value

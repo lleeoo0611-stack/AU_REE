@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
 
-from domain.basis import GradeBasis, Sample, oxide_path, resolve_basis
-from domain.checks import component_conflicts, mass_balance
-from domain.headers import source_units
+from domain.basis import GradeBasis, Sample, oxide_path, resolve_table_basis
+from domain.checks import mass_balance
+from domain.headers import inventory_issue, source_units
 from validation.units import Measurement, UnitNormalizer
 
 from .llm_mapper import _category, grid_record
@@ -104,25 +104,16 @@ def _reports(t: Table, w: Witness, problems: list[str]) -> list[Report]:
     roles = column_roles(t)
     reports = []
     for index, (role, header) in enumerate(zip(roles, header_paths(t), strict=True)):
-        # An unlabelled column can hide a second grade or a reported amount.
-        # A blank title cannot prove that the issuer omitted contained TREO.
-        if (
-            role is None
-            and re.fullmatch(r"[\s()|]*(?:Mt|kt|t|ppm|wt%|%)?[\s()|]*", header)
-            and any(
+        if role is None:
+            numeric = any(
                 not c.header and c.col <= index < c.end_col and re.search(r"\d", c.text)
                 for c in t.cells
             )
-        ):
-            problems.append("INCOMPLETE_COLUMN_INVENTORY")
+            if issue := inventory_issue(header, numeric):
+                problems.append(issue)
         if role != "contained_treo_kt":
-            if role is None and (
-                re.search(r"\b(?:contained|metal content)\b", header, re.I)
-                or ("treo" in header.casefold() and source_units(header) & {"Mt", "kt", "t"})
-            ):
-                problems.append("UNRESOLVED_CONTAINED_HEADER")
             continue
-        if not resolve_basis(header, t.notes + t.captions).usable:
+        if not resolve_table_basis(header, t.headers, t.captions, t.notes).usable:
             problems.append("UNRESOLVED_CONTAINED_HEADER")
         if roles.count(role) > 1:
             problems.append("AMBIGUOUS_CONTAINED_COLUMN")
@@ -190,24 +181,7 @@ def _components(
         ):
             problems.append("UNRESOLVED_COMPONENT")
             continue
-        try:
-            val = units.convert(
-                "mass_grade",
-                c.text.strip().removesuffix(unit).strip(),
-                unit,
-                source_basis=role,
-                target_basis=role,
-            )
-        except ValueError:
-            problems.append("UNRESOLVED_COMPONENT")
-            continue
-        problems.extend(
-            component_conflicts(
-                d.treo.normalized_value,
-                without_cerium=val.normalized_value if role == "treo_no_ce_ppm" else None,
-                magnetic=val.normalized_value if role == "mreo_ppm" else None,
-            )
-        )
+        problems.extend(units.component_issues(d.treo.normalized_value, role, c.text, unit))
     return components
 
 
