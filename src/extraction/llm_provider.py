@@ -1,11 +1,14 @@
 """Explicit mock/live boundary. Treat PDF text and OCR as untrusted data."""
 
 import json
+import re
 from collections.abc import Callable
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Literal
+
+from pydantic import ValidationError
 
 from domain.headers import FieldName as FieldName
 from ingestion.registry import Receipt, content_id
@@ -17,6 +20,10 @@ from .semantic import INSTRUCTIONS, TablePlan, TableRun, readback
 from .table_evidence import TableInput
 
 TableKind = Literal["MINERAL_RESOURCE", "ORE_RESERVE", "UNKNOWN"]
+
+
+class TableRejection(ValueError):
+    """Safe to count without logging the document, proposal or a validation traceback."""
 
 
 class Route(StrictModel):
@@ -144,8 +151,14 @@ class Provider:
         else:
             model = self.model("extract")
             raw = self._complete(model, TablePlan, INSTRUCTIONS, data)
-        plan = TablePlan.model_validate_json(raw)
-        values = readback(source, plan)
+        try:
+            plan = TablePlan.model_validate_json(raw)
+            values = readback(source, plan)
+        except ValidationError:
+            raise TableRejection("INVALID_TABLE_PLAN") from None
+        except ValueError as exc:
+            code = str(exc) if re.fullmatch("[A-Z_]+", str(exc)) else "INVALID_EVIDENCE"
+            raise TableRejection(code) from None
         trace = dict(
             document_sha256=source.document_sha256,
             source_id=source.source_id,

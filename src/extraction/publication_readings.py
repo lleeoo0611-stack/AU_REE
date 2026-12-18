@@ -5,7 +5,7 @@ from dataclasses import asdict
 from hashlib import sha256
 from uuid import UUID
 
-from domain.basis import resolve_basis
+from domain.headers import native_basis
 from schemas import Evidence
 from validation.selection import Version
 from validation.units import UnitNormalizer
@@ -50,6 +50,7 @@ def bind_readings(
         ):
             raise ValueError("SEMANTIC_DISCLOSURE_CONFLICT")
         ctx = d.context
+        tables = [t for p in pages if p.number == d.page for t in p.tables if t.ref == job.table_id]
         if (
             d.status != "READING"
             or d.reasons
@@ -59,7 +60,8 @@ def bind_readings(
             or ctx.kind != "MINERAL_RESOURCE"
             or ctx.scenario not in {"BASE_CASE", "UNSPECIFIED"}
             or (ctx.category, ctx.row_type) != (row.category, row.row_type)
-            or not resolve_basis("TREO", tuple(native.pages[d.page].splitlines())).usable
+            or len(tables) != 1
+            or not native_basis(native.pages[d.page], tables[0].headers, tables[0].captions).usable
         ):
             raise ValueError("SEMANTIC_SCOPE_CONFLICT")
         used.add((d.page, d.line))

@@ -72,6 +72,16 @@ class TableInput:
                 entries[entry.id] = entry
         return entries
 
+    def header_paths(self) -> dict[tuple[str, int], list[GridCell]]:
+        """Bind every physical column to its ordered parents, including merged spans."""
+        paths: dict[tuple[str, int], list[GridCell]] = {}
+        for part in self.parts:
+            for cell in part.cells:
+                if cell.header:
+                    for col in range(cell.col, cell.end_col):
+                        paths.setdefault((part.id, col), []).append(cell)
+        return paths
+
 
 def _context(page: Page, table: Table, key: str, words: tuple[Word, ...]) -> Iterator[Passage]:
     # Reading order, never a fixed number of text lines. Don't borrow another

@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 from typing import Literal
 
-from domain.basis import GradeBasis, resolve_basis
+from domain.basis import GradeBasis, resolve_basis, resolve_table_basis
 from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
 
@@ -102,7 +102,8 @@ def grade_basis(w: Witness, t: Table | None, ctx: Context) -> GradeBasis:
     headings = tuple(
         c.text
         for c in ctx.evidence
-        if c.source
+        if not (t and c.source == "CAPTION" and c.text in t.captions)
+        and c.source
         in {
             "TEXT_HEADING",
             "CAPTION",
@@ -113,7 +114,12 @@ def grade_basis(w: Witness, t: Table | None, ctx: Context) -> GradeBasis:
             "OCR_ASSAY",
         }
     )
-    return resolve_basis(w.grade.header, notes + tuple(h for h in headings if h not in notes))
+    return resolve_table_basis(
+        w.grade.header,
+        t.headers if t else (),
+        t.captions if t else (),
+        notes + tuple(h for h in headings if h not in notes),
+    )
 
 
 def _ocr_matches_grid(ctx: Context, label: str) -> bool:

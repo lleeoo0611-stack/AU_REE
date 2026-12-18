@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Literal
 
-from domain.basis import GradeBasis, resolve_basis
+from domain.basis import GradeBasis, resolve_table_basis
 from domain.headers import grade_analyte, grid_field, source_units
 
 from .ocr_router import Word
@@ -73,7 +73,7 @@ def raw_grades(digest: str, t: Table) -> Iterator[RawGrade]:
         analyte = grade_analyte(header)
         if not analyte or source_units(header) & {"t", "kt", "Mt"}:
             continue
-        basis = resolve_basis(header, t.notes + t.captions)
+        basis = resolve_table_basis(header, t.headers, t.captions, t.notes)
         if basis.usable:
             continue
         for c in t.cells:

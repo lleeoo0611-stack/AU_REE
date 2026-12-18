@@ -190,12 +190,7 @@ def readback(source: TableInput, plan: TablePlan) -> tuple[Reading, ...]:
         return ()
     rows = _rows(source, plan, index)
     origin = {c.id: p.header_origin for p in source.parts for c in p.cells}
-    paths: dict[tuple[str, int], list[GridCell]] = {}
-    for part in source.parts:
-        for h in part.cells:
-            if h.header:
-                for col in range(h.col, h.end_col):
-                    paths.setdefault((part.id, col), []).append(h)
+    paths = source.header_paths()
     mappings: set[tuple[str, str]] = set()
     seen: set[str] = set()
     slots: set[tuple[str, str]] = set()

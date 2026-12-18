@@ -215,7 +215,27 @@ def _combined_total(t: Table, w: Witness, classes: list[Clue], labels: list[str]
     return support if seen == set(parts) and mass == Decimal(w.ore.raw.replace(",", "")) else []
 
 
-def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> str:
+def row_class(text: str) -> tuple[str | None, str | None]:
+    """Independent class and aggregation labels, with no position assumptions."""
+    return _category(_matches(text))
+
+
+def project_column(header: str) -> bool:
+    return bool(re.fullmatch(r"(?:project|asset)(?: name)?", header.split(" | ")[-1].strip(), re.I))
+
+
+def cutoff_column(header: str, *, band: bool = False) -> bool:
+    return any(
+        _CUTOFF.search(part) and len(part.split()) <= 6
+        for part in header.split(" | ")[1 if band else 0 :]
+    )
+
+
+def multiple_periods(text: str) -> bool:
+    return len(set(_PERIOD.findall(text))) > 1
+
+
+def table_kind(title: str, headers: str, labels: str, body: str, variable: bool) -> str:
     heading = title + " " + headers
     if _PEER.search(heading) or (
         re.search(r"\b(?:company|issuer|operator)\b", headers, re.I)
@@ -227,7 +247,7 @@ def _kind(title: str, headers: str, labels: str, body: str, variable: bool) -> s
     if _TARGET.search(heading):
         return "EXPLORATION_TARGET"
     if re.search(r"\b(?:comparison|comparative|compared (?:with|to)|vs\.?)\b", heading, re.I):
-        if len(set(_PERIOD.findall(heading))) > 1:
+        if multiple_periods(heading):
             return "PERIOD_COMPARISON"
         return "AMBIGUOUS_COMPARISON"
     if _DELTA.search(labels) or re.search(
@@ -365,7 +385,7 @@ def context(
         body = [c for c in t.cells if not c.header and c.row <= w.row < c.end_row]
         classes = _classes(t, w, body)
         for col, header in enumerate(t.headers):
-            if re.fullmatch(r"(?:project|asset)(?: name)?", header.split(" | ")[-1].strip(), re.I):
+            if project_column(header):
                 cells = [c for c in body if c.col == col and c.end_col == col + 1]
                 # A missing or ambiguous project cell cannot inherit the caption.
                 value = cells[0].text if len(cells) == 1 else ""
@@ -374,10 +394,7 @@ def context(
             if c.col in (w.ore.col, w.grade.col) or not c.text.strip():
                 continue
             name = _label(t, c)
-            if any(
-                _CUTOFF.search(part) and len(part.split()) <= 6
-                for part in t.headers[c.col].split(" | ")[1 if band else 0 :]
-            ):
+            if cutoff_column(t.headers[c.col], band=bool(band)):
                 name = t.headers[c.col]
                 cutoffs.append(name + " = " + c.text)
                 values = {
@@ -446,7 +463,7 @@ def context(
         clues.append(heading)
     title = " ".join(c.text for c in clues if c.source in title_sources)
     title += " " + " ".join(c.text for c in classes if c.source == "CLASS_SECTION")
-    kind = _kind(title, headers, " ".join(labels), body_flags, variable)
+    kind = table_kind(title, headers, " ".join(labels), body_flags, variable)
     # A JORC category with an actual resource class can identify an assemblage
     # table. Never let this fallback override a reserve, target or alternative.
     if t and kind == "UNKNOWN":
