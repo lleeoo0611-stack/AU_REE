@@ -529,6 +529,29 @@ PYTHONPATH=src:tests python -m evaluation.vertify_reader_trial \
 
 [重播工具](../tests/evaluation/vertify_reader_trial.py)要求本機權利、對應文件與凍結讀取器。沿用上節命令加 `--australian` 重播澳洲組，或加 `--opened-regression` 使用這次的讀取器重播前次組。無參數切換的原試驗需在原版讀取器執行。只有具原始行號的簽章才核對數值，新組另綁定分析物。測試以 [test_selective_layout.py](../tests/test_selective_layout.py)檢查來源隔離、重複計數、影像列與零分母。
 
+### 圖片與跨期表格驗證
+
+P5.21.2 修復新文件的研究讀取器。舊文件快取及已開封樣本保留原狀。這次只用合成資料，未重跑真實文件。6／39 是先前的專案涵蓋率，獨立組 0／5 及另 10 列影像計數仍是歷史紀錄。
+
+| 問題 | 處理與驗收 |
+|---|---|
+| 正文蓋過圖片表 | 沿用 PDFium，先看圖片占比，只對合適頁面產生短暫灰階縮圖，長邊最多 960 像素。格線、欄間留白或頁面資源表標題可觸發候選。照片、小圖、切片圖、旋轉或低對比圖仍可能誤判。 |
+| 缺文字行號 | 記錄 TEXT_LINE、TABLE_CELL 或 IMAGE_TABLE 的邏輯身分。以文件雜湊、頁碼、表格、列欄與內容指紋核對。無文字行號時，單一來源不給 A／B。兩來源須在相同位置、類別、原值、單位及含量揭露上相符，OCR 證據帶內信心至少 0.90。矛盾或定位不唯一保留原因，不產生假行號。 |
+| 跨期、缺格與基準 | 僅恢復子欄歸屬唯一的合併期間表頭。同一期的含量須可單獨驗證。歷史列、無從判定的年份及跨期缺欄不提升。獨立保留額外氧化物、重礦物、可浸出等不相容觀測供記憶體內核對。ΣREO 須有明確且唯一的本表等義定義。 |
+| 誤歸專案 | 長名稱僅覆蓋同一次提及內的短別名。跨頁礦床連結須有明文關係、相符表題及可核對的段落範圍。分開記錄表格、期間、持分、品位門檻與情境指紋。這些指紋不建立正式 EstimateSet，也不進行加總。 |
+| 可重播性 | 預設僅輸出總數。選用私有診斷時納入無文件專案，分清無歸屬和驗證失敗，同一批輸入可逐案比較得失。診斷檔不可覆蓋，不得提交。 |
+
+已在含 Poppler 與 documents 依賴的本機環境檢查五頁合成 PDF，可用下列命令重播。文字規則選中 0 頁，加上圖片預檢後選中 1 張格線圖，4 張對照皆未選中。此實驗只驗選頁。列級測試以合成 Docling 格位及 OCR 詞序驗證配對、竄改、錯值、缺值、歧義及相反線索，未執行真實模型。
+
+```bash
+PYTHONPATH=src:tests python tests/test_visual_tables.py
+uv run --offline --frozen pytest -q tests/test_visual_tables.py tests/test_table_scope.py tests/test_audit_diagnostics.py
+```
+
+新澳洲試驗的設計檔須獨立於既有評測與開發群組。沿用 `preregistration` 和 `frozen_reader()`，在接觸預測前用獨立標註建立正解。若有逐列影像標註，`image_signatures` 以文件雜湊、頁碼、證據類型、表格、邏輯列及欄產生位置鍵，以鍵、分析物、類別、列型及兩項原值與單位的正規化簽章產生答案。演算法見 `image_proposals()`，不得以待測預測產生正解。以 `reference_digest(design)` 填入 `reference_sha256`，另存唯讀副本。摘要能檢查一致性，無法單獨證明事前登記。未標註的影像列只報計數。逐列圖像命中、漏失與多報在 `image_scores` 單列，負例上的任何有效讀值都列為警報。
+
+施作前參考 [Docling Core #996](https://github.com/docling-project/docling-core/issues/996) 的表頭歸屬提案與 [#942](https://github.com/docling-project/docling-core/issues/942) 的跨格案例，保留邏輯欄及來源，不依賴尚未提供的介面。[Docling #5254](https://github.com/docling-project/docling/issues/5254) 提醒逐值比對 OCR，[pdfplumber #685](https://github.com/jsvine/pdfplumber/issues/685) 提供結構分界思路，[pypdf #2790](https://github.com/py-pdf/pypdf/issues/2790) 提醒控制圖片記憶體。此處限制渲染尺寸，未量測解碼尖峰，也未新增依賴。
+
 ### 研究重播條件
 
 1. 使用 [README](../README.md) 的 coverage 及 tables 命令，保持輸入和授權檔原位元組。私有目錄中的 PDF 依 SHA-256 尋址。具備原件時才能重做解析。使用 Poppler 25.03.0，coverage 深度 2、上限 220。使用三個獨立帳本、不同 PYTHONHASHSEED，對照報告、矩陣、搜尋佇列及表格結果。帳本內的警示建立時間不做位元組比較。

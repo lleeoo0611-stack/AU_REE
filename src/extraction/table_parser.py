@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 from unicodedata import normalize
 
+from domain.headers import PERIOD_PARENT
 from validation.checks import treo_columns
 
 
@@ -111,6 +112,35 @@ def _box(raw: dict[str, Any], height: float) -> Box:
     return Box(raw["l"], top, raw["r"], bottom)
 
 
+def _parent_headers(cells: list[Cell]) -> list[Cell]:
+    """Reattach unflagged period bands only if each span owns distinct labelled children."""
+    parents = [
+        c
+        for c in cells
+        if c.row == 0
+        and c.end_row == 1
+        and c.end_col - c.col >= 2
+        and PERIOD_PARENT.fullmatch(c.text.strip())
+    ]
+    if len({p.text.strip().casefold() for p in parents}) < 2:
+        return cells
+    for parent in parents:
+        if any(
+            c != parent and not c.row and c.col < parent.end_col and c.end_col > parent.col
+            for c in cells
+        ):
+            return cells
+        for col in range(parent.col, parent.end_col):
+            children = [c for c in cells if c.header and c.row == 1 and c.col <= col < c.end_col]
+            if (
+                len(children) != 1
+                or children[0].col < parent.col
+                or children[0].end_col > parent.end_col
+            ):
+                return cells
+    return [replace(c, header=True) if c in parents else c for c in cells]
+
+
 def _table(
     t: dict[str, Any], number: int, height: float, texts: dict[str, str], section: int | None
 ) -> Table:
@@ -132,6 +162,7 @@ def _table(
         if not (0 <= c.row < c.end_row <= data["num_rows"] and 0 <= c.col < c.end_col <= cols):
             raise ValueError("Bad cell span")
         cells.append(c)
+    cells = _parent_headers(cells)
     paths = [[] for _ in range(cols)]  # type: list[list[str]]
     for c in sorted(cells, key=lambda cell: cell.row):
         if c.header and c.text.strip():

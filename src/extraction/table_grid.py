@@ -6,11 +6,12 @@ are zero-based, end exclusive. Row and column are local to the source grid.
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from domain.basis import GRADE_MARK as GRADE_MARK
 from domain.basis import NUMBERED_TOTAL as NUMBERED_TOTAL
+from domain.headers import column_period as column_period
 from domain.headers import grid_field, source_units
 
 from .ocr_router import Word
@@ -249,33 +250,31 @@ def _compound(text: str, header: str, col: int, box: Box | None) -> tuple[Token,
     )
 
 
-def column_period(header: str) -> str | None:
-    parent, separator, _ = header.partition(" | ")
-    if separator and re.fullmatch(
-        r"(?:(?:current|previous|prior|historical)(?: (?:year|period|estimate))?|(?:FY\s*)?(?:19|20)\d{2})",
-        parent.strip(),
-        re.I,
-    ):
-        return parent.strip()
-    return None
+def period_view(table: Table, parent: str) -> Table:
+    """A role-only view. Preserve physical column identifiers and never mix sibling periods."""
+
+    def local(path: str) -> str:
+        period = column_period(path)
+        if period is None:
+            return path
+        return path.partition(" | ")[2] if period == parent else "Other period"
+
+    return replace(table, headers=tuple(local(h) for h in table.headers))
 
 
 def _period_pairs(table: Table) -> list[tuple[int, int]]:
-    """Only match two explicit sibling fields under the same period parent."""
-    scopes: dict[str, dict[str, list[int]]] = {}
-    for col, header in enumerate(table.headers):
-        if not (parent := column_period(header)):
-            continue
-        role = grid_field(header.partition(" | ")[2], "TREO")
-        if role in ("tonnage_mt", "treo_ppm"):
-            scopes.setdefault(parent, defaultdict(list))[role].append(col)
+    scopes = list(dict.fromkeys(p for h in table.headers if (p := column_period(h))))
     if len(scopes) < 2:
         return []
-    return [
-        (fields["tonnage_mt"][0], fields["treo_ppm"][0])
-        for fields in scopes.values()
-        if len(fields["tonnage_mt"]) == len(fields["treo_ppm"]) == 1
-    ]
+    pairs = []
+    for parent in scopes:
+        roles = column_roles(period_view(table, parent))
+        if roles.count("tonnage_mt") != 1 or roles.count("treo_ppm") != 1:
+            continue
+        pair = (roles.index("tonnage_mt"), roles.index("treo_ppm"))
+        if all(column_period(table.headers[c]) == parent for c in pair):
+            pairs.append(pair)
+    return pairs
 
 
 def grid_rows(table: Table, issues: list[Issue], engine: GridEngine = "DOCLING") -> list[Witness]:
@@ -357,13 +356,64 @@ def _banded(words: tuple[Word, ...]) -> list[list[tuple[int, Word]]]:
     return bands
 
 
+def _header_pair(
+    upper: list[tuple[int, Word]], lower: list[tuple[int, Word]]
+) -> list[tuple[int, Word]] | None:
+    """Fold only adjacent, aligned, complete OCR header paths. Keep original word IDs."""
+    if (
+        sum(bool(CLASS_HEADER.fullmatch(w.text.strip())) for _, w in upper) != 1
+        or not lower
+        or any(_SINGLE.fullmatch(w.text) or _CLASS.fullmatch(w.text) for _, w in lower)
+    ):
+        return None
+    gap = min(w.box.top for _, w in lower) - max(w.box.bottom for _, w in upper)
+    if gap > 1.5 * max(w.box.bottom - w.box.top for _, w in upper):
+        return None
+    merged = []
+    owned: set[int] = set()
+    for k, word in upper:
+        hits = [
+            (i, w)
+            for i, w in lower
+            if word.box.left <= (w.box.left + w.box.right) / 2 <= word.box.right
+        ]
+        if len(hits) > 1 or hits and hits[0][0] in owned:
+            return None
+        if hits:
+            owned.add(hits[0][0])
+            word = replace(word, text=word.text + " | " + hits[0][1].text)
+        merged.append((k, word))
+    roles = [grid_field(w.text, "TREO") for _, w in merged]
+    if (
+        len(owned) == len(lower)
+        and roles.count("tonnage_mt") == 1
+        and roles.count("treo_ppm") == 1
+        and all(
+            not r or len(source_units(w.text)) == 1 for r, (_, w) in zip(roles, merged, strict=True)
+        )
+    ):
+        return merged
+    return None
+
+
+def _heading_bands(words: tuple[Word, ...]) -> list[list[tuple[int, Word]]]:
+    bands = _banded(words)
+    output = []
+    i = 0
+    while i < len(bands):
+        pair = _header_pair(bands[i], bands[i + 1]) if i + 1 < len(bands) else None
+        output.append(pair or bands[i])
+        i += 2 if pair else 1
+    return output
+
+
 def ocr_candidates(page: int, words: tuple[Word, ...], issues: list[Issue]) -> list[Witness]:
     """Separate repeated header bands. Require unique, horizontally aligned numbers."""
     found = []
     anchors: dict[str, Word] = {}
     ref = "ocr"
     categories: list[Word] = []
-    for band in _banded(words):
+    for band in _heading_bands(words):
         band.sort(key=lambda item: item[1].box.left)
         if any(re.search(r"\b(?:table|reserves?|notes?)\b", w.text, re.I) for _, w in band):
             categories = []

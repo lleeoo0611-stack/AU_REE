@@ -13,6 +13,7 @@ from ingestion.documents import poppler
 from ingestion.local_importer import read_pdf
 from ingestion.national_roster import load_roster
 
+from .audit_diagnostics import report as diagnostic_report
 from .research_audit import research_sources
 from .row_audit import Audit, audit_rows
 
@@ -44,7 +45,14 @@ def summarize(reviews: list[Audit], eligible: set[UUID]) -> dict[str, object]:
     )
 
 
-def measure(index: Path, reader: PriorityReader, archives: list[Path]) -> dict[str, object]:
+def measure(
+    index: Path,
+    reader: PriorityReader,
+    archives: list[Path],
+    *,
+    diagnostics: Path | None = None,
+    compare_to: Path | None = None,
+) -> dict[str, object]:
     roster = load_roster()
     eligible = {p.project_id for p in roster.projects if p.scope == "PROJECT"} - set(
         roster.reserved
@@ -60,6 +68,8 @@ def measure(index: Path, reader: PriorityReader, archives: list[Path]) -> dict[s
     existing: list[Audit] = []
     native: list[Audit] = []
     pages_seen = 0
+    audited = {}
+    replayed: set[str] = set()
     for digest, (rights, links) in sorted(sources.items()):
         data = read_pdf(index / "raw" / "pdf", digest + ".pdf", rights)
         pages = poppler(data)
@@ -70,6 +80,9 @@ def measure(index: Path, reader: PriorityReader, archives: list[Path]) -> dict[s
         audit = audit_rows(
             pages, digest, names, links, data=data, layout=cached[0] if cached else reader
         )
+        audited[digest] = (links, audit)
+        if cached:
+            replayed.add(digest)
         (existing if cached else fresh).append(audit)
         if not cached:
             native.append(audit_rows(pages, digest, names, links, data=data))
@@ -80,7 +93,7 @@ def measure(index: Path, reader: PriorityReader, archives: list[Path]) -> dict[s
 
     prior = covered(existing + native)
     current = covered(existing + fresh)
-    return dict(
+    result: dict[str, object] = dict(
         use="RESEARCH_ONLY",
         pages=pages_seen,
         cached=len(existing),
@@ -92,6 +105,18 @@ def measure(index: Path, reader: PriorityReader, archives: list[Path]) -> dict[s
         lost=len(prior - current),
         combined=summarize(existing + fresh, eligible),
     )
+    if diagnostics or compare_to:
+        delta = diagnostic_report(
+            eligible,
+            audited,
+            ocr=reader.recognize is not None,
+            cached=replayed,
+            diagnostics=diagnostics,
+            compare_to=compare_to,
+        )
+        if delta:
+            result["prior_run_change"] = delta
+    return result
 
 
 def main(argv: list[str]) -> None:
@@ -110,7 +135,13 @@ def main(argv: list[str]) -> None:
     cli.add_argument(
         "--ocr", action="store_true", help="Use the local Paddle backend on flagged new pages"
     )
+    cli.add_argument("--diagnostics", type=Path, help="Write a new private coordinate-free report")
+    cli.add_argument(
+        "--compare-to", type=Path, help="Earlier report using the same source snapshot"
+    )
     args = cli.parse_args(argv)
+    if args.diagnostics and args.diagnostics.exists():
+        cli.error("Diagnostics already exist")
     parser: DoclingParser | None = None
     ocr: PaddleReader | None = None
 
@@ -127,4 +158,15 @@ def main(argv: list[str]) -> None:
         return tuple(ocr.read(data, n))
 
     reader = PriorityReader(convert, recognize if args.ocr else None)
-    print(json.dumps(measure(args.index, reader, args.cache), sort_keys=True))
+    print(
+        json.dumps(
+            measure(
+                args.index,
+                reader,
+                args.cache,
+                diagnostics=args.diagnostics,
+                compare_to=args.compare_to,
+            ),
+            sort_keys=True,
+        )
+    )

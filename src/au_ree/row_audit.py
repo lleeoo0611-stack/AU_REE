@@ -1,4 +1,4 @@
-"""Join research readers by physical line. Return diagnostics without source data or write access."""
+"""Audit research evidence by verified text line or logical table location. Return diagnostics without source data or write access."""
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -8,6 +8,7 @@ from uuid import UUID
 from contracts.snapshot import config
 from extraction.disclosures import Disclosure, Level, evaluate_rows, evidence_level
 from extraction.document_layout import LayoutReader, PriorityReader
+from extraction.logical_evidence import Anchor, fingerprint
 from extraction.native_resources import Observation, scan
 from extraction.resource_tables import locate
 from extraction.table_grid import GRID_ENGINES
@@ -32,6 +33,9 @@ class Row:
     mass_status: str
     level: Level
     reasons: tuple[str, ...]
+    anchor_kind: str | None = None
+    anchor_id: str | None = None
+    scope_id: str | None = None
     publishable: bool = field(default=False, init=False)
 
 
@@ -118,6 +122,8 @@ def _row(
     *,
     table_id: str | None = None,
     row_type: str | None = None,
+    anchor: Anchor | None = None,
+    scope_id: str | None = None,
 ) -> Row:
     if not assignment.project_id or assignment.source == "PAGE_ONLY":
         issues.append(assignment.source)
@@ -134,6 +140,26 @@ def _row(
         status,
         evidence_level(status, issues),
         tuple(dict.fromkeys(issues)),
+        anchor.kind if anchor else None,
+        anchor.fingerprint if anchor else None,
+        scope_id,
+    )
+
+
+def _scope_id(digest: str, d: Decision, grade: Disclosure, link: Assignment) -> str | None:
+    """Group within a document, without guessing a formal estimate version."""
+    ctx = d.context
+    table_id = _table_id(digest, d, grade)
+    if table_id is None or not link.project_id or link.source == "PAGE_ONLY":
+        return None
+    scope = [
+        (x.source, x.text)
+        for x in ctx.evidence
+        if x.source
+        in {"SCOPE", "CAPTION", "PARENT_CAPTION", "TEXT_HEADING", "PROJECT_CELL", "CUTOFF_CELL"}
+    ]
+    return fingerprint(
+        digest, link.project_id, table_id, ctx.kind, ctx.scenario, ctx.period, ctx.cutoffs, scope
     )
 
 
@@ -181,7 +207,7 @@ def audit_rows(
         link = assign_project(pages, names, linked, d.page, d.line, d.context)
         readers: set[str] = {w.engine for w in g.cells}
         reasons = list(g.reasons)
-        if slot in quick:
+        if d.line is not None and slot in quick:
             if slots[slot] == len(quick[slot]) == 1:
                 obs = quick.pop(slot)[0]
                 readers.add("SCAN")
@@ -200,6 +226,8 @@ def audit_rows(
                 reasons,
                 table_id=_table_id(digest, d, g),
                 row_type=g.row_type,
+                anchor=d.anchor,
+                scope_id=_scope_id(digest, d, g, link),
             )
         )
     for (page, line), observations in quick.items():
@@ -224,6 +252,9 @@ def audit_rows(
             tables[row.table_id][row.level] += 1
     for rejected in native.rejected:
         errors[rejected.page][rejected.reason] += 1
+    for raw in result.measurements:
+        for reason in raw.basis.issues:
+            errors[raw.source.page][reason] += 1
     for issue in result.issues:
         errors[issue.page][issue.code] += 1
     summaries = []

@@ -113,6 +113,12 @@ def _assay(text: str) -> tuple[Method, Measurement]:
     return "UNSPECIFIED", "TOTAL"
 
 
+_CONDITIONAL_TOTAL = re.compile(r"(?<!\w)(?:σ\s*reo|sum\s+reo)\b")
+_EXTRA_OXIDE = re.compile(
+    r"\b(?:treo|total reo|total rare earth oxides?)\s*(?:\+|plus\b|incl(?:udes?|uding|\.)\s+)\s*(?:sc(?:2o3)?|scandium|y(?:2o3)?|yttrium)\b"
+)
+
+
 def _explicit_equivalence(note: str) -> bool:
     return bool(
         re.search(
@@ -155,6 +161,8 @@ def sample_basis(text: str) -> Sample:
 
 def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     """Bind a marked note exactly once. Unmarked definitions also veto contradictions."""
+    folded = _fold(header)
+    conditional = _CONDITIONAL_TOTAL.search(folded)
     leaf = header.split(" | ")[-1]
     number = NUMBERED_TOTAL.fullmatch(leaf)
     mark = GRADE_MARK.search(header)
@@ -170,6 +178,8 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
             or _DENOM.search(_fold(x))
             or assay_note(x)
             or _explicit_equivalence(_fold(x))
+            or (conditional and _CONDITIONAL_TOTAL.search(_fold(x)))
+            or _EXTRA_OXIDE.search(_fold(x))
         ]
     for candidate in notes:
         normalized = _fold(candidate)
@@ -182,6 +192,7 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
             and "treo" in normalized
             and (
                 sample_basis(normalized) != "WHOLE_ORE"
+                or _EXTRA_OXIDE.search(normalized)
                 or re.search(_MINUS + r"(?:ce|sc|yttrium|y2o3)", normalized)
             )
         ):
@@ -193,6 +204,12 @@ def resolve_basis(header: str, notes: tuple[str, ...] = ()) -> GradeBasis:
     sample = sample_basis(text)
     method, measurement = _assay(text)
     issues = []
+    if conditional and not re.fullmatch(r"(?:σ\s*reo|sum\s+reo)\s*(?:=|means|is)\s*treo[.]?", note):
+        issues.append("UNRESOLVED_FORMULA")
+    if re.search(r"\btrey\b", folded):
+        issues.append("UNRESOLVED_FORMULA")
+    if _EXTRA_OXIDE.search(text):
+        issues.append("EXTENDED_OXIDE_BASKET")
     if (
         re.search(r"\btotal\s+reo\b", _fold(header))
         and not re.search(r"\btreo\b", _fold(header))

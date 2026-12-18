@@ -109,7 +109,7 @@ cmp "$R/spatial/research_controls.json" tests/evaluation/research_controls.json
 
 ### 逐列證據與套件評估
 
-只有文件評測授權時，可單獨用 `national audit-tables`。先準備已停止更新的研究索引、Poppler 與本機 Docling 資產。此命令不啟動 GIS 或 LLM，不建立資料庫或版面快取，僅在標準輸出列出統計。新頁面的文字、格位與 OCR 結果只在記憶體處理。評測授權與本機文件使用權須另外確認。
+只有文件評測授權時，可單獨用 `national audit-tables`。先準備已停止更新的研究索引、Poppler 與本機 Docling 資產。此命令不啟動 GIS 或 LLM，不建立資料庫或版面快取，預設僅在標準輸出列出統計。新頁面的文字、格位與 OCR 結果只在記憶體處理。評測授權與本機文件使用權須另外確認。
 
 ```bash
 PYTHONPATH=src python -m au_ree.cli national audit-tables \
@@ -117,15 +117,19 @@ PYTHONPATH=src python -m au_ree.cli national audit-tables \
 ```
 
 - `--index` 指向已有 `intake.sqlite` 與 `raw/pdf/` 的目錄。若有交易附檔則停止。既有完整、已核對的版面快取可用 `--cache` 逐一路徑加入。遇到重複來源、缺少必要頁或摘要不符即停止。無快取的文件先讀全文，只把高價值頁送 Docling。
+- 新讀取器也使用既有的 PDFium 檢查大幅點陣圖。縮圖在記憶體中判讀格線、欄間留白與頁面標題。選中不代表讀值成功。只有 Docling 與 OCR 對得上同一列、單位和欄位，且通過原有領域檢查，無文字行號的表格才有機會列入 A／B 級研究證據。正式發布仍須通過原本的獨立驗證。
+- 選用 `--diagnostics "$R/audit.json"` 會在現有私有目錄新建一次性診斷檔。保留文件雜湊、專案 ID、處理階段、列級等級、頁碼、原因及證據與情境指紋，不保存原文、報表數值或座標。後續執行可加 `--compare-to "$R/audit.json" --diagnostics "$R/next.json"`。限相同清冊 ID、文件及專案連結、快取文件集合與 OCR 選項。`prior_run_change` 顯示新增、失去及保留 A／B 的專案數，個別 ID 僅保留在私有檔。使用者須另確認本機模型及快取內容一致。
 - 預設僅統計新頁面的 OCR 需求，使用 `--ocr` 才呼叫本機 PaddleOCR，需在執行環境備妥相容後端。已提供的完整快取沿用既有 OCR 證據。`ocr_requests` 為依規則所需頁數，`ocr_processed` 包含快取重播。兩者不等時不可宣稱已完成 OCR。
 - `baseline` 用既有快取加上其餘文件的原生文字，`combined` 以同版規則加入候選頁版面。`gained`、`lost` 以可研究的專案 ID 去重。`projects_ab` 是至少一列達 A 或 B 的專案聯集。詳見[選頁評測及限制](docs/validation.md#候選頁與跨專案驗證)。
 
-獲得獨立評測授權後，可用下列命令重播[澳洲稀土跨專案試驗](docs/validation.md#分析基準與澳洲跨專案試驗)。`PDF_DIR` 需含以文件 SHA-256 命名的本機 PDF，`ASSETS` 指向已備妥的模型。改用 `--opened-regression` 可用同版讀取器重播前次已開封組。兩組分開計分。只有行號與來源均可核對的列參與逐值評分，影像表的可見列數另列，精確率分母為零時輸出 `null`。
+獲得獨立評測授權後，須切換到該次凍結的讀取器版本，才能用下列命令重播[澳洲稀土跨專案試驗](docs/validation.md#分析基準與澳洲跨專案試驗)。`PDF_DIR` 需含以文件 SHA-256 命名的本機 PDF，`ASSETS` 指向已備妥的模型。改用 `--opened-regression` 可用同版讀取器重播前次已開封組。兩組分開計分。只有行號與來源均可核對的列參與逐值評分，影像表的可見列數另列，精確率分母為零時輸出 `null`。
 
 ```bash
 PYTHONPATH=src:tests python -m evaluation.vertify_reader_trial --australian \
   --mode live --local-rights-confirmed --directory "$PDF_DIR" --assets "$ASSETS" --ocr
 ```
+
+新獨立組改用 `--design "$PRIVATE_TRIAL"` 取代 `--australian`，沿用澳洲評測格式。先固定選樣、讀取器及正解，保留外部稽核用的原始摘要。詳見[圖片與跨期表格驗證](docs/validation.md#圖片與跨期表格驗證)。不能用新程式重寫舊試驗的鎖定值。
 
 全澳研究的 `national spatial --audit` 保留逐頁輸出，另產生 `row_evidence.json`。新報表不含原文、數值、幾何或座標。決定資料是否適合研究時要看各列的理由，頁面標籤只用來找線索。相同數值在不同列出現仍保留各自的來源識別碼，不代表有多筆獨立估計。
 

@@ -26,6 +26,58 @@ def matches(text: str, names: dict[UUID, set[str]]) -> set[UUID]:
     return {pid for pid, aliases in names.items() if any(f" {name} " in body for name in aliases)}
 
 
+def _mentions(text: str, names: dict[UUID, set[str]]) -> set[UUID]:
+    """Only suppress a short alias when that occurrence is inside a longer name."""
+    found: set[UUID] = set()
+    for segment in re.split(r"[,;:\n/&]", text):
+        body = f" {words(segment)} "
+        spans = []
+        for pid, aliases in names.items():
+            for alias in aliases:
+                target = f" {alias} "
+                start = body.find(target)
+                while start >= 0:
+                    spans.append((start, start + len(target), pid))
+                    start = body.find(target, start + 1)
+        found.update(
+            pid
+            for left, right, pid in spans
+            if not any(a <= left and right <= b and (a, b) != (left, right) for a, b, _ in spans)
+        )
+    return found
+
+
+_PARENT = re.compile(
+    r"(?P<deposit>[\w-]+(?: [\w-]+){0,4} deposit) is (?:part of|within) (?:the )?"
+    r"(?P<project>[\w-]+(?: [\w-]+){0,5}) project[.]?",
+    re.I,
+)
+
+
+def _deposit_parents(
+    pages: list[str], page: int, line: int | None, titles: list[str], names: dict[UUID, set[str]]
+) -> set[UUID]:
+    """A bounded explicit statement can link a deposit caption across a page break."""
+    if not line or not titles or not any("deposit" in t.casefold() for t in titles):
+        return set()
+    top = pages[page - 1].splitlines()[: line - 1]
+    prior = pages[page - 2].splitlines()[-16:] if page > 1 else []
+    found: set[UUID] = set()
+    for text in (prior + top)[-24:]:
+        text = text.strip()
+        if m := _PARENT.fullmatch(text):
+            name = words(m["project"])
+            if any(f" {words(m['deposit'])} " in f" {words(t)} " for t in titles):
+                found.update(pid for pid, aliases in names.items() if name in aliases)
+        elif (
+            _SECTION.fullmatch(text)
+            or re.match(r"^(?:table|figure)\s+\w+\b", text, re.I)
+            and not any(words(text) == words(t) for t in titles)
+        ):
+            found.clear()
+    return found
+
+
 def assign_project(
     pages: list[str],
     names: dict[UUID, set[str]],
@@ -43,7 +95,7 @@ def assign_project(
         if context.kind in {"PEER_COMPARISON", "AMBIGUOUS_COMPARISON"}:
             return Assignment(None, "COMPARISON_SCOPE")
         for c in context.evidence:
-            if c.source == "PROJECT_CELL" and not matches(c.text, names):
+            if c.source == "PROJECT_CELL" and not _mentions(c.text, names):
                 return Assignment(None, "UNKNOWN_PROJECT_CELL")
             if c.source in {"SCOPE", "ROW_PREFIX", "PROJECT_CELL"}:
                 local["ROW"].append(c.text)
@@ -100,9 +152,11 @@ def assign_project(
         return Assignment(None, "COMPARISON_SCOPE")
     # A multi-word alias must occur within one clue, never across distinct headings.
     evidence = {
-        key: {pid for clue in values for pid in matches(clue, names)}
+        key: {pid for clue in values for pid in _mentions(clue, names)}
         for key, values in local.items()
     }
+    if context and context.kind == "MINERAL_RESOURCE":
+        evidence["DEPOSIT_STATEMENT"] = _deposit_parents(pages, page, line, local["TABLE"], names)
     found = set().union(*evidence.values())
     if len(found) > 1:
         return Assignment(None, "PROJECT_CONFLICT")

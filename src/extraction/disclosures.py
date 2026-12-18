@@ -14,7 +14,14 @@ from .llm_mapper import _category, grid_record
 from .ocr_router import Word
 from .resource_tables import TableRow
 from .source_rows import literal_values
-from .table_grid import GRID_ENGINES, Witness, column_roles, header_paths
+from .table_grid import (
+    GRID_ENGINES,
+    Witness,
+    column_period,
+    column_roles,
+    header_paths,
+    period_view,
+)
 from .table_parser import Table
 from .table_regions import Recovery
 from .table_semantics import Decision, grade_basis, interpret
@@ -229,10 +236,26 @@ def disclosures(
         for v in cells:
             if v.engine in GRID_ENGINES:
                 grid = tables[v.page, v.ref]
+                period = column_period(v.grade.header)
+                if period and period == column_period(v.ore.header):
+                    if any(
+                        column_period(h) is None
+                        and (source_units(h) or re.search(r"\b(?:treo|contained)\b", h, re.I))
+                        for h in grid.headers
+                    ):
+                        problems.append("PERIOD_COLUMN_SCOPE")
+                    grid = period_view(grid, period)
                 roles = column_roles(grid)
                 if roles.count("tonnage_mt") == roles.count("treo_ppm") == 1:
                     complete = True
-                reports.extend(_reports(grid, v, problems))
+                scoped = _reports(grid, v, problems)
+                if period:
+                    scoped = [
+                        Report(tables[v.page, v.ref].headers[x.col], x.raw, x.unit, x.col, x.engine)
+                        for x in scoped
+                        if column_period(tables[v.page, v.ref].headers[x.col]) == period
+                    ]
+                reports.extend(scoped)
                 oxides.extend(_oxides(grid, v))
                 components.extend(_components(grid, v, d, units, problems))
             elif (
@@ -273,8 +296,10 @@ def disclosures(
                 problems.append(status)
         else:
             problems.append("MISSING_OR_INCOMPATIBLE_GRADE")
-        if any(clue.source == "PERIOD_HEADER" for clue in d.context.evidence):
-            # Diagnostic side-by-side readings have no independent amount inventory yet.
+        if any(clue.source == "PERIOD_HEADER" for clue in d.context.evidence) and (
+            len(reports) != 1 or status != "PASS" or not complete
+        ):
+            # A parallel panel cannot prove the absence of a contained column.
             problems.append("PERIOD_COLUMN_SCOPE")
         if d.context.scenario in {"HISTORICAL", "PERIOD"} and not (
             d.context.scenario == "PERIOD"

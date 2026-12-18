@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 
 from domain.headers import source_units
 
+from .logical_evidence import RawGrade, ocr_fingerprint, raw_grades
 from .ocr_router import Word
 from .resource_tables import TableRow
 from .table_grid import (
@@ -39,6 +40,9 @@ class Recovery:
     candidates: tuple[Candidate, ...]
     issues: tuple[Issue, ...]
     verified_spans: int
+    image_pages: tuple[int, ...] = ()
+    measurements: tuple[RawGrade, ...] = ()
+    ocr_hashes: tuple[tuple[int, str], ...] = ()
     publishable: bool = field(default=False, init=False)
 
 
@@ -244,11 +248,13 @@ def recover(
     failures: dict[int, str],
     *,
     grid_engine: GridEngine = "DOCLING",
+    image_pages: tuple[int, ...] = (),
+    bind_ocr: bool = False,
 ) -> Recovery:
     """No target page, project, expected value or reference category is an input."""
     if not re.fullmatch(r"[a-f0-9]{64}", digest) or not pages:
         raise ValueError("Missing source identity")
-    numbers = set(layouts) | set(ocr) | set(failures) | {r.page for r in native}
+    numbers = set(image_pages) | set(layouts) | set(ocr) | set(failures) | {r.page for r in native}
     if any(n < 1 or n > len(pages) for n in numbers) or any(
         p.number != n or any(t.page != n for t in p.tables) for n, p in layouts.items()
     ):
@@ -275,4 +281,15 @@ def recover(
             regions = {t.ref: t for t in tables if t.page == n}
             candidates.extend(_merge(pages[n - 1], items, issues, regions))
     verified = _verify_spans(pages, layouts, ocr, candidates)
-    return Recovery(digest, tuple(tables), tuple(candidates), tuple(issues), verified)
+    return Recovery(
+        digest,
+        tuple(tables),
+        tuple(candidates),
+        tuple(issues),
+        verified,
+        image_pages,
+        tuple(m for t in tables for m in raw_grades(digest, t)),
+        tuple(
+            (n, ocr_fingerprint(words)) for n, words in ocr.items() if bind_ocr or n in image_pages
+        ),
+    )
