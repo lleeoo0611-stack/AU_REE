@@ -134,11 +134,23 @@ def grid_record(table: Table, row: int, basis: str) -> tuple[list[SourceCell], s
     labels = []
     roles = column_roles(table, basis)
     paths = header_paths(table)
+    if any(
+        re.search(r"\b(?:historical|historic|previous|prior)\b", title, re.I)
+        for title in table.captions
+    ) or any(
+        not c.header
+        and c.row <= row < c.end_row
+        and re.fullmatch(r"period|year|date", paths[c.col].strip(), re.I)
+        and c.text.strip().casefold() != "current"
+        for c in table.cells
+    ):
+        raise ValueError("PERIOD_SCOPE_CONFLICT")
     required = {i for i, role in enumerate(roles) if role}
     if any(roles.count(role) > 1 for role in roles if role):
         raise ValueError("HEADER_MAPPING_ERROR")
     if any(
-        roles[i] == "treo_ppm" and not resolve_basis(paths[i], table.notes + table.captions).usable
+        roles[i] in {"treo_ppm", "contained_treo_kt"}
+        and not resolve_basis(paths[i], table.notes + table.captions).usable
         for i in required
     ):
         raise ValueError("SEMANTIC_BASIS_CONFLICT")
@@ -268,7 +280,8 @@ def validate_row(
         raise MappingError("INSUFFICIENT_EVIDENCE")
     resolved = [(v, _resolve(record, v)) for v in item.values]
     if any(
-        v.field == "treo_ppm" and not resolve_basis(v.header, tuple(record.notes)).usable
+        v.field in {"treo_ppm", "contained_treo_kt"}
+        and not resolve_basis(v.header, tuple(record.notes)).usable
         for v in item.values
     ):
         raise MappingError("SEMANTIC_BASIS_CONFLICT", "treo_ppm")

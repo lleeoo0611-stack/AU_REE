@@ -9,7 +9,7 @@ from ingestion.national_roster import words
 
 _SECTION = re.compile(r"^(?:[0-9.]+\s+)?(?:project\s*[:–-]\s*.+|.{1,60}\s+project)$", re.I)
 _TITLE = re.compile(
-    r"\b(?:table\s+\d+|mineral resources?|resource estimate|ore reserves?|exploration target)\b",
+    r"\b(?:table\s+(?:\d+[a-z]?|[a-z])|rare[ -]earth (?:oxide )?resources?|mineral resources?|resource estimate|ore reserves?|exploration target)\b",
     re.I,
 )
 _COMPARISON = re.compile(r"\b(?:peers?|benchmarks?|comparison|comparative)\b", re.I)
@@ -74,9 +74,9 @@ def assign_project(
         captions = 0
         for text in reversed(lines[max(0, line - 26) : line - 1]):
             heading = text.strip()
-            if re.match(r"^table\s+\d", heading, re.I):
+            if re.match(r"^table\s+(?:\d+[a-z]?|[a-z])\b", heading, re.I):
                 captions += 1
-            if captions > 1 or re.match(r"^figure\s+\d", heading, re.I):
+            if captions > 1 or re.match(r"^figure\s+(?:\d+|[a-z])\b", heading, re.I):
                 break
             if re.fullmatch(
                 r"(?:peer|project|industry)\s+(?:comparison|benchmark)s?", heading, re.I

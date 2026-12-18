@@ -4,6 +4,8 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from domain.basis import assay_note
+
 from .table_parser import Box, Page
 
 
@@ -16,6 +18,19 @@ class Word:
     def __post_init__(self) -> None:
         if not 0 <= self.confidence <= 1:
             raise ValueError("Invalid OCR confidence")
+
+
+def assay_lines(words: Iterable[Word]) -> list[str]:
+    """Keep same-line qualifiers split across OCR tokens, never join adjacent rows."""
+    bands: list[list[Word]] = []
+    for word in sorted(words, key=lambda w: w.box.top):
+        if word.confidence < 0.6 or word.box.bottom <= word.box.top:
+            continue
+        if not bands or word.box.top >= min(w.box.bottom for w in bands[-1]):
+            bands.append([])
+        bands[-1].append(word)
+    lines = [" ".join(w.text for w in sorted(band, key=lambda w: w.box.left)) for band in bands]
+    return [line for line in lines if assay_note(line)]
 
 
 _RESOURCE = re.compile(

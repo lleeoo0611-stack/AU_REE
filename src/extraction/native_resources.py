@@ -4,11 +4,14 @@ The scanner has no access to page labels, reference values or publication APIs.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from domain.basis import assay_note, resolve_basis
 from domain.checks import check_cerium, mass_balance
 from domain.headers import header_field, research_column, source_units
+
+from .resource_tables import assay_notes
 
 _NUMBER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?"
 _CLASS = r"Indicated|Measured|Inferred|Total"
@@ -34,8 +37,12 @@ class Observation:
 
     group: str = ""
     columns: tuple[str, ...] = ()
+    basis_conflict: bool = False
 
     def status(self) -> str:
+        if self.basis_conflict:
+            return "BASIS_CONFLICT"
+
         def n(name: str) -> Decimal:
             return Decimal(self.fields[name].replace(",", ""))
 
@@ -287,10 +294,11 @@ def layout_lines(body: str) -> list[str]:
 
 
 def scan(text: str) -> list[Observation]:
-    results = []
+    results: list[Observation] = []
     for page, body in enumerate(text.split("\f"), 1):
         if not re.search(r"\bTREO\b", body, re.I):
             continue
+        first = len(results)
         lines = layout_lines(body)
         scope = ""
         for i, line in enumerate(lines):
@@ -313,6 +321,13 @@ def scan(text: str) -> list[Observation]:
                 context
             ):
                 results.extend(_panels(lines, page, i, context))
+        for pos in range(first, len(results)):
+            row = results[pos]
+            notes = assay_notes(lines, row.line) if row.line is not None else ()
+            if assay_note(row.scope) and row.scope not in notes:
+                notes += (row.scope,)
+            if notes and not resolve_basis("TREO", notes).usable:
+                results[pos] = replace(row, basis_conflict=True)
     return results
 
 

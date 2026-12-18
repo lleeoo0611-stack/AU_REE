@@ -185,7 +185,11 @@ def header_paths(table: Table) -> list[str]:
         paths
         and all(len(h) > 1 for h in paths)
         and len({h[0] for h in paths}) == 1
-        and not re.search(r"TREO|CeO|Y2O|excluding|cut[ -]?off", paths[0][0], re.I)
+        and not re.search(
+            r"TREO|CeO|Y2O|excluding|cut[ -]?off|prior|previous|historical|current|leach|soluble|exchangeable|extractable",
+            paths[0][0],
+            re.I,
+        )
         and re.search(r"\b(?:figure|table|resources?|MRE)\b", paths[0][0], re.I)
     ):
         paths = [h[1:] for h in paths]
@@ -245,12 +249,42 @@ def _compound(text: str, header: str, col: int, box: Box | None) -> tuple[Token,
     )
 
 
+def column_period(header: str) -> str | None:
+    parent, separator, _ = header.partition(" | ")
+    if separator and re.fullmatch(
+        r"(?:(?:current|previous|prior|historical)(?: (?:year|period|estimate))?|(?:FY\s*)?(?:19|20)\d{2})",
+        parent.strip(),
+        re.I,
+    ):
+        return parent.strip()
+    return None
+
+
+def _period_pairs(table: Table) -> list[tuple[int, int]]:
+    """Only match two explicit sibling fields under the same period parent."""
+    scopes: dict[str, dict[str, list[int]]] = {}
+    for col, header in enumerate(table.headers):
+        if not (parent := column_period(header)):
+            continue
+        role = grid_field(header.partition(" | ")[2], "TREO")
+        if role in ("tonnage_mt", "treo_ppm"):
+            scopes.setdefault(parent, defaultdict(list))[role].append(col)
+    if len(scopes) < 2:
+        return []
+    return [
+        (fields["tonnage_mt"][0], fields["treo_ppm"][0])
+        for fields in scopes.values()
+        if len(fields["tonnage_mt"]) == len(fields["treo_ppm"]) == 1
+    ]
+
+
 def grid_rows(table: Table, issues: list[Issue], engine: GridEngine = "DOCLING") -> list[Witness]:
     """Collect candidate rows even when a sibling row or table is unusable."""
     if not any(c.text.strip() for c in table.cells if not c.header):
         issues.append(Issue(table.page, table.ref, None, "EMPTY_GRID"))
         return []
     roles = column_roles(table)
+    periods = _period_pairs(table)
     body: dict[int, list[Cell]] = defaultdict(list)
     for c in table.cells:
         if not c.header:
@@ -264,6 +298,18 @@ def grid_rows(table: Table, issues: list[Issue], engine: GridEngine = "DOCLING")
             issues.append(Issue(table.page, table.ref, idx, "RESERVE_CONTEXT"))
             continue
         labels = " ".join(c.text for c in items if c.row_header or _CLASS.search(c.text))
+        for pair_cols in periods:
+            tokens = []
+            for col in pair_cols:
+                matching = [c for c in items if c.col <= col < c.end_col]
+                if len(matching) == 1 and (token := _cell_token(matching[0], table.headers[col])):
+                    tokens.append(token)
+            if len(tokens) == 2:
+                found.append(
+                    Witness(engine, table.page, table.ref, idx, tokens[0], tokens[1], labels)
+                )
+            else:
+                issues.append(Issue(table.page, table.ref, idx, "UNRESOLVED_GRID_ROW"))
         for c in items:
             if (
                 c.end_col == c.col + 1

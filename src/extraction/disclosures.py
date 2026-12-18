@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Literal
 
-from domain.basis import GradeBasis, Sample, oxide_path
+from domain.basis import GradeBasis, Sample, oxide_path, resolve_basis
 from domain.checks import component_conflicts, mass_balance
 from domain.headers import source_units
 from validation.units import Measurement, UnitNormalizer
@@ -115,6 +115,8 @@ def _reports(t: Table, w: Witness, problems: list[str]) -> list[Report]:
             ):
                 problems.append("UNRESOLVED_CONTAINED_HEADER")
             continue
+        if not resolve_basis(header, t.notes + t.captions).usable:
+            problems.append("UNRESOLVED_CONTAINED_HEADER")
         if roles.count(role) > 1:
             problems.append("AMBIGUOUS_CONTAINED_COLUMN")
         cells = [
@@ -271,6 +273,15 @@ def disclosures(
                 problems.append(status)
         else:
             problems.append("MISSING_OR_INCOMPATIBLE_GRADE")
+        if any(clue.source == "PERIOD_HEADER" for clue in d.context.evidence):
+            # Diagnostic side-by-side readings have no independent amount inventory yet.
+            problems.append("PERIOD_COLUMN_SCOPE")
+        if d.context.scenario in {"HISTORICAL", "PERIOD"} and not (
+            d.context.scenario == "PERIOD"
+            and d.context.period
+            and all(re.fullmatch("current", item.strip(), re.I) for item in d.context.period)
+        ):
+            problems.append(d.context.scenario)
         if d.status != "READING" or d.context.row_type != "DETAIL" or d.context.aggregate:
             problems.append("OUTSIDE_DETAIL_SCOPE")
         level = evidence_level(status, problems)
