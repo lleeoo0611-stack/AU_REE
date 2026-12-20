@@ -62,7 +62,9 @@ def _scale(path: list[GridCell]) -> str | None:
     return next((h.id for h in reversed(path) if source_units(h.text) == units), None)
 
 
-def _columns(source: TableInput) -> dict[str, dict[str, list[GridCell]]]:
+def column_paths(
+    source: TableInput, *, all_headers: bool = False
+) -> dict[str, dict[str, list[GridCell]]]:
     """Repeated headers must match. Headerless continuations retain their original parent."""
     source.index()
     paths = source.header_paths()
@@ -72,7 +74,8 @@ def _columns(source: TableInput) -> dict[str, dict[str, list[GridCell]]]:
         groups[p.header_origin] = {
             k: path
             for k, path in cols.items()
-            if any(h.text.strip() and h.end_col == h.col + 1 for h in path)
+            if (all_headers and any(h.text.strip() for h in path))
+            or any(h.text.strip() and h.end_col == h.col + 1 for h in path)
         }
     signatures = {
         tuple((k, tuple((h.text, h.col, h.end_col) for h in path)) for k, path in group.items())
@@ -86,7 +89,7 @@ def _columns(source: TableInput) -> dict[str, dict[str, list[GridCell]]]:
 def contract(source: TableInput) -> dict[str, Any]:
     """Generate a fresh closed schema per request, with no unconstrained string slots."""
     ore, grade, amount = [], [], []
-    for key, path in next(iter(_columns(source).values())).items():
+    for key, path in next(iter(column_paths(source).values())).items():
         label = " | ".join(h.text for h in path)
         units = source_units(label)
         if not _scale(path) or re.search(r"\b(?:kg|mg)\s*/\s*t\b", label, re.I):
@@ -121,7 +124,7 @@ def contract(source: TableInput) -> dict[str, Any]:
 
 
 def request(source: TableInput) -> str:
-    paths = next(iter(_columns(source).values()))
+    paths = next(iter(column_paths(source).values()))
     labels = dict.fromkeys(
         c.text.strip()
         for p in source.parts
@@ -141,7 +144,7 @@ def request(source: TableInput) -> str:
     )
 
 
-def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     obj = dict(pairs)
     if len(obj) != len(pairs):
         raise ValueError("DUPLICATE_KEY")
@@ -149,7 +152,7 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def select(source: TableInput, raw: str) -> Choice:
-    choice = Choice.model_validate(json.loads(raw, object_pairs_hook=_unique))
+    choice = Choice.model_validate(json.loads(raw, object_pairs_hook=unique_keys))
     if choice.tag != source.source_id[:24]:
         raise ValueError("SOURCE_CONFLICT")
     props = contract(source)["properties"]
@@ -217,7 +220,7 @@ def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
     if choice.contained.startswith("H"):
         fields["CONTAINED_TREO"] = choice.contained
     result = []
-    for origin, paths in _columns(source).items():
+    for origin, paths in column_paths(source).items():
         local = fields.copy()
         roles = path_roles([" | ".join(c.text for c in path) for path in paths.values()])
         secondary: dict[str, Quantity] = {
@@ -241,6 +244,8 @@ def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
         if not body:
             continue
         for field, key in local.items():
+            if key not in paths:
+                raise ValueError("HEADER_PATH_CONFLICT")
             path = paths[key]
             scale = _scale(path)
             if scale is None:
@@ -260,7 +265,13 @@ def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
 def expand(source: TableInput, raw: str, names: Set[str] = frozenset()) -> TablePlan:
     """Restore the original TablePlan without promoting an unverified project or date."""
     choice = select(source, raw)
-    headings = _headings(source)
+    return assemble(source, choice, _headings(source), names)
+
+
+def assemble(
+    source: TableInput, choice: Choice, headings: dict[str, Passage], names: Set[str]
+) -> TablePlan:
+    """Shared strict row validation plan, independent of the candidate generator."""
     title = headings.get(choice.title)
     supported = bool(title and choice.kind == "resource" and "?" not in (choice.ore, choice.treo))
     rows = _rows(source) if supported else []

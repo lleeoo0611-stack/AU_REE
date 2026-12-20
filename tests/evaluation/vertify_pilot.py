@@ -9,14 +9,13 @@ from hashlib import sha256
 from pathlib import Path
 
 from domain.checks import check_cerium, mass_balance
+from extraction.local_model import LARGE as MODEL_PARTS
+from extraction.local_model import SMALL as SMALL
+from extraction.local_model import load_local
 
-SMALL = {
-    "qwen2.5-1.5b-instruct-q4_k_m.gguf": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
-}
-MODEL_PARTS = {
-    "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db",
-    "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a",
-}
+# Historical seals are read-only metadata. They are never accepted as loadable weights.
+HISTORICAL_SMALL = "c91951d9b5cdf86d6ece9742cb0310c0e687a779f37bae4541e53defffb4227f"
+HISTORICAL_LARGE = "d24aa120edf9704a54eb791229d3a1ee5e38887288a8e7de15e61852f7edd4f3"
 
 
 def seal(fields):
@@ -118,7 +117,6 @@ def extract(llm, case, source, constrained=False):
 
 
 def main():
-    from llama_cpp import Llama
 
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("manifest", "directory", "model", "output"):
@@ -128,19 +126,7 @@ def main():
     parser.add_argument("--constrained", action="store_true")
     args = parser.parse_args()
     parts = SMALL if args.constrained else MODEL_PARTS
-    from hashlib import file_digest
-
-    for part, digest in parts.items():
-        with (args.model / part).open("rb") as stream:
-            if file_digest(stream, "sha256").hexdigest() != digest:
-                raise ValueError("Unexpected model")
-    llm = Llama(
-        model_path=str(args.model / next(iter(parts))),
-        n_threads=4,
-        n_ctx=2048,
-        seed=42,
-        verbose=False,
-    )
+    llm = load_local(args.model, parts, context=2048, seed=42)
     cases = json.loads(args.manifest.read_text())["projects"]
     with args.output.open("x") as out:
         for case in cases:

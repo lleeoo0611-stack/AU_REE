@@ -14,7 +14,7 @@ from extraction.docling_parser import ASSETS
 from extraction.llm_provider import Provider, TableRejection
 from extraction.pipeline import approved_pdf, load_layout, load_ocr
 from extraction.semantic_comparison import Projection, from_grid, from_plan, paired
-from extraction.table_evidence import TableInput, table_inputs
+from extraction.table_evidence import DocumentInput, TableInput, document_input
 from extraction.table_parser import Page, rebuild
 from ingestion.local_importer import Rights
 from ingestion.national_roster import load_roster
@@ -23,6 +23,7 @@ from resolution.semantic_validation import assess
 from schemas import load_config
 from validation.units import UnitNormalizer
 
+from .field_audit import audit
 from .research_audit import research_sources
 from .tables import native_pages
 
@@ -30,16 +31,23 @@ from .tables import native_pages
 def inventory(
     root: Path, run: Path, digest: str, rights: Rights
 ) -> tuple[bytes, tuple[Page, ...], tuple[TableInput, ...]]:
+    data, pages, doc = snapshot(root, run, digest, rights)
+    return data, pages, doc.tables
+
+
+def snapshot(
+    root: Path, run: Path, digest: str, rights: Rights
+) -> tuple[bytes, tuple[Page, ...], DocumentInput]:
     data = approved_pdf(root / "raw" / "pdf", digest, rights, digest)
     folder = run / digest
     pages = load_layout(folder, digest, len(PdfReader(BytesIO(data), strict=True).pages))
-    items = table_inputs(
+    items = document_input(
         digest,
         pages,
         load_ocr(folder, digest),
         parser="docling:" + sha256(ASSETS.read_bytes()).hexdigest(),
     )
-    return data, pages, tuple(items)
+    return data, pages, items
 
 
 def bind_grid(
@@ -64,7 +72,16 @@ def main(argv: list[str]) -> None:
     parser.add_argument(
         "--source-id", help="One exact ID from the local inventory. Omit to list only."
     )
-    parser.add_argument("--mode", choices=("mock", "live"), default="mock")
+    parser.add_argument("--mode", choices=("mock", "local", "live"), default="mock")
+    parser.add_argument(
+        "--fields", action="store_true", help="Audit individual evidence without publication"
+    )
+    parser.add_argument("--weights", type=Path, help="Pre-provisioned local Ministral weights")
+    parser.add_argument(
+        "--all-tables",
+        action="store_true",
+        help="Reuse one document pass for the entire field audit",
+    )
     parser.add_argument(
         "--compact",
         action="store_true",
@@ -77,6 +94,22 @@ def main(argv: list[str]) -> None:
     )
     parser.add_argument("--fixtures", type=Path)
     args = parser.parse_args(argv)
+    if args.fields and (args.compact or args.mode == "live"):
+        parser.error("field audit uses only mock or local mode without --compact")
+    if args.all_tables and (not args.fields or args.source_id):
+        parser.error("--all-tables requires --fields without a source filter")
+    if args.mode == "local":
+        if (
+            not args.fields
+            or not args.weights
+            or args.fixtures
+            or not (args.source_id or args.all_tables)
+        ):
+            parser.error(
+                "local mode requires --fields --weights and explicit selection, no fixtures"
+            )
+    elif args.weights:
+        parser.error("weights require local mode")
     if args.mode == "live" and (args.fixtures or not args.source_id):
         parser.error("live requires one table ID and no fixtures")
     if args.check_mass and not args.source_id:
@@ -95,17 +128,39 @@ def main(argv: list[str]) -> None:
     settings = config.llm.llm.model_copy(deep=True)
     if args.fixtures:
         settings.offline.fixtures_path = str(args.fixtures)
-    provider = Provider(settings, mode=args.mode)
+    provider = Provider(settings, mode="live" if args.mode == "live" else "mock")
     provider.authorize(receipt)
     digest = receipt.document.sha256
-    data, pages, items = inventory(args.root, args.run, digest, receipt.publication.rights)
+    data, pages, doc = snapshot(args.root, args.run, digest, receipt.publication.rights)
+    items = doc.tables
+    if args.fields and (args.source_id or args.all_tables):
+        selected = {
+            p.page
+            for t in items
+            if not args.source_id or args.source_id == t.source_id
+            for p in t.parts
+        }
+        report = audit(
+            doc,
+            receipt.publication.rights,
+            native_pages(data, selected),
+            {p.project_id: p.names for p in roster.projects},
+            allowed[digest][1],
+            source_id=args.source_id,
+            fixtures=Path(settings.offline.fixtures_path) if args.mode == "mock" else None,
+            weights=args.weights,
+            units=UnitNormalizer(config.domain) if args.check_mass else None,
+        )
+        print(json.dumps(report, sort_keys=True))
+        return
     if args.source_id is None:
         print(
             json.dumps(
                 {
+                    "document_id": doc.source_id,
                     "tables": [
                         dict(source_id=t.source_id, pages=[p.page for p in t.parts]) for t in items
-                    ]
+                    ],
                 }
             )
         )

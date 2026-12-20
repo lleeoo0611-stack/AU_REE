@@ -44,6 +44,21 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 
 擴充新州前先擴充州別契約、圖層型別及實體範圍測試，再於 gis.providers 註冊 TitleProvider。未知州別會被拒絕。Repository.query_projects 接受 states 集合，預設仍是 WA。尚未啟用跨州資源拆分、全澳資料抓取或 MCDA 排名。
 
+### 跨專案欄位驗證
+
+對已授權的本機文件，`semantic --fields` 讀取與逐列方法相同的表格。文件段落只提供上下文，各表須引用本身的證據。逐欄判斷角色後，Python 從原格回讀。命令只輸出分級、失敗原因、指紋與模型識別，不寫入研究或正式資料庫。
+
+```bash
+./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" \
+  --fields --all-tables --mode mock --fixtures "$FIXTURES"
+./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" \
+  --fields --all-tables --mode local --weights "$WEIGHTS"
+```
+
+省略表格選擇參數並使用預設 mock 模式可先列出 ID。單表審查用 `--source-id "$SOURCE_ID"` 取代 `--all-tables`。只有單表可另加 `--check-mass`，須具相應授權。模型推論也須另有授權。mock 依文件及表格請求指紋讀取 `$FIXTURES/fields/<request_id>.json`，缺少回放時停止。
+
+本機推論可用 `uv sync --locked --extra local-llm` 備妥執行環境，部分平台需 C++ 編譯工具。權重需另備官方 Ministral 3 8B Instruct 2512 Q4_K_M。離線流程不會下載權重或呼叫外部模型。原有 `semantic --compact`、完整表格與逐列模式保留為比較基準。詳見[模型來源與分級限制](docs/validation.md)。
+
 ## 私有資料操作
 
 - `./au-ree ingest --help`、`./au-ree parse --help`、`./au-ree extract --help`、`./au-ree gis sync --help` 提供單階段入口。存取真實資料前核實授權。本機解析需要已校驗的 Docling、PaddleOCR 資產與可用的 Python 後端。使用獨立解析環境時，可在該環境執行 `PYTHONPATH=src python -m au_ree.cli parse --help`。

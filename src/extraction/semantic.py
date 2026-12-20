@@ -165,13 +165,19 @@ def _unit(column: Column, path: list[GridCell]) -> str:
         or not any(c.text.strip() and c.end_col == c.col + 1 for c in path)
     ):
         raise ValueError("HEADER_PATH_CONFLICT")
+    return verified_unit(column.field, path, column.unit_id)
+
+
+def verified_unit(quantity: Quantity, path: list[GridCell], unit_id: str | None = None) -> str:
+    """Both the table reader and partial observations require one explicit scale."""
     units = source_units(" | ".join(c.text for c in path))
-    label = next(c for c in path if c.id == column.unit_id)
-    if len(units) != 1 or units != source_units(label.text):
+    if len(units) != 1 or not any(
+        (unit_id is None or c.id == unit_id) and units == source_units(c.text) for c in path
+    ):
         raise ValueError("UNIT_EVIDENCE_CONFLICT")
     unit = next(iter(units))
     allowed = {"ORE_MASS": {"Mt", "kt", "t"}, "CONTAINED_TREO": {"kt", "t"}}.get(
-        column.field, {"ppm", "%", "wt%", "g/t"}
+        quantity, {"ppm", "%", "wt%", "g/t"}
     )
     if unit not in allowed:
         raise ValueError("UNIT_ERROR")

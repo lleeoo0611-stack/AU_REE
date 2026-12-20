@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from evaluation.vertify_jorc_retrieval import locate, source_text
-from evaluation.vertify_pilot import MODEL_PARTS, SMALL, seal
+from evaluation.vertify_pilot import HISTORICAL_LARGE, HISTORICAL_SMALL, MODEL_PARTS, SMALL, seal
 from extraction.native_resources import scan
 from ingestion.registry import content_id
 from validation.review_queue import Review, ReviewQueue
@@ -78,8 +78,8 @@ def audit(manifest, folder, pdfs, references, queue):
     if (
         meta["manifest"] != sha256(manifest.read_bytes()).hexdigest()
         or meta["attempts"] != sha256(raw).hexdigest()
-        or meta["initial_model"] != seal(SMALL)
-        or meta["retry_model"] != seal(MODEL_PARTS)
+        or (meta["initial_model"], meta["retry_model"])
+        not in {(seal(SMALL), seal(MODEL_PARTS)), (HISTORICAL_SMALL, HISTORICAL_LARGE)}
     ):
         raise ValueError("Unrecognised run")
     initial = (folder / "initial.jsonl").read_bytes().splitlines()

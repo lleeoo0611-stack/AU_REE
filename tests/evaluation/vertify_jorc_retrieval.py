@@ -4,23 +4,16 @@ import argparse
 import json
 import re
 import subprocess
-from hashlib import file_digest, sha256
+from hashlib import sha256
 from pathlib import Path
 
 from evaluation.vertify_pilot import MODEL_PARTS, SMALL, seal
+from extraction.local_model import load_local
 from extraction.native_resources import layout_lines, scan, select
 
 
 def load_model(folder, parts):
-    from llama_cpp import Llama
-
-    for name, digest in parts.items():
-        with (folder / name).open("rb") as f:
-            if file_digest(f, "sha256").hexdigest() != digest:
-                raise ValueError("Unexpected weights")
-    return Llama(
-        model_path=str(folder / next(iter(parts))), n_threads=4, n_ctx=2048, seed=42, verbose=False
-    )
+    return load_local(folder, parts, context=2048, seed=42)
 
 
 def ask(model, task, headers, line):

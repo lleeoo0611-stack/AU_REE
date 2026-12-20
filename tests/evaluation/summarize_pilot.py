@@ -8,7 +8,15 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-from evaluation.vertify_pilot import MODEL_PARTS, SMALL, check_fields, excerpt, seal
+from evaluation.vertify_pilot import (
+    HISTORICAL_LARGE,
+    HISTORICAL_SMALL,
+    MODEL_PARTS,
+    SMALL,
+    check_fields,
+    excerpt,
+    seal,
+)
 from evaluation.vertify_pilot_gis import CONFIG, LOCK
 from ingestion.registry import content_id
 from validation.review_queue import Review, ReviewQueue
@@ -20,7 +28,7 @@ def load(path):
 
 def verify_record(case, record, source, model):
     if (
-        record["model_sha256"] != seal(model)
+        record["model_sha256"] != (seal(model) if isinstance(model, dict) else model)
         or record["source_sha256"] != sha256(source.encode()).hexdigest()
         or any(record[k] != case[k] for k in ("project_id", "page", "document_sha256"))
     ):
@@ -45,9 +53,12 @@ def evaluate(directory, baseline, constrained, queue):
         source = excerpt(text, case["page"], *case["lines"])
         pid = case["project_id"]
         result = dict(project_id=pid, source_sha256=first["source_sha256"])
+        pair = (first["model_sha256"], second["model_sha256"])
+        if pair not in {(seal(MODEL_PARTS), seal(SMALL)), (HISTORICAL_LARGE, HISTORICAL_SMALL)}:
+            raise ValueError("Unrecognised model pair")
         for label, model, record in [
-            ("baseline", MODEL_PARTS, first),
-            ("constrained", SMALL, second),
+            ("baseline", pair[0], first),
+            ("constrained", pair[1], second),
         ]:
             result[label] = verify_record(case, record, source, model)
             key = uuid5(NAMESPACE_URL, "pilot/" + pid + "/" + digest + "/" + seal(record))

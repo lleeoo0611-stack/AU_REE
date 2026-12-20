@@ -25,6 +25,7 @@ ocr = ["paddleocr>=3.0,<4", "pypdfium2>=5,<6"]
 pdf-tables = ["pdfplumber>=0.11,<0.12"]
 table-magic = ["paddleocr==3.8.0", "paddlex[ocr]==3.8.0", "pypdfium2>=5,<6"]
 llm = ["openai>=2.0,<3"]
+local-llm = ["llama-cpp-python==0.3.38"]
 graph = ["networkx>=3.3,<4"]
 
 [dependency-groups]

@@ -106,4 +106,5 @@ def test_runtime_requirements_match_imports():
             ):
                 imports.add(node.args[0].value.split(".")[0])
     external = imports - sys.stdlib_module_names - {p.name for p in root.iterdir()}
-    assert direct == {{"yaml": "pyyaml"}.get(name, name) for name in external}
+    distributions = {"yaml": "pyyaml", "llama_cpp": "llama-cpp-python"}
+    assert direct == {distributions.get(name, name) for name in external}
