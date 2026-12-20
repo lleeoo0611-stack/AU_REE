@@ -1,7 +1,6 @@
 """Explicit local replay against authorized, cached tables. Emit counts only."""
 
 import argparse
-import hashlib
 import json
 import time
 from collections import Counter
@@ -11,11 +10,11 @@ from uuid import UUID
 from au_ree.research_audit import research_sources
 from au_ree.semantic_audit import bind_grid, inventory
 from au_ree.tables import native_pages
-from evaluation.vertify_pilot import MODEL_PARTS
 from evaluation.vertify_semantic_baseline import BASELINE, compare
 from extraction.compact import INSTRUCTIONS, contract, expand, request
 from extraction.docling_parser import DoclingParser
 from extraction.layout_comparison import compare_layout
+from extraction.local_model import load_local
 from extraction.logical_evidence import fingerprint, text_fingerprints
 from extraction.pipeline import approved_pdf, bind
 from extraction.semantic import readback
@@ -28,22 +27,7 @@ from resolution.semantic_validation import assess
 
 
 def load_model(folder):
-    for name, digest in MODEL_PARTS.items():
-        with (folder / name).open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != digest:
-                raise ValueError("Unexpected model weights")
-    from llama_cpp import Llama
-
-    return Llama(
-        model_path=str(folder / next(iter(MODEL_PARTS))),
-        n_ctx=16384,
-        n_batch=512,
-        n_threads=4,
-        n_threads_batch=4,
-        seed=11,
-        verbose=False,
-        chat_format="chatml",
-    )
+    return load_local(folder)
 
 
 def generate(model, source, rights):

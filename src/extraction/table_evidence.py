@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
+from functools import cached_property
 
 from .logical_evidence import fingerprint
 from .ocr_router import Word
@@ -215,3 +216,44 @@ def table_inputs(
                 )
             )
         yield TableInput(digest, tuple(parts), parser)
+
+
+@dataclass(frozen=True)
+class DocumentInput:
+    """One document index shared by both grid readers. Table addresses stay local."""
+
+    document_sha256: str
+    passages: tuple[Passage, ...]
+    tables: tuple[TableInput, ...]
+
+    @cached_property
+    def source_id(self) -> str:
+        return fingerprint(
+            "document/1",
+            self.document_sha256,
+            [asdict(b) for b in self.passages],
+            [t.source_id for t in self.tables],
+        )
+
+
+def document_input(
+    digest: str,
+    pages: tuple[Page, ...],
+    ocr: Mapping[int, tuple[Word, ...]] | None = None,
+    *,
+    parser: str = "docling",
+) -> DocumentInput:
+    tables = tuple(table_inputs(digest, pages, ocr, parser=parser))
+    passages = tuple(
+        Passage(f"D{n}", kind, text)
+        for n, (kind, text) in enumerate(
+            (
+                (f"p{p.number}:{b.label}", b.text)
+                for p in pages
+                for b in p.blocks
+                if b.ref not in p.furniture and b.text.strip()
+            ),
+            1,
+        )
+    )
+    return DocumentInput(digest, passages, tables)

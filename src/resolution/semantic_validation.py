@@ -7,7 +7,7 @@ from uuid import UUID
 
 from domain.basis import resolve_table_basis
 from domain.checks import mass_balance
-from domain.headers import inventory_issue, native_basis, source_units
+from domain.headers import grade_analyte, inventory_issue, native_basis, source_units
 from extraction.semantic import Reading, TablePlan, readback
 from extraction.table_context import (
     cutoff_column,
@@ -25,7 +25,7 @@ from validation.units import UnitNormalizer
 
 from .row_projects import matches
 
-_FIELDS = {
+FIELD_NAMES = {
     "ORE_MASS": "tonnage_mt",
     "TREO": "treo_ppm",
     "CONTAINED_TREO": "contained_treo_kt",
@@ -265,7 +265,7 @@ def _numeric(
     try:
         normalized = {
             v.quantity: units.resource_field(
-                _FIELDS[v.quantity], v.raw.strip().removesuffix("%").strip(), v.unit
+                FIELD_NAMES[v.quantity], v.raw.strip().removesuffix("%").strip(), v.unit
             ).normalized_value
             for v in values
             if v.quantity in {"TREO", "ORE_MASS", "CONTAINED_TREO"}
@@ -289,6 +289,35 @@ def _numeric(
         return "NOT_REPORTED", ()
     result = mass_balance(ore, grade, normalized["CONTAINED_TREO"])
     return result.status, () if result.status == "PASS" else (result.status,)
+
+
+def native_panel(
+    part: Fragment, origin: Fragment, pages: dict[int, str]
+) -> tuple[dict[str, list[GridCell]], Counter[str], list[str]]:
+    """Check the exact same header and panel for row and field audits."""
+    common: list[str] = []
+    lines = _lines(pages.get(part.page, ""))
+    native = Counter(lines)
+    header_lines = _lines(pages.get(origin.page, ""))
+    body: dict[str, list[GridCell]] = defaultdict(list)
+    for c in part.semantic_cells():
+        if not c.header:
+            body[c.row_id].append(c)
+    band = _header_band(origin)
+    header = _locations(header_lines, " ".join(band))
+    if not band or len(header) != 1 or any(len(_locations(header_lines, h)) != 1 for h in band):
+        common.append("NATIVE_HEADER_CONFLICT")
+    literals = [_line(" ".join(c.text for c in group)) for group in body.values()]
+    # Require exactly one uninterrupted panel. A heading may wrap over
+    # several lines, but a row cannot be transplanted or reordered.
+    panel = _locations(lines, " ".join(literals))
+    if len(panel) != 1 or (
+        origin.id == part.id and (len(header) != 1 or header[0][1] != panel[0][0])
+    ):
+        common.append("NATIVE_PANEL_CONFLICT")
+        if len(header) == len(panel) == 1 and header[0][1] != panel[0][0]:
+            common.append("NATIVE_ROW_CONFLICT")
+    return body, native, common
 
 
 def assess(
@@ -318,27 +347,8 @@ def assess(
         roles = path_roles(list(headers))
         common = shared + _inventory(part, headers, roles, plan)
         common += _basis(source, plan, headers, roles, pages)
-        lines = _lines(pages.get(part.page, ""))
-        native = Counter(lines)
-        header_lines = _lines(pages.get(origin.page, ""))
-        body: dict[str, list[GridCell]] = defaultdict(list)
-        for c in part.semantic_cells():
-            if not c.header:
-                body[c.row_id].append(c)
-        band = _header_band(origin)
-        header = _locations(header_lines, " ".join(band))
-        if not band or len(header) != 1 or any(len(_locations(header_lines, h)) != 1 for h in band):
-            common.append("NATIVE_HEADER_CONFLICT")
-        literals = [_line(" ".join(c.text for c in group)) for group in body.values()]
-        # Require exactly one uninterrupted panel. A heading may wrap over
-        # several lines, but a row cannot be transplanted or reordered.
-        panel = _locations(lines, " ".join(literals))
-        if len(panel) != 1 or (
-            origin.id == part.id and (len(header) != 1 or header[0][1] != panel[0][0])
-        ):
-            common.append("NATIVE_PANEL_CONFLICT")
-            if len(header) == len(panel) == 1 and header[0][1] != panel[0][0]:
-                common.append("NATIVE_ROW_CONFLICT")
+        body, native, panel_issues = native_panel(part, origin, pages)
+        common += panel_issues
         for key, cells in body.items():
             if key not in rows:
                 continue
@@ -358,10 +368,10 @@ def assess(
                 issues.append("INCOMPLETE_COLUMN_INVENTORY")
             for v in by_row[key]:
                 col = next(c.col for c in cells if c.id == v.cell_id)
-                if col >= len(roles) or roles[col] != _FIELDS[v.quantity]:
+                if col >= len(roles) or roles[col] != FIELD_NAMES[v.quantity]:
                     issues.append("FIELD_EVIDENCE_CONFLICT")
                 elif v.quantity == "TREO" and not any(
-                    h.id in plan.grade.evidence_ids and "treo" in h.text.casefold()
+                    h.id in plan.grade.evidence_ids and grade_analyte(h.text) is not None
                     for h in columns[col]
                 ):
                     issues.append("GRADE_EVIDENCE_CONFLICT")
