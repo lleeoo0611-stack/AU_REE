@@ -13,9 +13,10 @@ from pypdf import PdfReader
 from extraction.docling_parser import ASSETS
 from extraction.llm_provider import Provider, TableRejection
 from extraction.pipeline import approved_pdf, load_layout, load_ocr
-from extraction.semantic_comparison import from_grid, from_plan, paired
-from extraction.table_evidence import table_inputs
-from extraction.table_parser import rebuild
+from extraction.semantic_comparison import Projection, from_grid, from_plan, paired
+from extraction.table_evidence import TableInput, table_inputs
+from extraction.table_parser import Page, rebuild
+from ingestion.local_importer import Rights
 from ingestion.national_roster import load_roster
 from ingestion.registry import Registry
 from resolution.semantic_validation import assess
@@ -24,6 +25,33 @@ from validation.units import UnitNormalizer
 
 from .research_audit import research_sources
 from .tables import native_pages
+
+
+def inventory(
+    root: Path, run: Path, digest: str, rights: Rights
+) -> tuple[bytes, tuple[Page, ...], tuple[TableInput, ...]]:
+    data = approved_pdf(root / "raw" / "pdf", digest, rights, digest)
+    folder = run / digest
+    pages = load_layout(folder, digest, len(PdfReader(BytesIO(data), strict=True).pages))
+    items = table_inputs(
+        digest,
+        pages,
+        load_ocr(folder, digest),
+        parser="docling:" + sha256(ASSETS.read_bytes()).hexdigest(),
+    )
+    return data, pages, tuple(items)
+
+
+def bind_grid(
+    pages: tuple[Page, ...], items: tuple[TableInput, ...], key: str
+) -> tuple[TableInput, Projection]:
+    selected = [t for t in items if t.source_id == key]
+    if len(selected) != 1:
+        raise ValueError("SOURCE_CONFLICT")
+    source = selected[0]
+    grids = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
+    grid = from_grid(source, tuple(grids[p.page, p.ref] for p in source.parts))
+    return source, grid
 
 
 def main(argv: list[str]) -> None:
@@ -37,6 +65,11 @@ def main(argv: list[str]) -> None:
         "--source-id", help="One exact ID from the local inventory. Omit to list only."
     )
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="Select closed evidence aliases and expand original cells locally",
+    )
     parser.add_argument(
         "--check-mass",
         action="store_true",
@@ -65,15 +98,7 @@ def main(argv: list[str]) -> None:
     provider = Provider(settings, mode=args.mode)
     provider.authorize(receipt)
     digest = receipt.document.sha256
-    data = approved_pdf(args.root / "raw" / "pdf", digest, receipt.publication.rights, digest)
-    folder = args.run / digest
-    pages = load_layout(folder, digest, len(PdfReader(BytesIO(data), strict=True).pages))
-    items = table_inputs(
-        digest,
-        pages,
-        load_ocr(folder, digest),
-        parser="docling:" + sha256(ASSETS.read_bytes()).hexdigest(),
-    )
+    data, pages, items = inventory(args.root, args.run, digest, receipt.publication.rights)
     if args.source_id is None:
         print(
             json.dumps(
@@ -85,14 +110,16 @@ def main(argv: list[str]) -> None:
             )
         )
         return
-    selected = [t for t in items if t.source_id == args.source_id]
-    if len(selected) != 1:
-        raise ValueError("SOURCE_CONFLICT")
-    source = selected[0]
-    grids = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
-    grid = from_grid(source, tuple(grids[p.page, p.ref] for p in source.parts))
+    source, grid = bind_grid(pages, items, args.source_id)
     try:
-        result = provider.table(receipt, source)
+        result = provider.table(
+            receipt,
+            source,
+            compact=args.compact,
+            names={name for p in roster.projects for name in p.names}
+            if args.compact
+            else frozenset(),
+        )
     except TableRejection as error:
         print(
             json.dumps(

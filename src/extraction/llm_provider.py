@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
@@ -15,6 +15,7 @@ from ingestion.registry import Receipt, content_id
 from schemas._base import StrictModel
 from schemas.policies import Escalation, LLMSettings, Model
 
+from . import compact as choices
 from .mock_provider import Stage, replay
 from .semantic import INSTRUCTIONS, TablePlan, TableRun, readback
 from .table_evidence import TableInput
@@ -138,21 +139,36 @@ class Provider:
         )
         return self._complete(model, schema, instructions, data)
 
-    def table(self, receipt: Receipt, source: TableInput) -> TableRun:
+    def table(
+        self,
+        receipt: Receipt,
+        source: TableInput,
+        *,
+        compact: bool = False,
+        names: Set[str] = frozenset(),
+    ) -> TableRun:
         """One request per logical table. Never fall back to row extraction or live mode."""
         self.authorize(receipt)
         if receipt.document.sha256 != source.document_sha256:
             raise ValueError("SOURCE_CONFLICT")
-        data = source.prompt()
+        data = choices.request(source) if compact else source.prompt()
+        instructions = choices.INSTRUCTIONS if compact else INSTRUCTIONS
+        schema = choices.contract(source) if compact else TablePlan.model_json_schema()
         if self.mode == "mock":
             model = "mock"
-            folder = Path(self.settings.offline.fixtures_path) / "tables"
+            folder = Path(self.settings.offline.fixtures_path) / (
+                "compact" if compact else "tables"
+            )
             raw = (folder / (source.source_id + ".json")).read_text(encoding="utf-8")
         else:
             model = self.model("extract")
-            raw = self._complete(model, TablePlan, INSTRUCTIONS, data)
+            raw = self._complete(model, schema, instructions, data)
         try:
-            plan = TablePlan.model_validate_json(raw)
+            plan = (
+                choices.expand(source, raw, names)
+                if compact
+                else TablePlan.model_validate_json(raw)
+            )
             values = readback(source, plan)
         except ValidationError:
             raise TableRejection("INVALID_TABLE_PLAN") from None
@@ -165,16 +181,16 @@ class Provider:
             parser=source.parser,
             mode=self.mode,
             model=model,
-            prompt_sha256=sha256(INSTRUCTIONS.encode()).hexdigest(),
-            schema_sha256=sha256(
-                json.dumps(TablePlan.model_json_schema(), sort_keys=True).encode()
-            ).hexdigest(),
+            prompt_sha256=sha256(instructions.encode()).hexdigest(),
+            schema_sha256=sha256(json.dumps(schema, sort_keys=True).encode()).hexdigest(),
             response_sha256=sha256(raw.encode()).hexdigest(),
-            validation_version="readback/1",
+            validation_version="compact/1+readback/1" if compact else "readback/1",
         )
         return TableRun(plan, values, trace)
 
-    def _complete(self, model: str, schema: type[StrictModel], instructions: str, data: str) -> str:
+    def _complete(
+        self, model: str, schema: type[StrictModel] | dict[str, Any], instructions: str, data: str
+    ) -> str:
         result = self._client_factory().responses.create(
             model=model,
             store=False,
@@ -183,9 +199,9 @@ class Provider:
             text={
                 "format": {
                     "type": "json_schema",
-                    "name": schema.__name__,
+                    "name": schema["title"] if isinstance(schema, dict) else schema.__name__,
                     "strict": True,
-                    "schema": schema.model_json_schema(),
+                    "schema": schema if isinstance(schema, dict) else schema.model_json_schema(),
                 }
             },
         )
