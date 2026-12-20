@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from .logical_evidence import fingerprint
 from .ocr_router import Word
@@ -42,6 +42,47 @@ class Fragment:
     context: tuple[Passage, ...]
     cells: tuple[GridCell, ...]
 
+    def semantic_cells(self) -> tuple[GridCell, ...]:
+        """Interpret only a complete unit band or a misflagged class heading.
+
+        Retain all original IDs and parser flags in the immutable evidence index.
+        """
+        if self.header_origin != self.id:
+            return self.cells
+        boundary = max((c.end_row for c in self.cells if c.header), default=0)
+        if not boundary:
+            return self.cells
+        band = [c for c in self.cells if c.row == boundary]
+        unit = r"(?:Mt|kt|t|ppm|wt%|g/t|%)"
+        units = rf"(?:{unit}|\(\s*{unit}\s*\)|% (?:of )?TREO)"
+        category = r"(?:JORC\s+)?(?:class(?:ification)?|category)"
+        promote = {
+            c.id
+            for c in self.cells
+            if not c.header
+            and c.row < boundary
+            and c.end_row <= boundary
+            and c.end_col == c.col + 1
+            and re.fullmatch(category, c.text.strip(), re.I)
+        }
+        if (
+            len(band) == self.width
+            and sum(bool(re.fullmatch(category, c.text.strip(), re.I)) for c in band) == 1
+            and all(
+                c.end_row == boundary + 1
+                and c.end_col == c.col + 1
+                and not c.row_section
+                and (
+                    re.fullmatch(category, c.text.strip(), re.I)
+                    or re.fullmatch(units, c.text.strip())
+                )
+                for c in band
+            )
+            and any(c.row > boundary and not c.header for c in self.cells)
+        ):
+            promote.update(c.id for c in band)
+        return tuple(replace(c, header=True) if c.id in promote else c for c in self.cells)
+
 
 @dataclass(frozen=True)
 class TableInput:
@@ -76,7 +117,7 @@ class TableInput:
         """Bind every physical column to its ordered parents, including merged spans."""
         paths: dict[tuple[str, int], list[GridCell]] = {}
         for part in self.parts:
-            for cell in part.cells:
+            for cell in part.semantic_cells():
                 if cell.header:
                     for col in range(cell.col, cell.end_col):
                         paths.setdefault((part.id, col), []).append(cell)

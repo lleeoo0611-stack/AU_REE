@@ -11,6 +11,7 @@ from domain.basis import GradeBasis, resolve_table_basis
 from domain.headers import grade_analyte, grid_field, source_units
 
 from .ocr_router import Word
+from .resource_tables import literal_headers
 from .table_grid import NUMBER, Witness, column_roles
 from .table_parser import Table
 
@@ -31,6 +32,11 @@ def fingerprint(*parts: object) -> str:
     return sha256(
         json.dumps(parts, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
     ).hexdigest()
+
+
+def text_fingerprints(digest: str, pages: list[str]) -> set[str]:
+    """Source-only locator replay. Neither a research grade nor an authorisation."""
+    return {fingerprint(digest, *literal) for literal in literal_headers(pages)}
 
 
 def cell_anchor(digest: str, t: Table, row: int, columns: tuple[int, ...]) -> Anchor:

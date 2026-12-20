@@ -6,6 +6,7 @@ are supplied to the reader. This module has no path to formal publication.
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from hashlib import sha256
@@ -121,9 +122,9 @@ def _fragments(line: str) -> list[tuple[int, int, str]]:
     return spans
 
 
-def _align(
-    band: _Band, row: str, numbers: list[re.Match[str]], units: UnitNormalizer
-) -> dict[str, Cell]:
+def _labels(
+    band: _Band, row: str, numbers: list[re.Match[str]]
+) -> Iterator[tuple[str, str, str, re.Match[str]]]:
     # Project header fragments onto the observed x centres of this row. Refuse
     # unresolved ties rather than shifting following columns left into a gap.
     anchors = [(m.start() + m.end()) / 2 for m in numbers]
@@ -154,7 +155,6 @@ def _align(
             if delta > max(5, len(part) / 2) or delta == nearest[1][0]:
                 continue
             columns[index].append(part)
-    cells = {}
     for parts, match in zip(columns, numbers, strict=True):
         header = " | ".join(parts)
         if re.search(r"\bppm\s{2,}%\s*TREO", " ".join(band.headings), re.I) and re.fullmatch(
@@ -165,6 +165,14 @@ def _align(
         if mapped is None:
             continue
         name, unit = mapped
+        yield name, unit, header, match
+
+
+def _align(
+    band: _Band, row: str, numbers: list[re.Match[str]], units: UnitNormalizer
+) -> dict[str, Cell]:
+    cells = {}
+    for name, unit, header, match in _labels(band, row, numbers):
         if name in cells:
             raise ValueError("DUPLICATE_HEADER")
         if unit == "% TREO":
@@ -289,10 +297,10 @@ def _header(lines: list[str], start: int, end: int, page: int) -> _Band | None:
     )
 
 
-def locate(pages: list[str], units: UnitNormalizer) -> Discovery:
+def _candidates(
+    pages: list[str], rejected: list[Rejection]
+) -> Iterator[tuple[_Band, int, int, list[str], list[re.Match[str]], str]]:
     """Walk pages once. Carry a band only across a numbered explicit continuation."""
-    rows = []
-    rejected = []
     previous = None
     for page, body in enumerate(pages, 1):
         lines = body.splitlines()
@@ -363,14 +371,31 @@ def locate(pages: list[str], units: UnitNormalizer) -> Discovery:
             if _LABEL.search(raw, values[0].end()):
                 rejected.append(Rejection(page, i + 1, "MULTIPLE_LABELS"))
                 continue
-            try:
-                cells = _align(band, raw, values, units)
-            except ValueError as exc:
-                rejected.append(Rejection(page, i + 1, str(exc)))
-                continue
-            notes = assay_notes(lines, i + 1)
-            if band.page != page:
-                notes += assay_notes(pages[band.page - 1].splitlines(), band.last + 1)
-            rows.append(_record(band, page, i + 1, raw, _category(label[1]), cells, notes))
+            yield band, page, i, lines, values, _category(label[1])
         previous = band
+
+
+def literal_headers(pages: list[str]) -> Iterator[tuple[int, int, str, str, str]]:
+    """Replay the native table locator without normalisation or arithmetic."""
+    for band, page, i, lines, values, _ in _candidates(pages, []):
+        labels = [(name, header) for name, _, header, _ in _labels(band, lines[i], values)]
+        headers = dict(labels)
+        if len(headers) == len(labels) and {"tonnage", "treo"} <= headers.keys():
+            yield page, i + 1, lines[i], headers["tonnage"], headers["treo"]
+
+
+def locate(pages: list[str], units: UnitNormalizer) -> Discovery:
+    rows = []
+    rejected: list[Rejection] = []
+    for band, page, i, lines, values, category in _candidates(pages, rejected):
+        raw = lines[i]
+        try:
+            cells = _align(band, raw, values, units)
+        except ValueError as exc:
+            rejected.append(Rejection(page, i + 1, str(exc)))
+            continue
+        notes = assay_notes(lines, i + 1)
+        if band.page != page:
+            notes += assay_notes(pages[band.page - 1].splitlines(), band.last + 1)
+        rows.append(_record(band, page, i + 1, raw, category, cells, notes))
     return Discovery(rows, rejected)
