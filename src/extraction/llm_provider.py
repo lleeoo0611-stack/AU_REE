@@ -184,7 +184,7 @@ class Provider:
             prompt_sha256=sha256(instructions.encode()).hexdigest(),
             schema_sha256=sha256(json.dumps(schema, sort_keys=True).encode()).hexdigest(),
             response_sha256=sha256(raw.encode()).hexdigest(),
-            validation_version="compact/1+readback/1" if compact else "readback/1",
+            validation_version="compact/2+readback/1" if compact else "readback/1",
         )
         return TableRun(plan, values, trace)
 

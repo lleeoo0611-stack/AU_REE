@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from domain.headers import source_units
+from ingestion.national_roster import words
 
 from .ocr_router import Word, assay_lines
+from .table_evidence import Passage, TableInput
 from .table_grid import (
     CLASS_HEADER,
     GRADE_MARK,
@@ -528,4 +530,35 @@ def context(
         tuple(clues + classes),
         w.ref,
         header_page or w.page,
+    )
+
+
+def project_cells(source: TableInput) -> tuple[Passage, ...]:
+    """A single named project column can identify a table, never its reporting type."""
+    paths = source.header_paths()
+    cells = [
+        c
+        for p in source.parts
+        for c in p.semantic_cells()
+        if not c.header
+        and c.end_col == c.col + 1
+        and c.text.strip()
+        and project_column(" | ".join(h.text for h in paths.get((p.header_origin, c.col), [])))
+    ]
+    if len({words(c.text) for c in cells}) != 1:
+        return ()
+    return (Passage(cells[0].id, "PROJECT_CELL", cells[0].text),)
+
+
+def introduction(block: Passage) -> bool:
+    """Require explicit table language, not a company mention elsewhere in prose."""
+    return bool(
+        block.kind == "TEXT"
+        and len(block.text) <= 600
+        and re.search(r"\b(?:mineral resources?|MRE)\b", block.text, re.I)
+        and re.search(
+            r"^\s*table\s+\d+[a-z]?\s*[:.\-–]|\b(?:following table|table (?:below|follows)|summari[sz]ed below|as follows)\b",
+            block.text,
+            re.I,
+        )
     )

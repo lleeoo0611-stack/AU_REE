@@ -130,7 +130,7 @@ def _rows(source: TableInput, plan: TablePlan, index: dict[str, Passage | GridCe
     body = {
         c.row_id: (part, c.row)
         for part in source.parts
-        for c in part.cells
+        for c in part.semantic_cells()
         if not c.header and c.text.strip()
     }
     if len(plan.rows) != len(body) or {r.row_id for r in plan.rows} != body.keys():

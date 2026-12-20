@@ -52,8 +52,24 @@ class IncompleteLayout(RuntimeError):
 
 
 class DoclingParser:
-    def __init__(self, root: Path, threads: int = 1, *, match_cells: bool = True) -> None:
+    def __init__(
+        self, root: Path, threads: int = 1, *, match_cells: bool = True, fast: bool = False
+    ) -> None:
         verify_assets(root, "docling")
+        if fast:
+            # Optional files from the same pinned docling-models revision. The
+            # ACCURATE manifest and existing layout cache identities stay intact.
+            folder = root / "docling-project--docling-models/model_artifacts/tableformer/fast"
+            for name, digest in {
+                "tm_config.json": "dca6762508dddfae6d57d6cb4ef822c6000119dff0f3b6489db7413118c2622a",
+                "tableformer_fast.safetensors": "3119563aab5a7c96fda4d621119b63fd8806272b86c30936d15507616422f718",
+            }.items():
+                asset = folder / name
+                if not asset.resolve().is_relative_to(root.resolve()):
+                    raise ValueError("Invalid asset path")
+                with asset.open("rb") as f:
+                    if file_digest(f, "sha256").hexdigest() != digest:
+                        raise ValueError("Model checksum mismatch")
         os.environ["HF_HUB_OFFLINE"] = "1"
         dc = import_module("docling.document_converter")
         opts = import_module("docling.datamodel.pipeline_options")
@@ -64,7 +80,8 @@ class DoclingParser:
             do_ocr=False,
             do_table_structure=True,
             table_structure_options=opts.TableStructureOptions(
-                mode=opts.TableFormerMode.ACCURATE, do_cell_matching=match_cells
+                mode=opts.TableFormerMode.FAST if fast else opts.TableFormerMode.ACCURATE,
+                do_cell_matching=match_cells,
             ),
             accelerator_options=accelerator.AcceleratorOptions(num_threads=threads, device="cpu"),
         )

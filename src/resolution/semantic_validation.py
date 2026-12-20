@@ -11,7 +11,9 @@ from domain.headers import inventory_issue, native_basis, source_units
 from extraction.semantic import Reading, TablePlan, readback
 from extraction.table_context import (
     cutoff_column,
+    introduction,
     multiple_periods,
+    project_cells,
     project_column,
     row_class,
     table_kind,
@@ -52,6 +54,66 @@ def _line(text: str) -> str:
     return " ".join(text.split())
 
 
+def _lines(text: str) -> list[str]:
+    return [_line(x) for x in text.splitlines() if x.strip()]
+
+
+def _locations(lines: list[str], key: str) -> list[tuple[int, int]]:
+    """Complete line boundaries only. Do not join digits or discard punctuation."""
+    if not key:
+        return []
+    result = []
+    for i, line in enumerate(lines):
+        if not key.startswith(line):
+            continue
+        length = len(line)
+        j = i + 1
+        while j < len(lines) and length < len(key):
+            length += 1 + len(lines[j])
+            j += 1
+        if length == len(key) and " ".join(lines[i:j]) == key:
+            result.append((i, j))
+    return result
+
+
+def _caption(text: str) -> str:
+    return re.sub(r"(?<=\s)[–—](?=\s)", "-", _line(text))
+
+
+def _header_band(part: Fragment) -> list[str]:
+    groups: dict[int, list[str]] = defaultdict(list)
+    for c in part.semantic_cells():
+        if c.header:
+            groups[c.row].append(c.text)
+    return [_line(" ".join(groups[k])) for k in sorted(groups)]
+
+
+def _corroborated(source: TableInput, pages: dict[int, str]) -> set[str]:
+    result = set()
+    for p in source.parts:
+        lines = [_caption(x) for x in _lines(pages.get(p.page, ""))]
+        for b in p.context:
+            if b.kind == "OCR":
+                continue
+            spans = _locations(lines, _caption(b.text))
+            if len(spans) != 1:
+                continue
+            if introduction(b):
+                # A prose introduction must immediately precede the header or
+                # its caption. Never borrow another table's preceding text.
+                end = spans[0][1]
+                heads = _locations(lines, _caption(" ".join(_header_band(p))))
+                if len(heads) != 1 or end > heads[0][0]:
+                    continue
+                gap = " ".join(lines[end : heads[0][0]])
+                if gap and not any(
+                    c.kind == "CAPTION" and _caption(c.text) == gap for c in p.context
+                ):
+                    continue
+            result.add(b.id)
+    return result
+
+
 def _scope(
     source: TableInput,
     plan: TablePlan,
@@ -61,21 +123,27 @@ def _scope(
     paths: dict[tuple[str, int], list[GridCell]],
 ) -> list[str]:
     issues = []
+    corroborated = _corroborated(source, pages)
     headings = {
-        b.id: b.text for p in source.parts for b in p.context if b.kind in {"CAPTION", "SECTION"}
-    }
-    corroborated = {
-        b.id
+        b.id: b.text
         for p in source.parts
         for b in p.context
-        if b.kind != "OCR"
-        and sum(_line(line) == _line(b.text) for line in pages.get(p.page, "").splitlines()) == 1
+        if b.kind in {"CAPTION", "SECTION"} or (introduction(b) and b.id in corroborated)
     }
+    project_evidence = headings.copy()
+    for project in project_cells(source):
+        project_evidence[project.id] = project.text
+        # Only eligible alongside a full, independently corroborated body below.
+        for p in source.parts:
+            if owner := next((c for c in p.cells if c.id == project.id), None):
+                line = _line(" ".join(c.text for c in p.cells if c.row_id == owner.row_id))
+                if _lines(pages.get(p.page, "")).count(line) == 1:
+                    corroborated.add(project.id)
     claim = plan.project
     owners = {pid for pid, aliases in names.items() if words(claim.quote or "") in aliases}
     cutoffs = set()
     for part in source.parts:
-        for cell in part.cells:
+        for cell in part.semantic_cells():
             if cell.header:
                 continue
             path = " | ".join(c.text for c in paths.get((part.header_origin, cell.col), []))
@@ -85,7 +153,8 @@ def _scope(
                 name for pid in owners for name in names[pid]
             }:
                 issues.append("PROJECT_CONFLICT")
-    local = [*headings.values(), *(c.text for p in source.parts for c in p.cells if not c.header)]
+    cells = [c for p in source.parts for c in p.semantic_cells()]
+    local = [*headings.values(), *(c.text for c in cells if not c.header)]
     if (
         claim.status != "SUPPORTED"
         or not claim.quote
@@ -93,17 +162,17 @@ def _scope(
         or not owners <= linked
         or not any(
             k in corroborated
-            and k in headings
-            and claim.quote in headings[k]
-            and matches(headings[k], names) == owners
+            and k in project_evidence
+            and claim.quote in project_evidence[k]
+            and matches(project_evidence[k], names) == owners
             for k in claim.evidence_ids
         )
         or {pid for text in local for pid in matches(text, names)} != owners
     ):
         issues.append("PROJECT_CONFLICT")
     title = " ".join(headings.values())
-    header = " ".join(c.text for p in source.parts for c in p.cells if c.header)
-    body = " ".join(c.text for p in source.parts for c in p.cells if not c.header)
+    header = " ".join(c.text for c in cells if c.header)
+    body = " ".join(c.text for c in cells if not c.header)
     cited = " ".join(
         headings[k] for k in plan.table_evidence if k in corroborated and k in headings
     )
@@ -175,7 +244,13 @@ def _basis(
         return ["GRADE_BASIS_CONFLICT"]
     for p in source.parts:
         captions = tuple(b.text for b in p.context if b.kind == "CAPTION")
-        if not native_basis(pages.get(p.page, ""), headers, captions).usable:
+        lines = _lines(pages.get(p.page, ""))
+        label = _line(" ".join(headers))
+        spans = _locations(lines, label)
+        if len(spans) == 1:
+            start, end = spans[0]
+            lines[start:end] = [label]
+        if not native_basis("\n".join(lines), headers, captions).usable:
             return ["GRADE_BASIS_CONFLICT"]
     return []
 
@@ -243,26 +318,27 @@ def assess(
         roles = path_roles(list(headers))
         common = shared + _inventory(part, headers, roles, plan)
         common += _basis(source, plan, headers, roles, pages)
-        lines = [_line(line) for line in pages.get(part.page, "").splitlines() if line.strip()]
+        lines = _lines(pages.get(part.page, ""))
         native = Counter(lines)
-        header_lines = [
-            _line(line) for line in pages.get(origin.page, "").splitlines() if line.strip()
-        ]
+        header_lines = _lines(pages.get(origin.page, ""))
         body: dict[str, list[GridCell]] = defaultdict(list)
-        for c in part.cells:
+        for c in part.semantic_cells():
             if not c.header:
                 body[c.row_id].append(c)
-        band = []
-        for level in sorted({c.row for c in origin.cells if c.header}):
-            literal = _line(" ".join(c.text for c in origin.cells if c.header and c.row == level))
-            band.append(literal)
-            if not literal or header_lines.count(literal) != 1:
-                common.append("NATIVE_HEADER_CONFLICT")
-        # Match the uninterrupted block, not a row from a different table on the same page.
-        panel = band if origin.id == part.id else []
-        panel = panel + [_line(" ".join(c.text for c in group)) for group in body.values()]
-        if not any(lines[n : n + len(panel)] == panel for n in range(len(lines))):
-            common.append("NATIVE_ROW_CONFLICT")
+        band = _header_band(origin)
+        header = _locations(header_lines, " ".join(band))
+        if not band or len(header) != 1 or any(len(_locations(header_lines, h)) != 1 for h in band):
+            common.append("NATIVE_HEADER_CONFLICT")
+        literals = [_line(" ".join(c.text for c in group)) for group in body.values()]
+        # Require exactly one uninterrupted panel. A heading may wrap over
+        # several lines, but a row cannot be transplanted or reordered.
+        panel = _locations(lines, " ".join(literals))
+        if len(panel) != 1 or (
+            origin.id == part.id and (len(header) != 1 or header[0][1] != panel[0][0])
+        ):
+            common.append("NATIVE_PANEL_CONFLICT")
+            if len(header) == len(panel) == 1 and header[0][1] != panel[0][0]:
+                common.append("NATIVE_ROW_CONFLICT")
         for key, cells in body.items():
             if key not in rows:
                 continue
@@ -277,6 +353,7 @@ def assess(
                 issues.append("OUTSIDE_DETAIL_SCOPE")
             if native[literal] != 1:
                 issues.append("NATIVE_ROW_CONFLICT")
+                issues.append("NATIVE_ROW_DUPLICATE" if native[literal] else "NATIVE_ROW_MISSING")
             if {c.col for c in cells if c.end_col == c.col + 1} != set(range(part.width)):
                 issues.append("INCOMPLETE_COLUMN_INVENTORY")
             for v in by_row[key]:
