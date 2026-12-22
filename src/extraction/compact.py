@@ -35,7 +35,7 @@ class Choice(StrictModel):
     basis: Literal["whole", "other", "?"]
 
 
-def _headings(source: TableInput) -> dict[str, Passage]:
+def compact_headings(source: TableInput) -> dict[str, Passage]:
     evidence = [
         b
         for p in source.parts
@@ -109,7 +109,7 @@ def contract(source: TableInput) -> dict[str, Any]:
                 ore.append(key)
             if units <= {"kt", "t"} and role in (None, "contained_treo_kt"):
                 amount.append(key)
-    headings = _headings(source)
+    headings = compact_headings(source)
     schema = Choice.model_json_schema()
     for key, options in {
         "tag": [source.source_id[:24]],
@@ -133,7 +133,7 @@ def request(source: TableInput) -> str:
     )
     return json.dumps(
         dict(
-            headings={k: b.text for k, b in _headings(source).items()},
+            headings={k: b.text for k, b in compact_headings(source).items()},
             headers={k: [h.text for h in path] for k, path in paths.items()},
             labels=list(labels),
             notes=[b.text for p in source.parts for b in p.context if b.kind == "FOOTNOTE"],
@@ -151,13 +151,19 @@ def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return obj
 
 
-def select(source: TableInput, raw: str) -> Choice:
+def validated_choice(source: TableInput, raw: str) -> Choice:
+    """Check the full envelope before any field-level conflict handling."""
     choice = Choice.model_validate(json.loads(raw, object_pairs_hook=unique_keys))
     if choice.tag != source.source_id[:24]:
         raise ValueError("SOURCE_CONFLICT")
     props = contract(source)["properties"]
     if any(value not in props[key]["enum"] for key, value in choice.model_dump().items()):
         raise ValueError("UNKNOWN_EVIDENCE")
+    return choice
+
+
+def select(source: TableInput, raw: str) -> Choice:
+    choice = validated_choice(source, raw)
     used = [k for k in (choice.ore, choice.treo, choice.contained) if k.startswith("H")]
     if len(used) != len(set(used)):
         raise ValueError("COLUMN_MAPPING_CONFLICT")
@@ -265,7 +271,7 @@ def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
 def expand(source: TableInput, raw: str, names: Set[str] = frozenset()) -> TablePlan:
     """Restore the original TablePlan without promoting an unverified project or date."""
     choice = select(source, raw)
-    return assemble(source, choice, _headings(source), names)
+    return assemble(source, choice, compact_headings(source), names)
 
 
 def assemble(

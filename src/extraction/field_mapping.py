@@ -7,7 +7,7 @@ from typing import Any, get_args
 
 from domain.basis import Measurement, Sample
 
-from .compact import Choice, column_paths, unique_keys
+from .compact import Choice, column_paths, unique_keys, validated_choice
 from .logical_evidence import fingerprint
 from .semantic import Quantity
 from .table_evidence import DocumentInput, Passage, TableInput
@@ -41,9 +41,18 @@ ROLES: dict[str, Quantity] = {
 
 
 @dataclass(frozen=True)
+class Conflict:
+    concept: Quantity
+    headers: tuple[str, ...]
+    code: str
+
+
+@dataclass(frozen=True)
 class Answer:
     binding: str
     entries: tuple[tuple[str, str], ...]
+    conflicts: tuple[Conflict, ...] = ()
+    compact: bool = False
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,14 @@ class Request:
         )
 
     def parse(self, raw: str) -> Answer:
+        """Strict callers must never consume a partial assignment."""
+        answer = self.parse_fields(raw)
+        if answer.conflicts:
+            raise ValueError(answer.conflicts[0].code)
+        return answer
+
+    def parse_fields(self, raw: str) -> Answer:
+        """Quarantine conflicting roles only after all supplied IDs are authenticated."""
         try:
             result = json.loads(raw, object_pairs_hook=unique_keys)
         except json.JSONDecodeError:
@@ -74,19 +91,45 @@ class Request:
             or any(v not in self.options[k] for k, v in result.items())
         ):
             raise ValueError("UNKNOWN_EVIDENCE")
-        if "amount" in result:
-            amount = result.pop("amount")
-            selected = {k: result.pop(k) for k in self.options if k.startswith("H")}
-            for slot, role in ROLES.items():
-                hits = [k for k, v in selected.items() if v == role]
-                if len(hits) > 1:
-                    raise ValueError("COLUMN_MAPPING_CONFLICT")
-                result[slot] = hits[0] if hits else "?"
-            if (amount == "present") != (result["contained"] != "?"):
-                raise ValueError("CONTAINED_STATUS_CONFLICT")
-            if amount == "absent":
-                result["contained"] = "absent"
-        return Answer(self.binding, tuple(result.items()))
+        if "amount" not in result:
+            return Answer(self.binding, tuple(result.items()))
+        amount = result.pop("amount")
+        selected = {k: result.pop(k) for k in self.options if k.startswith("H")}
+        conflicts = []
+        for slot, role in ROLES.items():
+            hits = tuple(k for k, v in selected.items() if v == role)
+            result[slot] = hits[0] if len(hits) == 1 else "?"
+            if len(hits) > 1:
+                conflicts.append(Conflict(role, hits, "COLUMN_MAPPING_CONFLICT"))
+            if slot == "contained":
+                if (amount == "present") != bool(hits):
+                    conflicts.append(Conflict(role, hits, "CONTAINED_STATUS_CONFLICT"))
+                    result[slot] = "?"
+                elif amount == "absent":
+                    result[slot] = "absent"
+        return Answer(self.binding, tuple(result.items()), tuple(conflicts))
+
+
+def compact_answer(source: TableInput, raw: str) -> Answer:
+    """Adapt the compact contract without treating compact P IDs as document passages."""
+    choice = validated_choice(source, raw)
+    assignments = {"ore": choice.ore, "treo": choice.treo, "contained": choice.contained}
+    fields = dict.fromkeys(ROLES, "?")
+    conflicts = []
+    for slot, alias in assignments.items():
+        if alias.startswith("H") and list(assignments.values()).count(alias) > 1:
+            conflicts.append(Conflict(ROLES[slot], (alias,), "COLUMN_MAPPING_CONFLICT"))
+        else:
+            fields[slot] = alias
+    fields.update(
+        tag=choice.tag,
+        kind=choice.kind,
+        title=choice.title,
+        project=choice.project,
+        material="WHOLE_ORE" if choice.basis == "whole" else "UNKNOWN",
+        measurement="TOTAL" if choice.basis == "whole" else "UNKNOWN",
+    )
+    return Answer(source.source_id, tuple(fields.items()), tuple(conflicts), compact=True)
 
 
 def _request(

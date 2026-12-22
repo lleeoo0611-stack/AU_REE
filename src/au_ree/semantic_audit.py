@@ -50,6 +50,14 @@ def snapshot(
     return data, pages, items
 
 
+def grid_projections(
+    pages: tuple[Page, ...], items: tuple[TableInput, ...]
+) -> dict[str, Projection]:
+    """Rebuild once per audit, without using model assignments to select cells."""
+    grids = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
+    return {t.source_id: from_grid(t, tuple(grids[p.page, p.ref] for p in t.parts)) for t in items}
+
+
 def bind_grid(
     pages: tuple[Page, ...], items: tuple[TableInput, ...], key: str
 ) -> tuple[TableInput, Projection]:
@@ -57,9 +65,7 @@ def bind_grid(
     if len(selected) != 1:
         raise ValueError("SOURCE_CONFLICT")
     source = selected[0]
-    grids = {(t.page, t.ref): t for group in rebuild(pages) for t in group}
-    grid = from_grid(source, tuple(grids[p.page, p.ref] for p in source.parts))
-    return source, grid
+    return source, grid_projections(pages, (source,))[key]
 
 
 def main(argv: list[str]) -> None:
@@ -94,8 +100,10 @@ def main(argv: list[str]) -> None:
     )
     parser.add_argument("--fixtures", type=Path)
     args = parser.parse_args(argv)
-    if args.fields and (args.compact or args.mode == "live"):
-        parser.error("field audit uses only mock or local mode without --compact")
+    if args.fields and args.mode == "live":
+        parser.error("field audit uses only mock or local mode")
+    if args.fields and args.compact and args.mode == "mock" and not args.fixtures:
+        parser.error("compact field audit requires explicit --fixtures or local weights")
     if args.all_tables and (not args.fields or args.source_id):
         parser.error("--all-tables requires --fields without a source filter")
     if args.mode == "local":
@@ -134,21 +142,19 @@ def main(argv: list[str]) -> None:
     data, pages, doc = snapshot(args.root, args.run, digest, receipt.publication.rights)
     items = doc.tables
     if args.fields and (args.source_id or args.all_tables):
-        selected = {
-            p.page
-            for t in items
-            if not args.source_id or args.source_id == t.source_id
-            for p in t.parts
-        }
+        selected = tuple(t for t in items if not args.source_id or t.source_id == args.source_id)
+        selected_pages = {p.page for t in selected for p in t.parts}
         report = audit(
             doc,
             receipt.publication.rights,
-            native_pages(data, selected),
+            native_pages(data, selected_pages),
             {p.project_id: p.names for p in roster.projects},
             allowed[digest][1],
             source_id=args.source_id,
             fixtures=Path(settings.offline.fixtures_path) if args.mode == "mock" else None,
             weights=args.weights,
+            compact=args.compact,
+            grids=grid_projections(pages, selected),
             units=UnitNormalizer(config.domain) if args.check_mass else None,
         )
         print(json.dumps(report, sort_keys=True))
