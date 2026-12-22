@@ -263,6 +263,6 @@ def compare(
         )
     if two_stage_raw is not None:
         context = document_request(doc).parse(two_stage_raw[0])
-        reply = table_request(doc, src, context).parse_fields(two_stage_raw[1])
+        reply = table_request(doc, src, context, legacy=True).parse_fields(two_stage_raw[1])
         result["two_stage"] = _score(src, ref, reply, native, names, linked)
     return result

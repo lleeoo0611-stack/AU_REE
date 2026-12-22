@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ def _has_data(table: TableInput) -> bool:
 def audit(
     doc: DocumentInput,
     rights: Rights,
-    native: dict[int, str],
+    native: dict[int, str] | Callable[[], dict[int, str]],
     names: dict[UUID, set[str]],
     linked: set[UUID],
     *,
@@ -35,8 +36,13 @@ def audit(
     units: UnitNormalizer | None = None,
     compact: bool = False,
     grids: dict[str, Projection] | None = None,
+    baseline: Callable[[], dict[str, Projection]] | None = None,
+    legacy: bool = False,
 ) -> dict[str, Any]:
     rights.require_local()
+    if (legacy and compact) or (grids is not None and baseline is not None):
+        raise ValueError("CONFLICTING_MODES")
+    structured = not (legacy or compact)
     if (fixtures is None) == (weights is None):
         raise ValueError("EXPLICIT_BACKEND_REQUIRED")
     sources = [t for t in doc.tables if source_id is None or source_id == t.source_id]
@@ -56,6 +62,9 @@ def audit(
             raw = (fixtures / folder / (key + ".json")).read_text(encoding="utf8")
         elif compact:
             raw = complete(model, instructions, payload, schema, max_tokens=160)
+        elif structured and "amount" in schema["properties"]:
+            limit = min(4096, 320 + 20 * len(schema["properties"]))
+            raw = complete(model, instructions, payload, schema, max_tokens=limit)
         else:
             raw = complete(model, instructions, payload, schema)
         trace.append(
@@ -67,6 +76,7 @@ def audit(
         return ask(req.source_id, req.instructions, req.payload, req.schema)
 
     results: list[dict[str, Any]] = []
+    pairs_by_table: dict[str, frozenset[tuple[str, str]]] = {}
     try:
         context = None
         if has_data and not compact:
@@ -75,9 +85,6 @@ def audit(
         for table in sources:
             record: dict[str, Any] = dict(source_id=table.source_id, level="L1")
             results.append(record)
-            grid = grids[table.source_id] if grids is not None else None
-            if grid is not None:
-                record["grid_pairs"] = len(grid.cells)
             try:
                 if not _has_data(table):
                     record.update(status="ABSTAIN", reason="NO_DATA_CELLS")
@@ -92,7 +99,7 @@ def audit(
                     answer = compact_answer(table, raw)
                 else:
                     assert context is not None
-                    req = table_request(doc, table, context)
+                    req = table_request(doc, table, context, legacy=legacy)
                     answer = req.parse_fields(ask_fields(req))
                 record["conflicts"] = [asdict(c) for c in answer.conflicts]
                 mapping = dict(answer.entries)
@@ -100,11 +107,17 @@ def audit(
                 record["contained_claim"] = (
                     mapping["contained"] if mapping["contained"] in {"?", "absent"} else "present"
                 )
+                if callable(native):
+                    native = native()
                 fields = evaluate(table, answer, native, names, linked, units=units)
                 records = {f.row_id: f for f in fields}
                 pairs = supported_pairs(fields)
-                if grid is not None:
-                    record["shared_pairs"] = len(grid.cells & pairs)
+                pairs_by_table[table.source_id] = pairs
+                if answer.row_roles is not None:
+                    record["row_decisions"] = Counter(v for _, v in answer.row_roles)
+                    record["clear_detail_pairs"] = len(
+                        supported_pairs(tuple(f for f in fields if not f.row_issues))
+                    )
                 status = "OBSERVED" if fields else "ABSTAIN"
                 if answer.conflicts:
                     status = "PARTIAL" if fields else "CONFLICT"
@@ -128,9 +141,20 @@ def audit(
     finally:
         if model is not None:
             model.close()
+    # Baseline rules never select, filter or seed a model request.
+    if baseline is not None:
+        grids = baseline()
+    if grids is not None:
+        for record in results:
+            key = record["source_id"]
+            if key not in grids or grids[key].source_id != key:
+                raise ValueError("SOURCE_CONFLICT")
+            record["grid_pairs"] = len(grids[key].cells)
+            if key in pairs_by_table:
+                record["shared_pairs"] = len(grids[key].cells & pairs_by_table[key])
     return dict(
-        contract="field-audit/2",
-        reader="compact" if compact else "document",
+        contract="field-audit/3" if structured else "field-audit/2",
+        reader="structured" if structured else "compact" if compact else "document",
         document_id=doc.source_id,
         level=max((r["level"] for r in results), default="L0"),
         tables=results,

@@ -82,6 +82,11 @@ def main(argv: list[str]) -> None:
     parser.add_argument(
         "--fields", action="store_true", help="Audit individual evidence without publication"
     )
+    parser.add_argument(
+        "--legacy-fields",
+        action="store_true",
+        help="Replay the previous header-only field contract",
+    )
     parser.add_argument("--weights", type=Path, help="Pre-provisioned local Ministral weights")
     parser.add_argument(
         "--all-tables",
@@ -100,6 +105,8 @@ def main(argv: list[str]) -> None:
     )
     parser.add_argument("--fixtures", type=Path)
     args = parser.parse_args(argv)
+    if args.legacy_fields and (not args.fields or args.compact):
+        parser.error("--legacy-fields requires --fields without --compact")
     if args.fields and args.mode == "live":
         parser.error("field audit uses only mock or local mode")
     if args.fields and args.compact and args.mode == "mock" and not args.fixtures:
@@ -147,14 +154,15 @@ def main(argv: list[str]) -> None:
         report = audit(
             doc,
             receipt.publication.rights,
-            native_pages(data, selected_pages),
+            lambda: native_pages(data, selected_pages),
             {p.project_id: p.names for p in roster.projects},
             allowed[digest][1],
             source_id=args.source_id,
             fixtures=Path(settings.offline.fixtures_path) if args.mode == "mock" else None,
             weights=args.weights,
             compact=args.compact,
-            grids=grid_projections(pages, selected),
+            baseline=lambda: grid_projections(pages, selected),
+            legacy=args.legacy_fields,
             units=UnitNormalizer(config.domain) if args.check_mass else None,
         )
         print(json.dumps(report, sort_keys=True))
@@ -171,7 +179,10 @@ def main(argv: list[str]) -> None:
             )
         )
         return
-    source, grid = bind_grid(pages, items, args.source_id)
+    matches_for_id = [t for t in items if t.source_id == args.source_id]
+    if len(matches_for_id) != 1:
+        raise ValueError("SOURCE_CONFLICT")
+    source = matches_for_id[0]
     try:
         result = provider.table(
             receipt,
@@ -182,6 +193,7 @@ def main(argv: list[str]) -> None:
             else frozenset(),
         )
     except TableRejection as error:
+        grid = grid_projections(pages, (source,))[source.source_id]
         print(
             json.dumps(
                 dict(
@@ -207,6 +219,7 @@ def main(argv: list[str]) -> None:
         if result.values
         else ()
     )
+    grid = grid_projections(pages, (source,))[source.source_id]
     print(
         json.dumps(
             dict(

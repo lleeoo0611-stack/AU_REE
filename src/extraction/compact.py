@@ -217,7 +217,9 @@ def _rows(source: TableInput) -> list[Row]:
     return rows
 
 
-def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
+def _bind(
+    source: TableInput, choice: Choice, rows: list[Row], secondary_ids: dict[Quantity, str] | None
+) -> list[Column]:
     """Resolve intersections, never search by value or substitute a neighbour."""
     active = {r.row_id for r in rows if r.role != "OTHER"}
     if not active:
@@ -228,18 +230,21 @@ def _bind(source: TableInput, choice: Choice, rows: list[Row]) -> list[Column]:
     result = []
     for origin, paths in column_paths(source).items():
         local = fields.copy()
-        roles = path_roles([" | ".join(c.text for c in path) for path in paths.values()])
-        secondary: dict[str, Quantity] = {
-            "mreo_ppm": "MREO",
-            "ndpr_ppm": "NDPR",
-            "u_ppm": "U",
-            "th_ppm": "TH",
-        }
-        for key, role in zip(paths, roles, strict=True):
-            if role in secondary and role is not None:
-                if roles.count(role) != 1 or not _scale(paths[key]):
-                    raise ValueError("AMBIGUOUS_COLUMN")
-                local[secondary[role]] = key
+        if secondary_ids is not None:
+            local.update(secondary_ids)
+        else:
+            roles = path_roles([" | ".join(c.text for c in path) for path in paths.values()])
+            secondary: dict[str, Quantity] = {
+                "mreo_ppm": "MREO",
+                "ndpr_ppm": "NDPR",
+                "u_ppm": "U",
+                "th_ppm": "TH",
+            }
+            for key, role in zip(paths, roles, strict=True):
+                if role in secondary and role is not None:
+                    if roles.count(role) != 1 or not _scale(paths[key]):
+                        raise ValueError("AMBIGUOUS_COLUMN")
+                    local[secondary[role]] = key
         body = [
             c
             for p in source.parts
@@ -275,13 +280,19 @@ def expand(source: TableInput, raw: str, names: Set[str] = frozenset()) -> Table
 
 
 def assemble(
-    source: TableInput, choice: Choice, headings: dict[str, Passage], names: Set[str]
+    source: TableInput,
+    choice: Choice,
+    headings: dict[str, Passage],
+    names: Set[str],
+    *,
+    row_choices: list[Row] | None = None,
+    secondary_ids: dict[Quantity, str] | None = None,
 ) -> TablePlan:
     """Shared strict row validation plan, independent of the candidate generator."""
     title = headings.get(choice.title)
     supported = bool(title and choice.kind == "resource" and "?" not in (choice.ore, choice.treo))
-    rows = _rows(source) if supported else []
-    columns = _bind(source, choice, rows) if supported else []
+    rows = (row_choices if row_choices is not None else _rows(source)) if supported else []
+    columns = _bind(source, choice, rows, secondary_ids) if supported else []
     whole = choice.basis == "whole"
     return TablePlan(
         source_id=source.source_id,
