@@ -676,6 +676,33 @@ PYTHONPATH=src:tests python tests/evaluation/vertify_compact.py --live \
 
 參考 [Pydantic #7140](https://github.com/pydantic/pydantic/issues/7140) 的部分結果需求、[Pandera #719](https://github.com/unionai-oss/pandera/issues/719) 的多錯誤蒐集與 [Frictionless #1842](https://github.com/frictionlessdata/frictionless-py/issues/1842) 的原始輸入保護。只採用設計原則，不增加依賴。重播相同回應須得到相同判定，衝突不能消失。
 
+#### P7.9 正確欄位映射對照
+
+固定 `0859f4f` 的解析、契約、欄位驗證和列驗證。測試只替換欄位與表題、專案證據的選擇。保留既有分類、整表回讀和範圍限制，故結果代表這條管線在已核對樣本的通過情況，不能推論整體準確率或驗證器理論上限。
+
+- `src/au_ree/validator_oracle.py` 以來源指紋、專案 UUID 與本表證據 ID 綁定參考映射。檢查預期分類、原格及目標專案。角色分開報告未辨識、明確不符和重複欄位，沿用既有拒收條件。支援獨立的簡版與兩階段回覆重播。舊規則只產生格位對，故其對照沿用參考映射中的其他條件，並限於原規則選中的列。
+- `tests/test_validator_oracle.py` 涵蓋 INV-01～04、INV-10、INV-11 相關的來源、口徑、範圍與拒收對照。用同一合成表逐一改變條件。相鄰表新增含量文字會使原表觸發含量矛盾，移植數字與重複來源仍會被拒絕。分類僅見於表題、無數值的總計標題，分別可令組表或回讀失敗。實驗不改線上判定。
+- 參考 [Docling #3698](https://github.com/docling-project/docling/issues/3698) 的合併儲存格問題與 [#5426](https://github.com/docling-project/docling/issues/5426) 的表身遺失案例。將欄位交點是否完整、是否能建立計畫、是否能回讀及是否通過驗證分開記錄。未引入套件，也未將這些案例的推測成因套用到本批文件。
+
+**固定樣本實測**　14 案各一頁，22 張表的輸入指紋皆與 P7.8 相符。獨立於模型輸出核對原頁的 Poppler 版面文字、表頭、類別和整列數字序列。只取能唯一核對的樣本，未經第二位標註者複核。主測限同列或緊鄰前列顯示分類的原礦明細。分類只在標題出現的多截止情境分開計數。
+
+| 樣本 | 核對列 | 原格完整 | 完成配對回讀 | 嚴格非數學檢查通過 | 同時通過雙欄證據 |
+|---|---:|---:|---:|---:|---:|
+| 主測 8 案，核對映射 | 24 | 24 | 20 | 3 | 3 |
+| 同一主測，規則格位對加固定背景 | 24 | — | 10 | 3 | 3 |
+| 另 1 案，分類僅在標題 | 15 | 15 | 0 | 0 | 0 |
+
+主測 4 列在嚴格逐列檢查前停止，17 列在驗證時仍有衝突，3 列通過且集中於同一案。不能把全部失敗歸為錯誤拒絕。其餘 13 張表包含 7 張非目標表、2 張無可核對明細、1 張不同品位基準、2 張橫向多組分類、1 張缺乏本表專案證據。P7.8 只保留統計及指紋，缺少原始模型回覆，兩個真實模型對照臂留空。未重跑模型、未做資源量運算、入庫、重新分級或盲測。保留歷史 6／39 涵蓋率。
+
+**本機重播**　使用已獲授權的本機來源。從標準輸入提供私有 `Reference` JSON，必須先獨立核對，不得由受測讀取器自動生成。欄位為 `source_id`、`target`、`material`、`measurement`、`title` 與 `project` 的本表 P 代號、`ore`、`treo` 和 `contained` 的 H 代號、`details` 的列 ID 到分類對應。僅確認表內無含量欄時可用 `absent`。不在命令列傳入答案。`--live` 限本機授權資料，無網路、模型或發布入口。
+
+```bash
+PYTHONPATH=src:tests uv run --offline --frozen python tests/evaluation/vertify_validator_oracle.py \
+  --live --root "$ROOT" --digest "$DIGEST" --run "$RUN" < "$PRIVATE_REFERENCE"
+```
+
+固定單頁重建用 `--page "$PAGE" --assets "$ASSETS"` 取代 `--run`，需既有 Docling 環境。回放既有私有模型輸出可加 `--compact` 或成對的 `--document` 與 `--table` 檔案。缺少回覆時輸出 null，不補零。參考映射及模型原文不得提交。
+
 ### 圖片與跨期表格驗證
 
 P5.21.2 修復新文件的研究讀取器。舊文件快取及已開封樣本保留原狀。這次只用合成資料，未重跑真實文件。6／39 是先前的專案涵蓋率，獨立組 0／5 及另 10 列影像計數仍是歷史紀錄。
