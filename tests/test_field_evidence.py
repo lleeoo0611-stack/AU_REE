@@ -62,6 +62,8 @@ def field_response(req, **kwargs):
         material="WHOLE_ORE",
         measurement="TOTAL",
     )
+    if "T1:R1" in req.options:
+        fields["T1:R1"] = "INDICATED"
     fields.update(kwargs)
     return pick(req, **fields)
 
@@ -234,6 +236,7 @@ def test_no_live_or_implicit_model_fallback():
         ["--mode", "live"],
         ["--mode", "local"],
         ["--compact"],
+        ["--compact", "--legacy-fields", "--fixtures", "."],
         ["--weights", "."],
         ["--mode", "local", "--weights", ".", "--fixtures", "."],
     ):
@@ -292,6 +295,23 @@ def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample, c
         (dst / (src.source_id + ".json")).write_text(
             compact_pick(src, title="?", project="?", contained="?")
         )
+    if not compact:
+        from au_ree import field_audit
+
+        events = []
+        original, baseline = field_audit.evaluate, semantic_audit.from_grid
+
+        def validate(*args, **kwargs):
+            events.append("validate")
+            assert args[1].row_roles is not None
+            return original(*args, **kwargs)
+
+        def compare(*args):
+            events.append("baseline")
+            return baseline(*args)
+
+        monkeypatch.setattr(field_audit, "evaluate", validate)
+        monkeypatch.setattr(semantic_audit, "from_grid", compare)
     semantic_audit.main(
         [
             *(["--compact"] if compact else []),
@@ -308,6 +328,9 @@ def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample, c
         ]
     )
     out = json.loads(capsys.readouterr().out)
+    if not compact:
+        assert events == ["validate", "baseline"]
+        assert out["reader"] == "structured"
     assert out["tables"][0]["status"] == "OBSERVED"
     assert set(out["tables"][0]["by_concept"]) == {"ORE_MASS", "TREO"}
     assert out["tables"][0]["source_id"] == src.source_id and len(out["trace"]) == (
@@ -610,3 +633,140 @@ def test_compact_local_uses_one_bounded_request_and_checks_grid_first(monkeypatc
     assert row["supported_pairs"] == 1 and row["shared_pairs"] == 0
     assert generate.call_count == 1 and generate.call_args.kwargs["max_tokens"] == 160
     backend.return_value.close.assert_called_once()
+
+
+def test_structured_input_preserves_merged_headers_and_literals_before_inference(monkeypatch):
+    from extraction.table_evidence import Fragment
+    from test_table_evidence import grid
+
+    doc = document_input(SOURCE, (page(grid()),))
+    monkeypatch.setattr(Fragment, "semantic_cells", lambda *_: pytest.fail("premature rules"))
+    req = field_request(doc)
+    payload = json.loads(req.payload)
+    (part,) = payload["parts"]
+    assert part["page"] == 1 and part["header_origin"] == "T1"
+    assert part["rows"]["T1:R0"][1] == ["H2", "Assay", 1, 2, "header"]
+    assert part["rows"]["T1:R2"][1][:2] == ["H2", "810.00"]
+    assert part["rows"]["T1:R2"][3][:2] == ["H4", "2,001"]
+    assert "Cut-off uses" in req.payload and "box" not in req.payload
+    assert "T1:R2" in req.options and "T1:R3" in req.options
+    assert "T1:R0" not in req.options
+    assert "tonnage_mt" not in req.payload
+
+
+def test_model_row_decision_is_verified_without_rule_fallback(monkeypatch):
+    from extraction import compact
+
+    monkeypatch.setattr(compact, "_rows", lambda *_: pytest.fail("legacy reclassification"))
+    data = example()
+    assert all(f.level == "L3" for f in review(data))
+    wrong = review(data, **{"T1:R1": "INFERRED"})
+    assert all("ROW_SCOPE_CONFLICT" in f.row_issues for f in wrong)
+    for label in ("?", "OTHER"):
+        skipped = review(data, **{"T1:R1": label})
+        assert skipped and all(f.normalized_value is None for f in skipped)
+    assert all(f.normalized_value is None for f in wrong)
+
+
+def test_structured_cannot_replay_legacy_or_accept_missing_or_invented_rows():
+    doc, _ = example()
+    req = document_request(doc)
+    old = table_request(doc, doc.tables[0], req.parse(pick(req)), legacy=True)
+    new = field_request(doc)
+    assert old.source_id != new.source_id
+    assert "parts" not in json.loads(old.payload)
+    assert old.parse(field_response(old)).row_roles is None
+    good = json.loads(field_response(new))
+    for invalid in (
+        json.loads(field_response(old)),
+        {k: v for k, v in good.items() if k != "T1:R1"},
+        good | {"T2:R1": "MEASURED"},
+        good | {"T1:R1": "1000"},
+        good | {"value": "1000"},
+    ):
+        with pytest.raises(ValueError, match="UNKNOWN_EVIDENCE"):
+            new.parse_fields(json.dumps(invalid))
+
+
+def test_model_marks_empty_total_heading_without_binding_it_as_a_value():
+    t = table(HEAD, [("Total", "", ""), ("Indicated", "3", "1000")])
+    doc = document_input(SOURCE, (page(t),))
+    native = example()[1][1].replace("Indicated", "Total\nIndicated")
+    answer = proposal(doc, **{"T1:R1": "OTHER", "T1:R2": "INDICATED"})
+    fields = evaluate(doc.tables[0], answer, {1: native}, NAMES, {PROJECT}, units=UNITS)
+    assert [(f.row_id, f.raw_value) for f in fields if f.level == "L3"] == [
+        ("T1:R2", "3"),
+        ("T1:R2", "1000"),
+    ]
+    wrong = proposal(doc, **{"T1:R1": "TOTAL", "T1:R2": "INDICATED"})
+    assert not any(
+        f.level == "L3"
+        for f in evaluate(doc.tables[0], wrong, {1: native}, NAMES, {PROJECT}, units=UNITS)
+    )
+
+
+def test_missing_component_is_not_filled_by_legacy_mapping():
+    data = example(HEAD + ("MREO ppm",), ("Indicated", "3", "1000", "200"))
+    fields = review(data)
+    assert len(fields) == 2 and all("INCOMPLETE_MAPPING" in f.row_issues for f in fields)
+    assert all(f.normalized_value is None for f in fields)
+    assert [f.level for f in review(data, H4="MREO")] == ["L3"] * 3
+
+
+def test_structured_replay_preserves_continuation_identity_and_explicit_blank():
+    from test_table_evidence import grid
+
+    first = grid()
+    more = replace(
+        first,
+        page=2,
+        ref="more",
+        header_source="more",
+        header_page=2,
+        captions=("Table A. continued",),
+        headers=("",) * 4,
+        notes=(),
+        cells=tuple(replace(c, text="") if c.col == 2 else c for c in first.cells if not c.header),
+    )
+    doc = document_input(SOURCE, (page(first), page(more, n=2)))
+    req = field_request(doc)
+    start, end = json.loads(req.payload)["parts"]
+    assert end["header_origin"] == start["id"] and end["page"] == 2
+    assert end["rows"]["T2:R2"][2][:2] == ["H3", ""]
+    assert {"T1:R2", "T2:R2"} <= req.options.keys()
+
+
+@pytest.mark.parametrize("decision, clear", [("INDICATED", 1), ("MEASURED", 0), ("?", 0)])
+def test_ordered_local_contract_and_separate_row_metric(monkeypatch, tmp_path, decision, clear):
+    from unittest.mock import Mock
+
+    from au_ree import field_audit
+
+    doc, native = example()
+    events = []
+    model = Mock()
+    monkeypatch.setattr(field_audit, "load_local", lambda _: model)
+
+    def generate(model, instructions, payload, schema, **options):
+        if "parts" not in json.loads(payload):
+            events.append("document")
+            return pick(document_request(doc))
+        assert "1000" in payload and "T1:R1" in schema["required"]
+        events.append("table")
+        return field_response(field_request(doc), **{"T1:R1": decision})
+
+    monkeypatch.setattr(field_audit, "complete", generate)
+
+    def read():
+        events.append("readback")
+        return native
+
+    report = audit(
+        doc, RIGHTS, read, NAMES, {PROJECT}, source_id=None, fixtures=None, weights=tmp_path
+    )
+    assert events == ["document", "table", "readback"]
+    model.close.assert_called_once()
+    (item,) = report["tables"]
+    assert item["supported_pairs"] == 1 and item["clear_detail_pairs"] == clear
+    assert item["row_decisions"] == {decision: 1}
+    assert "1000" not in json.dumps(report) and not report["publishable"]

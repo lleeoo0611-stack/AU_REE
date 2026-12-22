@@ -676,6 +676,14 @@ PYTHONPATH=src:tests python tests/evaluation/vertify_compact.py --live \
 
 參考 [Pydantic #7140](https://github.com/pydantic/pydantic/issues/7140) 的部分結果需求、[Pandera #719](https://github.com/unionai-oss/pandera/issues/719) 的多錯誤蒐集與 [Frictionless #1842](https://github.com/frictionlessdata/frictionless-py/issues/1842) 的原始輸入保護。只採用設計原則，不增加依賴。重播相同回應須得到相同判定，衝突不能消失。
 
+#### 結構化文本優先的欄位驗證
+
+`semantic --fields` 使用 `fields/2` 表格請求。文件和表格先綁定不可變的來源，表格請求再綁定文件指紋、表格指紋與文件提示。模型看到完整的原始格位矩陣及局部證據，按實體欄與非空本文列選擇角色。拒絕缺列、額外欄位、數值輸出及過期映射。Python 在回覆後才執行原格回讀、原生文字核對與領域規則，不代填模型未選的附屬欄位。前版 `fields/1` 僅供明示對照，P7.9 的歷史重播仍使用原契約。簡版、逐列批次與正式發布門檻維持原狀。
+
+參考 [Docling #5686](https://github.com/docling-project/docling/issues/5686) 的寬表合併欄風險及 [LangExtract #565](https://github.com/google/langextract/issues/565) 的空值定位問題。保留解析器提供的合併範圍與空格，缺格不補值。這無法復原解析器已遺失的文字。整表輸入也可能超出本機模型視窗，未完整回覆不採用。
+
+`tests/test_field_evidence.py` 以合成跨頁表、無數值群組標題、遺漏成分、分類錯誤與過期回覆核對 INV-01～04、INV-10、INV-11。另用模擬模型檢查執行順序與無寫入限制。欄位有依據但分類被拒時，`supported_pairs` 仍可為正，`clear_detail_pairs` 必須為零。此輪未執行真實推論或重算研究涵蓋率。
+
 #### P7.9 正確欄位映射對照
 
 固定 `0859f4f` 的解析、契約、欄位驗證和列驗證。測試只替換欄位與表題、專案證據的選擇。保留既有分類、整表回讀和範圍限制，故結果代表這條管線在已核對樣本的通過情況，不能推論整體準確率或驗證器理論上限。

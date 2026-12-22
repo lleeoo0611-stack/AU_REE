@@ -46,7 +46,13 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
 
 ### 跨專案欄位驗證
 
-對已授權的本機文件，`semantic --fields` 讀取與逐列方法相同的表格。文件段落只提供上下文，各表須引用本身的證據。逐欄判斷角色後，Python 從原格回讀。命令只輸出分級、失敗原因、指紋與模型識別，不寫入研究或正式資料庫。
+對已授權的本機文件，`semantic --fields` 預設執行以下流程。
+
+1. 先把 Docling 版面和可用的 OCR 整理成結構化文本。保留頁碼、表題、註腳、跨頁表頭來源、儲存格合併範圍、空格及原始字串。
+2. LLM 先讀文件段落，再逐表讀取完整表格。文件段落只提供上下文。模型從本表的證據 ID、欄位角色與逐列分類中選擇，禁止回傳數字或改寫原文。
+3. Python 按列與欄回讀原格，核對原生文字、單位、分類、歸屬及基準。最後執行舊規則作對照。命令只輸出統計、失敗原因、指紋與模型識別，不寫入研究或正式資料庫。
+
+預設報表 `field-audit/3` 的 `row_decisions` 統計模型選擇，`clear_detail_pairs` 僅計入同列礦量與總品位均有證據、且列檢查無衝突的配對。未開啟驗算時，這項指標無法證明質量守恆。重播舊版兩階段輸出須明示 `--fields --legacy-fields`，新版不會自動改用舊結果。
 
 ```bash
 ./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" \
@@ -62,7 +68,7 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
   --fields --compact --all-tables --mode local --weights "$WEIGHTS"
 ```
 
-`field-audit/2` 分列舊規則找到的格位對（`grid_pairs`）、同列礦量與總品位均通過欄位核對的格位對（`supported_pairs`），以及兩者相同的格位對（`shared_pairs`）。格位吻合不能證明整列或專案歸屬正確。
+新舊報表均分列舊規則找到的格位對（`grid_pairs`）、同列礦量與總品位均通過欄位核對的格位對（`supported_pairs`），以及兩者相同的格位對（`shared_pairs`）。格位吻合不能證明整列或專案歸屬正確。
 
 遇到角色重複或含量揭露矛盾，`conflicts` 列出衝突概念、表頭代號與原因。仍有可核對欄位時記 `PARTIAL`，沒有可核對欄位時記 `CONFLICT`。兩者皆禁止該列數學驗算及升至 L3。錯誤來源、未知 ID、重複鍵仍拒收。單獨使用 `--compact` 時保留嚴格模式。
 

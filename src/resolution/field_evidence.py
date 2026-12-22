@@ -7,7 +7,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from extraction.compact import assemble, compact_headings
-from extraction.field_mapping import ROLES, Answer, core_choice, passages
+from extraction.field_mapping import ROLES, Answer, core_choice, mapped_rows, passages
 from extraction.semantic import Quantity, verified_unit
 from extraction.table_evidence import GridCell, TableInput
 from extraction.table_grid import NUMBER, path_roles
@@ -99,15 +99,30 @@ def evaluate(
     if answer.binding != key:
         raise ValueError("SOURCE_CONFLICT")
     mapping = dict(answer.entries)
-    local = compact_headings(source) if answer.compact else passages(source)
+    local = (
+        compact_headings(source)
+        if answer.compact
+        else passages(source, raw=answer.row_roles is not None)
+    )
     conflicts = tuple(dict.fromkeys(c.code for c in answer.conflicts))
     scope = tuple(local[mapping[k]].id for k in ("title", "project") if mapping[k] != "?")
     checks: dict[str, RowCheck] = {}
     accepted: set[tuple[Quantity, str]] = set()
     failure = "INCOMPLETE_MAPPING"
     try:
+        rows = mapped_rows(source, answer)
+        secondary = {
+            role: mapping[k]
+            for k, role in ROLES.items()
+            if k not in {"ore", "treo", "contained"} and mapping[k].startswith("H")
+        }
         plan = assemble(
-            source, core_choice(mapping), local, {a for group in names.values() for a in group}
+            source,
+            core_choice(mapping),
+            local,
+            {a for group in names.values() for a in group},
+            row_choices=rows,
+            secondary_ids=secondary if rows is not None else None,
         )
         checked = assess(source, plan, pages, names, linked, units=None if conflicts else units)
         checks = {r.row_id: r for r in checked}

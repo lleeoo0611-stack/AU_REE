@@ -120,7 +120,7 @@ def test_repeated_role_is_not_an_oracle_success():
     src = doc.tables[0]
     req = document_request(doc)
     doc_raw = field_pick(req)
-    tab = table_request(doc, src, req.parse(doc_raw))
+    tab = table_request(doc, src, req.parse(doc_raw), legacy=True)
 
     def test_response(raw):
         return compare(doc, reference(src), native, NAMES, {PROJECT}, two_stage_raw=(doc_raw, raw))
