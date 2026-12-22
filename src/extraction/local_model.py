@@ -38,7 +38,9 @@ def load_local(
     )
 
 
-def complete(model: Any, instructions: str, payload: str, schema: dict[str, Any]) -> str:
+def complete(
+    model: Any, instructions: str, payload: str, schema: dict[str, Any], *, max_tokens: int = 320
+) -> str:
     grammar = import_module("llama_cpp").LlamaGrammar.from_json_schema(
         json.dumps(schema), verbose=False
     )
@@ -47,7 +49,7 @@ def complete(model: Any, instructions: str, payload: str, schema: dict[str, Any]
         grammar=grammar,
         temperature=0,
         seed=11,
-        max_tokens=320,
+        max_tokens=max_tokens,
     )
     choice = result["choices"][0]
     if choice["finish_reason"] != "stop" or not choice["message"]["content"]:

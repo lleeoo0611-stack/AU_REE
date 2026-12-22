@@ -6,14 +6,19 @@ from decimal import Decimal
 
 import pytest
 
-from extraction.field_mapping import ROLES, document_request, table_request
+from au_ree.field_audit import audit
+from extraction.field_mapping import ROLES, compact_answer, document_request, table_request
 from extraction.local_model import LARGE, load_local
 from extraction.table_evidence import document_input
+from ingestion.local_importer import Rights
 from resolution.field_evidence import evaluate
+from test_compact_evidence import pick as compact_pick
 from test_geopackage import sample as sample
 from test_semantic_validation import NAMES, PROJECT, UNITS
 from test_table_evidence import SOURCE, page
 from test_table_semantics import HEAD, table
+
+RIGHTS = Rights(basis="synthetic", license_status="RESTRICTED", acquire=True, retain=True)
 
 
 def example(headers=HEAD, row=("Indicated", "3", "1000"), title="Mineral Resource Estimate"):
@@ -43,6 +48,10 @@ def proposal(doc, **kwargs):
     req = document_request(doc)
     ctx = req.parse(pick(req, project="D1"))
     tab = table_request(doc, doc.tables[0], ctx)
+    return tab.parse(field_response(tab, **kwargs))
+
+
+def field_response(req, **kwargs):
     fields = dict(
         kind="resource",
         title="P3",
@@ -54,7 +63,7 @@ def proposal(doc, **kwargs):
         measurement="TOTAL",
     )
     fields.update(kwargs)
-    return tab.parse(pick(tab, **fields))
+    return pick(req, **fields)
 
 
 def review(data, *, units=UNITS, linked=None, **kwargs):
@@ -146,9 +155,8 @@ def test_two_tables_share_one_document_but_not_an_answer(tmp_path, monkeypatch):
     from extraction.semantic_comparison import from_grid
     from extraction.table_evidence import table_inputs
     from extraction.table_parser import rebuild
-    from ingestion.local_importer import Rights
 
-    rights = Rights(basis="synthetic", license_status="RESTRICTED", acquire=True, retain=True)
+    rights = RIGHTS
     t = table(HEAD, [("Indicated", "3", "1000")])
     other = replace(t, ref="more", header_source="more")
     pages = (page(t, other),)
@@ -238,7 +246,8 @@ def test_unapproved_weights_cannot_override_model(tmp_path):
         load_local(tmp_path, {"other.gguf": "0" * 64})
 
 
-def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample):
+@pytest.mark.parametrize("compact", [False, True])
+def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample, compact):
     from datetime import date
     from types import SimpleNamespace
 
@@ -277,8 +286,15 @@ def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample):
     [src] = doc.tables
     tab = table_request(doc, src, req.parse(raw))
     (folder / (tab.source_id + ".json")).write_text(pick(tab, ore="H2", treo="H3"))
+    if compact:
+        dst = tmp_path / "compact"
+        dst.mkdir()
+        (dst / (src.source_id + ".json")).write_text(
+            compact_pick(src, title="?", project="?", contained="?")
+        )
     semantic_audit.main(
         [
+            *(["--compact"] if compact else []),
             "--root",
             str(root),
             "--run",
@@ -294,7 +310,10 @@ def test_authorized_mock_cli_end_to_end(tmp_path, monkeypatch, capsys, sample):
     out = json.loads(capsys.readouterr().out)
     assert out["tables"][0]["status"] == "OBSERVED"
     assert set(out["tables"][0]["by_concept"]) == {"ORE_MASS", "TREO"}
-    assert out["tables"][0]["source_id"] == src.source_id and len(out["trace"]) == 2
+    assert out["tables"][0]["source_id"] == src.source_id and len(out["trace"]) == (
+        1 if compact else 2
+    )
+    assert "grid_pairs" in out["tables"][0]
     assert out["model"] == "mock" and not out["publishable"] and not out["comparable"]
     assert before == ledger.read_bytes() and not list(root.rglob("*.gpkg"))
 
@@ -303,14 +322,13 @@ def test_local_backend_closes_after_invalid_document_and_never_calls_cloud(monke
     from types import SimpleNamespace
 
     from au_ree import field_audit
-    from ingestion.local_importer import Rights
 
     closed = []
     model = SimpleNamespace(close=lambda: closed.append(True))
     monkeypatch.setattr(field_audit, "load_local", lambda path: model)
     monkeypatch.setattr(field_audit, "complete", lambda *args: "{}")
     doc, text = example()
-    rights = Rights(basis="synthetic", license_status="RESTRICTED", acquire=True, retain=True)
+    rights = RIGHTS
     with pytest.raises(ValueError, match="UNKNOWN_EVIDENCE"):
         field_audit.audit(
             doc, rights, text, NAMES, {PROJECT}, source_id=None, weights=tmp_path, fixtures=None
@@ -370,3 +388,225 @@ def test_different_layout_with_unconfirmed_mass_stays_literal():
     assert "FIELD_EVIDENCE_CONFLICT" in ore.issues
     assert "GRADE_EVIDENCE_CONFLICT" not in grade.row_issues
     assert not grade.comparable
+
+
+def field_request(doc):
+    req = document_request(doc)
+    return table_request(doc, doc.tables[0], req.parse(pick(req)))
+
+
+@pytest.mark.parametrize("duplicate,kept", [("TREO", "ORE_MASS"), ("ORE_MASS", "TREO")])
+def test_isolate_repeated_role_without_selecting_a_winner(duplicate, kept):
+    doc, pages = example()
+    req = field_request(doc)
+    raw = field_response(req, H1=duplicate)
+    with pytest.raises(ValueError, match="COLUMN_MAPPING_CONFLICT"):
+        req.parse(raw)
+    answer = req.parse_fields(raw)
+    assert answer == req.parse_fields(raw)
+    assert len(answer.conflicts) == 1
+    (conflict,) = answer.conflicts
+    assert conflict.concept == duplicate and len(conflict.headers) == 2
+    (field,) = evaluate(doc.tables[0], answer, pages, NAMES, {PROJECT}, units=UNITS)
+    assert field.concept == kept and field.level == "L2"
+    assert "COLUMN_MAPPING_CONFLICT" in field.row_issues
+    assert field.mass_status == "NOT_CHECKED" and field.normalized_value is None
+    assert not field.publishable and not field.comparable
+
+
+def test_contained_conflict_blocks_math_but_keeps_unrelated_fields():
+    doc, pages = example(HEAD + ("Contained TREO (kt)",), ("Indicated", "3", "1000", "3"))
+    req = field_request(doc)
+    raw = field_response(req, H4="CONTAINED_TREO")
+    with pytest.raises(ValueError, match="CONTAINED_STATUS_CONFLICT"):
+        req.parse(raw)
+    answer = req.parse_fields(raw)
+    assert dict(answer.entries)["contained"] == "?"
+    fields = evaluate(doc.tables[0], answer, pages, NAMES, {PROJECT}, units=UNITS)
+    assert [f.concept for f in fields] == ["ORE_MASS", "TREO"]
+    assert all(f.level == "L2" and "CONTAINED_STATUS_CONFLICT" in f.row_issues for f in fields)
+    assert all(f.mass_status == "NOT_CHECKED" for f in fields)
+
+
+def test_collect_multiple_conflicts_and_reject_invalid_envelopes():
+    doc, _ = example(HEAD + ("Other",), ("Indicated", "3", "1000", "4"))
+    req = field_request(doc)
+    raw = field_response(req, H1="TREO", H4="CONTAINED_TREO")
+    assert {x.code for x in req.parse_fields(raw).conflicts} == {
+        "COLUMN_MAPPING_CONFLICT",
+        "CONTAINED_STATUS_CONFLICT",
+    }
+    for invalid in (
+        raw[:-1] + ',"H1":"TREO"}',
+        raw[:-1] + ',"H999":"OTHER"}',
+        field_response(req, tag="stale"),
+        field_response(req, project="D1"),
+        field_response(req, H1="invented"),
+        "[]",
+    ):
+        with pytest.raises(ValueError):
+            req.parse_fields(invalid)
+
+
+def test_compact_reuses_heading_namespace_and_strict_source_binding():
+    from test_semantic_validation import example as compact_example
+
+    src, _, native = compact_example()
+    raw = compact_pick(src)
+    answer = compact_answer(src, raw)
+    fields = evaluate(src, answer, {1: native}, NAMES, {PROJECT}, units=UNITS)
+    assert all(f.level == "L3" for f in fields)
+    assert fields[0].evidence_ids[:2] == ("T1:CAPTION0", "T1:B0")
+    with pytest.raises(ValueError, match="SOURCE_CONFLICT"):
+        compact_answer(replace(src, parser="changed"), raw)
+    with pytest.raises(ValueError, match="UNKNOWN_EVIDENCE"):
+        compact_answer(src, compact_pick(src, ore="H999"))
+
+
+def test_compact_same_header_two_roles_quarantines_both_only():
+    from test_table_evidence import packet
+
+    src = packet()
+    raw = compact_pick(src, ore="H4", treo="H2", contained="H4")
+    ans = compact_answer(src, raw)
+    assert {f.concept for f in ans.conflicts} == {"ORE_MASS", "CONTAINED_TREO"}
+    assert dict(ans.entries)["treo"] == "H2"
+    assert all(dict(ans.entries)[s] == "?" for s in ("ore", "contained"))
+    fields = evaluate(src, ans, {}, NAMES, {PROJECT}, units=UNITS)
+    assert fields and all(f.concept == "TREO" and f.level == "L1" for f in fields)
+
+
+def test_partial_grade_never_bypasses_basis():
+    doc, pages = example()
+    req = field_request(doc)
+    ans = req.parse_fields(field_response(req, H1="ORE_MASS", material="CONCENTRATE"))
+    (grade,) = evaluate(doc.tables[0], ans, pages, NAMES, {PROJECT}, units=UNITS)
+    assert grade.level == "L1" and "GRADE_BASIS_CONFLICT" in grade.issues
+
+
+def test_partial_audit_reports_conflicts_without_disclosure(tmp_path):
+
+    doc, pages = example()
+    d = document_request(doc)
+    t = table_request(doc, doc.tables[0], d.parse(pick(d)))
+    folder = tmp_path / "fields"
+    folder.mkdir()
+    for req, raw in [(d, pick(d)), (t, field_response(t, H1="TREO"))]:
+        (folder / (req.source_id + ".json")).write_text(raw)
+    rights = RIGHTS
+    result = audit(
+        doc,
+        rights,
+        pages,
+        NAMES,
+        {PROJECT},
+        source_id=None,
+        fixtures=tmp_path,
+        weights=None,
+        units=UNITS,
+    )
+    (entry,) = result["tables"]
+    assert entry["status"] == "PARTIAL" and entry["levels"] == {"L2": 1}
+    assert entry["conflicts"] == [
+        {"concept": "TREO", "headers": ("H1", "H3"), "code": "COLUMN_MAPPING_CONFLICT"}
+    ]
+    assert entry["mass"] == {"NOT_CHECKED": 1} and "TREO" not in entry["by_concept"]
+    assert "Indicated" not in json.dumps(result)
+
+
+def test_compact_fields_share_grid_without_extra_document_pass(tmp_path):
+    from au_ree.semantic_audit import bind_grid
+
+    doc, pages = example()
+    (src,) = doc.tables
+    _, grid = bind_grid(
+        (page(table(HEAD, [("Indicated", "3", "1000")], title="Mineral Resource Estimate")),),
+        doc.tables,
+        src.source_id,
+    )
+    rights = RIGHTS
+    opts = dict(
+        source_id=None, fixtures=tmp_path, weights=None, compact=True, grids={src.source_id: grid}
+    )
+
+    def run():
+        return audit(doc, rights, pages, NAMES, {PROJECT}, **opts)
+
+    with pytest.raises(FileNotFoundError):
+        run()
+    folder = tmp_path / "compact"
+    folder.mkdir()
+    fp = folder / (src.source_id + ".json")
+    fp.write_text(compact_pick(src, contained="absent"))
+    result = run()
+    assert len(result["trace"]) == 1 and result["reader"] == "compact"
+    (row,) = result["tables"]
+    assert row["levels"] == {"L2": 2}
+    assert row["grid_pairs"] == row["supported_pairs"] == row["shared_pairs"] == 1
+    assert "Example Ridge" not in json.dumps(result)
+    fp.write_text(compact_pick(src, treo="H888"))
+    (row,) = run()["tables"]
+    assert row["status"] == "REJECTED" and row["reason"] == "UNKNOWN_EVIDENCE"
+    assert row["grid_pairs"] == 1 and "levels" not in row
+
+
+def test_all_roles_contested_leave_no_fields_or_math():
+    doc, pages = example(HEAD + ("Other",), ("Indicated", "3", "1000", "4"))
+    req = field_request(doc)
+    answer = req.parse_fields(field_response(req, H1="TREO", H4="ORE_MASS"))
+    assert {x.concept for x in answer.conflicts} == {"ORE_MASS", "TREO"}
+    assert not evaluate(doc.tables[0], answer, pages, NAMES, {PROJECT}, units=UNITS)
+
+
+def test_ambiguous_ancillary_role_preserves_only_literal_pair():
+    from resolution.field_evidence import supported_pairs
+
+    doc, pages = example(HEAD + ("MREO ppm", "Other ppm"), ("Indicated", "3", "1000", "200", "40"))
+    req = field_request(doc)
+    answer = req.parse_fields(field_response(req, H4="MREO", H5="MREO"))
+    fields = evaluate(doc.tables[0], answer, pages, NAMES, {PROJECT}, units=UNITS)
+    assert {f.concept for f in fields} == {"ORE_MASS", "TREO"}
+    assert {f.level for f in fields} == {"L2"}
+    assert supported_pairs(fields) == {("T1:R1:C1", "T1:R1:C2")}
+    assert all(
+        f.mass_status == "NOT_CHECKED" and "COLUMN_MAPPING_CONFLICT" in f.row_issues for f in fields
+    )
+    assert not supported_pairs((fields[0], replace(fields[1], row_id="another")))
+    assert not supported_pairs((fields[0], replace(fields[1], source_id="another")))
+
+
+def test_compact_local_uses_one_bounded_request_and_checks_grid_first(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from au_ree import field_audit
+    from extraction.semantic_comparison import Projection
+
+    doc, pages = example()
+    (src,) = doc.tables
+    rights = RIGHTS
+    backend = Mock()
+    generate = Mock(return_value=compact_pick(src, contained="absent"))
+    monkeypatch.setattr(field_audit, "load_local", backend)
+    monkeypatch.setattr(field_audit, "complete", generate)
+
+    def run(grid):
+        return field_audit.audit(
+            doc,
+            rights,
+            pages,
+            NAMES,
+            {PROJECT},
+            source_id=None,
+            fixtures=None,
+            weights=tmp_path,
+            compact=True,
+            grids={src.source_id: grid},
+        )
+
+    with pytest.raises(ValueError, match="SOURCE_CONFLICT"):
+        run(Projection("stale", frozenset()))
+    backend.assert_not_called()
+    (row,) = run(Projection(src.source_id, frozenset()))["tables"]
+    assert row["supported_pairs"] == 1 and row["shared_pairs"] == 0
+    assert generate.call_count == 1 and generate.call_args.kwargs["max_tokens"] == 160
+    backend.return_value.close.assert_called_once()

@@ -6,14 +6,14 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID
 
-from extraction.compact import assemble
+from extraction.compact import assemble, compact_headings
 from extraction.field_mapping import ROLES, Answer, core_choice, passages
 from extraction.semantic import Quantity, verified_unit
 from extraction.table_evidence import GridCell, TableInput
 from extraction.table_grid import NUMBER, path_roles
 from validation.units import UnitNormalizer
 
-from .semantic_validation import FIELD_NAMES, RowCheck, assess, native_panel
+from .semantic_validation import FIELD_NAMES, RowCheck, assess, basis_issues, native_panel
 
 
 @dataclass(frozen=True)
@@ -99,7 +99,8 @@ def evaluate(
     if answer.binding != key:
         raise ValueError("SOURCE_CONFLICT")
     mapping = dict(answer.entries)
-    local = passages(source)
+    local = compact_headings(source) if answer.compact else passages(source)
+    conflicts = tuple(dict.fromkeys(c.code for c in answer.conflicts))
     scope = tuple(local[mapping[k]].id for k in ("title", "project") if mapping[k] != "?")
     checks: dict[str, RowCheck] = {}
     accepted: set[tuple[Quantity, str]] = set()
@@ -108,7 +109,7 @@ def evaluate(
         plan = assemble(
             source, core_choice(mapping), local, {a for group in names.values() for a in group}
         )
-        checked = assess(source, plan, pages, names, linked, units=units)
+        checked = assess(source, plan, pages, names, linked, units=None if conflicts else units)
         checks = {r.row_id: r for r in checked}
         accepted = {(c.field, cell) for c in plan.columns for cell in c.value_ids}
     except ValueError as exc:
@@ -120,9 +121,22 @@ def evaluate(
         parent = next(p for p in source.parts if p.id == part.header_origin)
         columns = [paths.get((parent.id, i), []) for i in range(parent.width)]
         selected = tuple(_selected_columns(mapping, columns))
+        # If there is no complete plan, grade observations still need basis evidence.
+        fallback_basis = []
+        if not checks and any(concept != "ORE_MASS" for _, concept, *_ in selected):
+            headers = tuple(" | ".join(h.text for h in path) for path in columns)
+            fallback_basis = basis_issues(
+                source,
+                {k: mapping[k] for k in ("material", "measurement")},
+                headers,
+                path_roles(list(headers)),
+                pages,
+            )
         body, native, panel = native_panel(part, parent, pages)
         for row_id, cells in body.items():
             row = checks.get(row_id, RowCheck(row_id, (failure,)))
+            if conflicts:
+                row = RowCheck(row_id, tuple(dict.fromkeys((*conflicts, *row.issues))))
             literal = " ".join(" ".join(c.text for c in cells).split())
             for index, concept, path, unit, problems in selected:
                 issues = [*panel, *problems]
@@ -133,8 +147,10 @@ def evaluate(
                 if value:
                     evidence.append(value.id)
                 raw, missing = _literal(value, unit, issues)
-                if concept != "ORE_MASS" and "GRADE_BASIS_CONFLICT" in row.issues:
-                    issues.append("GRADE_BASIS_CONFLICT")
+                if concept != "ORE_MASS":
+                    issues.extend(fallback_basis)
+                    if "GRADE_BASIS_CONFLICT" in row.issues:
+                        issues.append("GRADE_BASIS_CONFLICT")
                 normalized = None
                 if not issues and units and raw and unit and value and row.checked:
                     if (concept, value.id) not in accepted:
@@ -164,3 +180,16 @@ def evaluate(
                     )
                 )
     return tuple(results)
+
+
+def supported_pairs(fields: tuple[Observation, ...]) -> frozenset[tuple[str, str]]:
+    """Same-row supported literals only. No grade, project or release inference."""
+    rows: dict[tuple[str, str], dict[Quantity, str]] = {}
+    for f in fields:
+        if f.level != "L1" and f.concept in {"ORE_MASS", "TREO"}:
+            rows.setdefault((f.source_id, f.row_id), {})[f.concept] = f.evidence_ids[-1]
+    return frozenset(
+        (row["ORE_MASS"], row["TREO"])
+        for row in rows.values()
+        if "ORE_MASS" in row and "TREO" in row
+    )

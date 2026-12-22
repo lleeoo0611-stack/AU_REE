@@ -226,9 +226,9 @@ def _inventory(
     return issues
 
 
-def _basis(
+def basis_issues(
     source: TableInput,
-    plan: TablePlan,
+    expected: dict[str, str],
     headers: tuple[str, ...],
     roles: list[str | None],
     pages: dict[int, str],
@@ -239,7 +239,6 @@ def _basis(
     titles = tuple(b.text for b in context if b.kind == "CAPTION")
     notes = tuple(b.text for b in context if b.kind != "CAPTION")
     grade = resolve_table_basis(headers[roles.index("treo_ppm")], headers, titles, notes)
-    expected = plan.grade.model_dump(exclude={"evidence_ids"})
     if not grade.usable or any(getattr(grade, key) != value for key, value in expected.items()):
         return ["GRADE_BASIS_CONFLICT"]
     for p in source.parts:
@@ -346,7 +345,9 @@ def assess(
         headers = tuple(" | ".join(c.text for c in path) for path in columns)
         roles = path_roles(list(headers))
         common = shared + _inventory(part, headers, roles, plan)
-        common += _basis(source, plan, headers, roles, pages)
+        common += basis_issues(
+            source, plan.grade.model_dump(exclude={"evidence_ids"}), headers, roles, pages
+        )
         body, native, panel_issues = native_panel(part, origin, pages)
         common += panel_issues
         for key, cells in body.items():

@@ -55,6 +55,17 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
   --fields --all-tables --mode local --weights "$WEIGHTS"
 ```
 
+要在同一張表比較規則與簡版模型，並逐欄核對原文，使用下列指令。每張有資料的表只呼叫一次簡版模型，省略文件提示。離線測試改用 `--mode mock --fixtures "$FIXTURES"`，回放路徑為 `$FIXTURES/compact/<source_id>.json`。
+
+```bash
+./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" \
+  --fields --compact --all-tables --mode local --weights "$WEIGHTS"
+```
+
+`field-audit/2` 分列舊規則找到的格位對（`grid_pairs`）、同列礦量與總品位均通過欄位核對的格位對（`supported_pairs`），以及兩者相同的格位對（`shared_pairs`）。格位吻合不能證明整列或專案歸屬正確。
+
+遇到角色重複或含量揭露矛盾，`conflicts` 列出衝突概念、表頭代號與原因。仍有可核對欄位時記 `PARTIAL`，沒有可核對欄位時記 `CONFLICT`。兩者皆禁止該列數學驗算及升至 L3。錯誤來源、未知 ID、重複鍵仍拒收。單獨使用 `--compact` 時保留嚴格模式。
+
 省略表格選擇參數並使用預設 mock 模式可先列出 ID。單表審查用 `--source-id "$SOURCE_ID"` 取代 `--all-tables`。只有單表可另加 `--check-mass`，須具相應授權。模型推論也須另有授權。mock 依文件及表格請求指紋讀取 `$FIXTURES/fields/<request_id>.json`，缺少回放時停止。
 
 本機推論可用 `uv sync --locked --extra local-llm` 備妥執行環境，部分平台需 C++ 編譯工具。權重需另備官方 Ministral 3 8B Instruct 2512 Q4_K_M。離線流程不會下載權重或呼叫外部模型。原有 `semantic --compact`、完整表格與逐列模式保留為比較基準。詳見[模型來源與分級限制](docs/validation.md)。
