@@ -3,19 +3,28 @@
 import re
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from extraction import compact as compact_reader
-from extraction.field_mapping import ROLES, Request, compact_answer, document_request, table_request
+from extraction import table_first as split
+from extraction.field_mapping import (
+    ROLES,
+    Request,
+    compact_answer,
+    document_request,
+    passages,
+    table_request,
+)
 from extraction.local_model import LARGE, complete, load_local
 from extraction.logical_evidence import fingerprint
 from extraction.semantic_comparison import Projection
 from extraction.table_evidence import DocumentInput, TableInput
 from ingestion.local_importer import Rights
 from resolution.field_evidence import evaluate, supported_pairs
+from resolution.row_projects import matches
 from validation.units import UnitNormalizer
 
 
@@ -38,11 +47,16 @@ def audit(
     grids: dict[str, Projection] | None = None,
     baseline: Callable[[], dict[str, Projection]] | None = None,
     legacy: bool = False,
+    table_first: str | None = None,
 ) -> dict[str, Any]:
     rights.require_local()
     if (legacy and compact) or (grids is not None and baseline is not None):
         raise ValueError("CONFLICTING_MODES")
-    structured = not (legacy or compact)
+    if table_first is not None and (
+        table_first not in {"C", "D"} or units is not None or legacy or compact
+    ):
+        raise ValueError("CONFLICTING_MODES")
+    structured = not (legacy or compact or table_first)
     if (fixtures is None) == (weights is None):
         raise ValueError("EXPLICIT_BACKEND_REQUIRED")
     sources = [t for t in doc.tables if source_id is None or source_id == t.source_id]
@@ -62,7 +76,7 @@ def audit(
             raw = (fixtures / folder / (key + ".json")).read_text(encoding="utf8")
         elif compact:
             raw = complete(model, instructions, payload, schema, max_tokens=160)
-        elif structured and "amount" in schema["properties"]:
+        elif table_first or structured and "amount" in schema["properties"]:
             limit = min(4096, 320 + 20 * len(schema["properties"]))
             raw = complete(model, instructions, payload, schema, max_tokens=limit)
         else:
@@ -79,7 +93,7 @@ def audit(
     pairs_by_table: dict[str, frozenset[tuple[str, str]]] = {}
     try:
         context = None
-        if has_data and not compact:
+        if has_data and not compact and not table_first:
             request = document_request(doc)
             context = request.parse(ask_fields(request))
         for table in sources:
@@ -89,7 +103,9 @@ def audit(
                 if not _has_data(table):
                     record.update(status="ABSTAIN", reason="NO_DATA_CELLS")
                     continue
-                if compact:
+                if table_first:
+                    answer = split.select(table, ask_fields)
+                elif compact:
                     raw = ask(
                         table.source_id,
                         compact_reader.INSTRUCTIONS,
@@ -110,6 +126,22 @@ def audit(
                 if callable(native):
                     native = native()
                 fields = evaluate(table, answer, native, names, linked, units=units)
+                if table_first:
+                    record["context_requested"] = False
+                    record["header_groups"] = split.grouped_columns(table, answer)
+                if table_first == "D":
+                    # A caption without any known owner is missing evidence. Never
+                    # replace a contradictory named owner with a document hint.
+                    owner = mapping["project"]
+                    if owner != "?" and not matches(passages(table, raw=True)[owner].text, names):
+                        mapping["project"] = "?"
+                    candidate = replace(answer, entries=tuple(mapping.items()))
+                    before = len(trace)
+                    enriched = split.enrich(table, candidate, ask_fields)
+                    record["context_requested"] = len(trace) > before
+                    if enriched != candidate:
+                        answer = enriched
+                        fields = evaluate(table, answer, native, names, linked, units=None)
                 records = {f.row_id: f for f in fields}
                 pairs = supported_pairs(fields)
                 pairs_by_table[table.source_id] = pairs
@@ -153,8 +185,13 @@ def audit(
             if key in pairs_by_table:
                 record["shared_pairs"] = len(grids[key].cells & pairs_by_table[key])
     return dict(
-        contract="field-audit/3" if structured else "field-audit/2",
-        reader="structured" if structured else "compact" if compact else "document",
+        contract="table-first/1"
+        if table_first
+        else "field-audit/3"
+        if structured
+        else "field-audit/2",
+        reader=table_first
+        or ("structured" if structured else "compact" if compact else "document"),
         document_id=doc.source_id,
         level=max((r["level"] for r in results), default="L0"),
         tables=results,
