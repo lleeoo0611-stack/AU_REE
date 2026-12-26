@@ -74,6 +74,7 @@ class Answer:
     conflicts: tuple[Conflict, ...] = ()
     compact: bool = False
     row_roles: tuple[tuple[str, str], ...] | None = None
+    row_parents: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,7 @@ def mapped_rows(source: TableInput, answer: Answer) -> list[Row] | None:
     if answer.row_roles is None:
         return None
     decisions = dict(answer.row_roles)
+    parents = dict(answer.row_parents)
     cells: dict[str, list[str]] = {}
     for p in source.parts:
         for c in p.semantic_cells():
@@ -259,7 +261,7 @@ def mapped_rows(source: TableInput, answer: Answer) -> list[Row] | None:
         Row.model_validate(
             dict(
                 row_id=key,
-                evidence_ids=cells[key],
+                evidence_ids=cells[key] + ([parents[key]] if key in parents else []),
                 role=roles.get(label, "DETAIL"),
                 category="UNKNOWN" if label in {"?", "OTHER", "SUBTOTAL"} else label,
             )

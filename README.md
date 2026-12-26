@@ -61,6 +61,18 @@ PYTHONPATH=src uv run --offline --frozen python -m au_ree.benchmark
   --fields --all-tables --mode local --weights "$WEIGHTS"
 ```
 
+表格優先實驗使用同一份授權版面。C 組只給模型表題、表頭，再另送列標籤與是否有數值的標記。D 組先走相同流程，證據不足時才補讀同表相關小節、段落與註腳。兩組沿用原格回讀與獨立驗證規則，不做含量運算或發布。這兩個選項不改變預設讀取器。
+
+```bash
+for arm in C D
+do
+  ./au-ree semantic --root "$ROOT" --run "$RUN" --occurrence-id "$OCCURRENCE" \
+    --fields --table-first "$arm" --source-id "$SOURCE_ID" --mode mock --fixtures "$FIXTURES"
+done
+```
+
+每一階段都用獨立指紋從 `$FIXTURES/fields/<request_id>.json` 讀取回覆。已授權的本機實測將 `--mode mock --fixtures "$FIXTURES"` 改成 `--mode local --weights "$WEIGHTS"`，使用經雜湊驗證的 Ministral 3 8B。實驗不接受 `--check-mass`、`--compact`、`--legacy-fields` 或雲端模型。詳見[表格優先實驗](docs/validation.md#表格優先實驗)。
+
 要在同一張表比較規則與簡版模型，並逐欄核對原文，使用下列指令。每張有資料的表只呼叫一次簡版模型，省略文件提示。離線測試改用 `--mode mock --fixtures "$FIXTURES"`，回放路徑為 `$FIXTURES/compact/<source_id>.json`。
 
 ```bash

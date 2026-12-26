@@ -87,6 +87,11 @@ def main(argv: list[str]) -> None:
         action="store_true",
         help="Replay the previous header-only field contract",
     )
+    parser.add_argument(
+        "--table-first",
+        choices=("C", "D"),
+        help="Isolate headings and labels (C), optionally supplement missing scope (D)",
+    )
     parser.add_argument("--weights", type=Path, help="Pre-provisioned local Ministral weights")
     parser.add_argument(
         "--all-tables",
@@ -105,6 +110,10 @@ def main(argv: list[str]) -> None:
     )
     parser.add_argument("--fixtures", type=Path)
     args = parser.parse_args(argv)
+    if args.table_first and (
+        not args.fields or args.compact or args.legacy_fields or args.check_mass
+    ):
+        parser.error("--table-first requires --fields and excludes other readers and --check-mass")
     if args.legacy_fields and (not args.fields or args.compact):
         parser.error("--legacy-fields requires --fields without --compact")
     if args.fields and args.mode == "live":
@@ -163,6 +172,7 @@ def main(argv: list[str]) -> None:
             compact=args.compact,
             baseline=lambda: grid_projections(pages, selected),
             legacy=args.legacy_fields,
+            table_first=args.table_first,
             units=UnitNormalizer(config.domain) if args.check_mass else None,
         )
         print(json.dumps(report, sort_keys=True))
