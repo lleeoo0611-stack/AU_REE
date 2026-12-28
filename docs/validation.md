@@ -676,6 +676,34 @@ PYTHONPATH=src:tests python tests/evaluation/vertify_compact.py --live \
 
 參考 [Pydantic #7140](https://github.com/pydantic/pydantic/issues/7140) 的部分結果需求、[Pandera #719](https://github.com/unionai-oss/pandera/issues/719) 的多錯誤蒐集與 [Frictionless #1842](https://github.com/frictionlessdata/frictionless-py/issues/1842) 的原始輸入保護。只採用設計原則，不增加依賴。重播相同回應須得到相同判定，衝突不能消失。
 
+#### 逐格引用與表格關係映射對照
+
+`tests/evaluation/table_variants.py` 從同一組合成明細產生有固定亂數種子的直向、分類橫跨欄群和轉置表。獨立保留標準明細及來源格，不從待測程式反推答案。`tests/test_table_relations.py` 交叉測試三種方向、三種單位位置、三種表頭深度與八組排序及干擾條件，共 216 張表。每張驗證原格集合、分區、分類、礦量、品位和單位。另測長表、受損格位、彙總、跨情境、欄位互換與不可信回應。離線測試將正確映射或正確引用交給各自的 Python 路徑，衡量結構能否表達答案。模型自行選擇的成功率需另測。
+
+`extraction.table_relations.describe` 在單一格網內收集每個數值格的列、欄、分類、單位與分區證據。同方向、相同表頭文字路徑與單位共用一個 H 編號。分類需有唯一可讀標籤，合併格依原始跨度展開，空白不自行向下填值。模型只看去重後的標題描述，回傳礦量與 TREO 標題配對。`expand` 在共同分類、分區、上層群組及交點內回讀原格，保留舊有 `Detail` 介面。這條實驗路徑沒有接入正式驗證器或資料庫。未標示的分區可能缺失，合併錯誤的分類可能漏列，且錯誤的標題配對可能波及整組，不能據此自動發布。
+
+參考 [pandas #17676](https://github.com/pandas-dev/pandas/issues/17676) 的成組反透視提案，以同一交點配對相依量值，缺項不補值。[Docling #5686](https://github.com/docling-project/docling/issues/5686) 記錄寬表的合併、分裂和欄位位移，故保留原始格位並以破壞性反例驗證，不把合成格網通過率外推至 PDF。
+
+準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
+
+```bash
+PYTHONPATH=src:tests python -m evaluation.vertify_table_relations --live --model-dir "$MODEL_DIR" --arm pointers
+PYTHONPATH=src:tests python -m evaluation.vertify_table_relations --live --model-dir "$MODEL_DIR" --arm relations
+PYTHONPATH=src:tests python -m evaluation.vertify_table_relations --live --model-dir "$MODEL_DIR" --arm explicit
+```
+
+加入 `--negative` 可對相同的直向及轉置表執行缺欄反例。數值保持原樣，目標品位換成單項氧化物，正確行為是零回傳。兩張反例分開計分。正例各跑一次，合成四表的實測如下。
+
+| 路徑 | 直向 | 轉置 | 橫向欄群 | 長表 | 輸入／輸出 tokens | 模型秒數 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 逐格引用 | 3/3 | 3/3 | 6/6 | 18/18 | 4,043／1,336 | 725.9 |
+| 關係簡版 | 0/3 | 0/3 | 0/6 | 0/18 | 535／28 | 48.7 |
+| 關係明示 | 3/3 | 0/3 | 0/6 | 18/18 | 771／47 | 72.4 |
+
+簡版四次皆回傳空陣列。後續以相同格網及契約追加明示提示，列出輸入定義及 JSON 範例，仍允許不配對。明示組為探索性對照，未做獨立驗收。轉置與橫向欄群恰好同時包含干擾欄。長表佔 18/30 筆，須同時看單表結果。這些數字不代表真實文件準確率。
+
+缺欄反例中，逐格組與明示組在直向表各誤報 3 筆，在轉置表均無回傳。簡版兩張反例均無回傳，但正例也全部漏配。使用 `--arm explicit --blank-distractor` 另測兩張未命中的表，保持格網、目標與提示不變，只清空 NdPr 標題和對應數值。轉置回到 3/3，橫向欄群回到 6/6。干擾消除同時改變候選數及 H 編號，無法單獨歸因於 NdPr 名稱。兩項補充實驗均未混入主比較。保留逐格引用作為對照，兩條路徑都不能以候選命中取代獨立驗證。
+
 #### 表格優先實驗
 
 單表逐格引用實驗使用 `extraction.cell_pointers.plan_table(table, model)` 預覽容量與分段，`map_table(table, model)` 才呼叫已載入的本機模型。輸入限單一原始格網的 `TableInput`，輸出為四個來源格的引用，分區格可空。僅供研究對照，既有 CLI、驗證器及發布條件維持原狀。每格由 `normalize_cell` 另建原文、值文字、單位、已知尾註與型別。只有候選篩選使用拆分資訊，未做換算。單位或註腳無法辨認時不推測數值。
