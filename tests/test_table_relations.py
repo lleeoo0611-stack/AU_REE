@@ -297,3 +297,163 @@ def test_removing_distractor_holds_target_cells_fixed(name):
     view = describe(blank.table)
     assert len(view.headers) == 2
     assert Counter(expand(view, oracle(view))) == Counter(case.truth)
+
+
+def panel(*rows, header=True):
+    from test_cell_pointers import cell, grid
+
+    return grid(
+        [
+            cell(i, j, text, header=header and not i)
+            for i, row in enumerate(rows)
+            for j, text in enumerate(row)
+        ]
+    )
+
+
+def test_relation_uses_semantic_unit_band():
+    def table(unit):
+        return panel(("JORC", "TREO", "Tonnes"), ("Category", unit, "Mt"), ("Inferred", "403", "6"))
+
+    source = table("ppm")
+    view = describe(source)
+    assert len(expand(view, oracle(view))) == 1
+    assert not source.index()["id-1-1"].header
+    assert not describe(table("5 ppm")).links
+
+
+def test_missing_flags_recover_only_a_unique_supported_header():
+    columns = ("Resource category", "TREO (%)", "Tonnes (Mt)")
+    body = ("Inferred", "1.4", "3")
+    source = panel(columns, body, header=False)
+    before = source.source_id
+    view = describe(source)
+    (detail,) = expand(view, oracle(view))
+    assert detail.treo is source.index()["id-1-1"]
+    assert detail.tonnage is source.index()["id-1-2"]
+    assert source.source_id == before and not source.index()["id-0-1"].header
+    for rows in [
+        (columns, columns, body),
+        ((*columns, "TREO ppm"), (*body, "400")),
+        (columns, ("Indicated", "unknown", "4")),
+        (columns, ("Indicated", "1.4", "4 ppm")),
+        (columns, ("Total", "1.4", "4")),
+        (("Category", "TREO", "Tonnes (Mt)"), body),
+        (("Category", "TREO-Ce (%)", "Tonnes (Mt)"), body),
+    ]:
+        assert not describe(panel(*rows, header=False)).links
+
+
+def test_native_binds_original_cells_across_shifted_heading():
+    source = panel(("", "Tonnes (m)", "TREO %"), ("8", "1.6", "Measured"))
+    before = source.source_id
+    native = "Tonnes (m)    TREO %\nMeasured 8 1.6"
+    view = describe(source, native_text=native)
+    (detail,) = expand(view, oracle(view))
+    assert detail.tonnage is source.index()["id-1-0"]
+    assert detail.treo is source.index()["id-1-1"]
+    assert detail.classification_text == "Measured"
+    assert [e.id for e in view.links[0].evidence] == ["id-0-1"]
+    assert source.source_id == before
+    for damaged in (
+        "",
+        native.replace("8", "7"),
+        native.replace("Measured", "Indicated"),
+        native.replace("TREO %", "Dy %"),
+        native.replace("TREO %", "TREO % excluding Ce"),
+        native.replace("Measured", "Other table\nMeasured"),
+        native + "\n" + native,
+    ):
+        assert not describe(source, native_text=damaged).links
+
+
+def test_native_binds_merged_class_without_mutating_the_pointer():
+    table = panel(
+        ("Category", "Tonnes Mt", "TREO ppm"), ("Measured Indicated", "8", "500"), ("", "7", "600")
+    )
+    native = "Category  Tonnes Mt  TREO ppm\nMeasured 8 500\nIndicated 7 600"
+    view = describe(table, native_text=native)
+    details = expand(view, oracle(view))
+    assert [d.classification_text for d in details] == ["Measured", "Indicated"]
+    assert all(d.classification is table.index()["id-1-0"] for d in details)
+    assert [d.tonnage.text for d in details] == ["8", "7"]
+    assert [d.treo.text for d in details] == ["500", "600"]
+    assert not describe(table).links
+
+
+@pytest.mark.parametrize("change", ["row", "pair", "heading", "other", "missing", "aggregate"])
+def test_native_refuses_unproven_class(change):
+    header = "Category  Tonnes Mt  TREO ppm"
+    line = "Indicated 8 500"
+    repeated = (("Inferred Measured", "8", "500"),) if change == "pair" else ()
+    table = panel(
+        ("Category", "Tonnes Mt", "TREO ppm"), ("Measured Indicated", "8", "500"), *repeated
+    )
+    native = {
+        "row": f"{header}\n{line}\nMeasured 8 500",
+        "pair": f"{header}\n{line}",
+        "heading": f"{header}\n{line}\n{header}\n{line}",
+        "other": f"{header}\nNotes\n{line}",
+        "missing": f"{header}\nInferred 8 500",
+        "aggregate": f"{header}\nTotal {line}",
+    }[change]
+    assert not describe(table, native_text=native).links
+
+
+def test_native_detail_requires_full_numeric_and_domain_agreement():
+    table = panel(
+        ("Zone", "Class", "Tonnes Mt", "TREO ppm", "Dy ppm"),
+        ("East", "Measured Inferred", "9", "205", "5"),
+    )
+    header = "Zone   Class   Tonnes Mt   TREO ppm   Dy ppm"
+    native = f"{header}\nEast Measured\nInferred 9 205 5\nTotal 9 205 5"
+    view = describe(table, native_text=native)
+    (detail,) = expand(view, oracle(view))
+    assert detail.domain.text == "East" and detail.classification_text == "Inferred"
+    assert not describe(table, native_text=native.replace("East", "West")).links
+    assert not describe(table, native_text=native.replace("205 5", "205 8")).links
+    assert not describe(
+        table, native_text=native.replace("5\nTotal", "5\nEast Indicated 9 205 6\nTotal")
+    ).links
+
+
+def test_inconsistent_domain_before_shared_total_stays_unresolved():
+    table = panel(
+        ("Zone", "Class", "Tonnes Mt", "TREO ppm"),
+        ("Upper", "Measured", "9", "205"),
+        ("Bench", "Indicated", "7", "503"),
+        ("", "Total", "16", "335"),
+    )
+    native = (
+        "Zone Class Tonnes Mt TREO ppm\nUpper Measured 9 205\nBench Indicated 7 503\nTotal 16 335"
+    )
+    assert not describe(table, native_text=native).links
+
+
+def test_native_rejects_combined_and_impossible_class_sequences():
+    for label in ("Measured and Indicated", "Measured Measured", "Measured + Indicated"):
+        table = panel(("Class", "Tonnes Mt", "TREO ppm"), (label, "4", "300"))
+        view = describe(table, native_text="Class Tonnes Mt TREO ppm\nMeasured 4 300")
+        assert not view.links
+
+
+def test_wrapped_auxiliary_heading_still_requires_the_full_header():
+    source = panel(
+        ("Category", "Tonnes Mt", "TREO ppm", "Y ppm"), ("Inferred Measured", "7", "200", "9")
+    )
+    native = "Y\nCategory Tonnes Mt TREO ppm\nppm\nInferred 7 200 9"
+    view = describe(source, native_text=native)
+    assert expand(view, oracle(view))[0].classification_text == "Inferred"
+    assert not describe(source, native_text=native.replace("Y", "Dy")).links
+
+
+def test_mapping_entrypoint_passes_only_headings_to_the_model(monkeypatch):
+    table = panel(("Class", "Tonnes Mt", "TREO ppm"), ("Inferred Measured", "6", "207"))
+    native = "Class Tonnes Mt TREO ppm\nMeasured 6 207"
+    view = describe(table, native_text=native)
+    reply = Mock(return_value=oracle(view))
+    monkeypatch.setattr(local_model, "complete", reply)
+    (detail,) = map_relations(table, Backend(), native_text=native)
+    assert detail.classification_text == "Measured"
+    assert reply.call_args.args[2] == view.payload()
+    assert "207" not in reply.call_args.args[2]

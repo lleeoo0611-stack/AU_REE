@@ -9,6 +9,7 @@ from typing import Any
 from . import local_model
 from .cell_candidates import Candidates, alias, candidates
 from .compact import unique_keys
+from .native_alignment import NativeMatch
 from .table_evidence import GridCell, TableInput
 from .table_windows import Cells, Window, windows
 
@@ -36,6 +37,12 @@ class Detail:
     domain: GridCell | None
     tonnage: GridCell
     treo: GridCell
+    native: NativeMatch | None = None
+
+    @property
+    def classification_text(self) -> str:
+        """The witnessed label. The pointer always retains the complete original cell."""
+        return self.native.category if self.native else self.classification.text
 
 
 def _render_cell(c: GridCell) -> str:

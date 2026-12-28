@@ -1,4 +1,4 @@
-"""Immutable model inputs, scoped to one rebuilt table. No geometry or role inference."""
+"""Immutable model inputs, scoped to one rebuilt table. No geometry or value imputation."""
 
 import json
 import re
@@ -6,8 +6,11 @@ from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 
+from domain.headers import research_column
+
 from .logical_evidence import fingerprint
 from .ocr_router import Word
+from .table_grid import CLASS_HEADER, NUMBER
 from .table_parser import Page, Table, rebuild
 
 
@@ -33,6 +36,51 @@ class GridCell:
     row_section: bool
 
 
+def _unmarked_header(cells: tuple[GridCell, ...]) -> tuple[GridCell, ...]:
+    """Only a flat, unique heading with corresponding, unit-compatible detail cells."""
+    rows: dict[int, dict[int, GridCell]] = {}
+    for c in cells:
+        rows.setdefault(c.row, {})[c.col] = c
+    if len(rows) < 2:
+        return cells
+    first = min(rows)
+    band = rows[first]
+    if any(
+        c.end_row != first + 1 or c.end_col != c.col + 1 or c.row_section for c in band.values()
+    ):
+        return cells
+    roles = {i: research_column(c.text) for i, c in band.items()}
+    classes = [i for i, c in band.items() if CLASS_HEADER.search(c.text)]
+    mass = [i for i, role in roles.items() if role and role[0] == "tonnage"]
+    grade = [i for i, role in roles.items() if role and role[0] == "treo"]
+    if len(classes) != 1 or len(mass) != 1 or len(grade) != 1:
+        return cells
+    supported = False
+    for row, body in rows.items():
+        if row == first:
+            continue
+        if any(research_column(c.text) or CLASS_HEADER.search(c.text) for c in body.values()):
+            return cells
+        label = body.get(classes[0])
+        if not label or not re.fullmatch(r"Measured|Indicated|Inferred", label.text.strip(), re.I):
+            continue
+        for i in (mass[0], grade[0]):
+            value, role = body.get(i), roles[i]
+            if (
+                not value
+                or not role
+                or value.end_row != row + 1
+                or value.end_col != i + 1
+                or value.row_section
+                or not re.fullmatch(rf"{NUMBER}\s*(?:{re.escape(role[1])})?", value.text.strip())
+            ):
+                return cells
+        supported = True
+    if not supported:
+        return cells
+    return tuple(replace(c, header=True) if c.row == first else c for c in cells)
+
+
 @dataclass(frozen=True)
 class Fragment:
     id: str
@@ -44,7 +92,7 @@ class Fragment:
     cells: tuple[GridCell, ...]
 
     def semantic_cells(self) -> tuple[GridCell, ...]:
-        """Interpret only a complete unit band or a misflagged class heading.
+        """Recover a supported missing header, unit band or class heading.
 
         Retain all original IDs and parser flags in the immutable evidence index.
         """
@@ -52,7 +100,7 @@ class Fragment:
             return self.cells
         boundary = max((c.end_row for c in self.cells if c.header), default=0)
         if not boundary:
-            return self.cells
+            return _unmarked_header(self.cells)
         band = [c for c in self.cells if c.row == boundary]
         unit = r"(?:Mt|kt|t|ppm|wt%|g/t|%)"
         units = rf"(?:{unit}|\(\s*{unit}\s*\)|% (?:of )?TREO)"

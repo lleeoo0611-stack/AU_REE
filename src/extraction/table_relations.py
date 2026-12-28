@@ -6,12 +6,13 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import Any, Literal
 
-from domain.headers import grid_field, source_units
+from domain.headers import grid_field, research_column, source_units
 
 from . import local_model
 from .cell_candidates import alias, normalize_cell
 from .cell_pointers import Detail
 from .compact import unique_keys
+from .native_alignment import NativeMatch, align
 from .table_context import row_class
 from .table_evidence import GridCell, TableInput
 
@@ -36,6 +37,7 @@ class Intersection:
     domain: GridCell | None
     section: GridCell | None
     parents: tuple[str, ...]
+    native: NativeMatch | None
 
 
 @dataclass(frozen=True)
@@ -67,15 +69,16 @@ def _total(c: GridCell) -> bool:
     return _role(c) in {"TOTAL", "SUBTOTAL", "COMBINED_CATEGORY"}
 
 
-def describe(table: TableInput) -> View:
+def describe(table: TableInput, *, native_text: str = "") -> View:
     """Keep original spans. Repeated heading types share one decision, never a value."""
     if len(table.parts) != 1:
         raise ValueError("EXPECTED_ONE_GRID")
     table.index()
     part = table.parts[0]
-    cells = sorted(part.cells, key=lambda c: (c.row, c.col))
+    cells = sorted(part.semantic_cells(), key=lambda c: (c.row, c.col))
     if len(set(map(alias, cells))) != len(cells):
         raise ValueError("AMBIGUOUS_CELL")
+    aligned = align(cells, native_text)
     columns: dict[int, list[GridCell]] = defaultdict(list)
     labels: dict[int, list[GridCell]] = defaultdict(list)
     types: dict[Heading, str] = {}
@@ -111,12 +114,17 @@ def describe(table: TableInput) -> View:
         body = True
         if (section and _total(section)) or any(_total(x) for x in labels[row]):
             continue
-        for value in values:
+        match = aligned.get(row)
+        if row in aligned and match is None:
+            continue
+        for position, value in enumerate(values):
             if value.end_row != row + 1 or value.end_col != value.col + 1:
                 continue
-            top = tuple(columns[value.col])
+            top = (match.headings[position],) if match else tuple(columns[value.col])
             side = tuple(labels[row])
             classes = [c for c in top + side if _role(c) == "DETAIL"]
+            if match and match.anchor not in classes:
+                classes.append(match.anchor)
             if section and _role(section) == "DETAIL":
                 classes.append(section)
             if len(classes) != 1:
@@ -130,6 +138,8 @@ def describe(table: TableInput) -> View:
                     continue
                 names = tuple(normalize_cell(c.text).value_text for c in path)
                 units = source_units(" | ".join(names))
+                if not units and (role := research_column(" | ".join(names))):
+                    units.add(role[1])
                 if unit := normalize_cell(value.text).unit:
                     units.add(unit)
                 if len(units) != 1:
@@ -145,7 +155,7 @@ def describe(table: TableInput) -> View:
                 if len(domains) > 1 or any(_total(c) for c in domains):
                     continue
                 domain = domains[0] if domains else (section if section != cls else None)
-                scope = Intersection(line, cls, domain, section, parents)
+                scope = Intersection(line, cls, domain, section, parents, match)
                 heading = Heading("column" if axis == "column" else "row", names, next(iter(units)))
                 key = types.setdefault(heading, f"H{len(types) + 1}")
                 links.append(Link(value, key, scope, path))
@@ -202,12 +212,14 @@ def expand(view: View, raw: str) -> tuple[Detail, ...]:
             if used.intersection((mass.id, treo.id)):
                 raise ValueError("CONFLICTING_POINTERS")
             used.update((mass.id, treo.id))
-            details.append(Detail(scope.classification, scope.domain, mass, treo))
+            details.append(Detail(scope.classification, scope.domain, mass, treo, scope.native))
     return tuple(details)
 
 
-def map_relations(table: TableInput, model: Any, *, prompt: str = PROMPT) -> tuple[Detail, ...]:
-    view = describe(table)
+def map_relations(
+    table: TableInput, model: Any, *, prompt: str = PROMPT, native_text: str = ""
+) -> tuple[Detail, ...]:
+    view = describe(table, native_text=native_text)
     if not view.headers:
         raise ValueError("NO_HEADINGS")
     ref = dict(type="string", enum=list(view.headers))
