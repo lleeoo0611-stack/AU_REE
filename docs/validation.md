@@ -684,6 +684,10 @@ PYTHONPATH=src:tests python tests/evaluation/vertify_compact.py --live \
 
 參考 [pandas #17676](https://github.com/pandas-dev/pandas/issues/17676) 的成組反透視提案，以同一交點配對相依量值，缺項不補值。[Docling #5686](https://github.com/docling-project/docling/issues/5686) 記錄寬表的合併、分裂和欄位位移，故保留原始格位並以破壞性反例驗證，不把合成格網通過率外推至 PDF。
 
+關係映射共用 `Fragment.semantic_cells()`。完全漏標時只恢復有唯一分類、礦量及 TREO 品位欄，且有同列數值和相容單位支持的單層表頭。參考 [Docling #207](https://github.com/docling-project/docling/issues/207) 與 [#3401](https://github.com/docling-project/docling/issues/3401) 的合併列及配對問題，保留原始格網，將修復放在關係層。呼叫 `describe(table, native_text=layout_text)` 或 `map_relations` 時可附上同頁原生版面文字，只有本機 Python 使用文字。以唯一表頭界定表格後，受損列須符合唯一的礦量與品位組合、完整數值序列及相容的分區。重複配對、無法辨識的表頭位移或不明分區不補值。`Detail.classification` 保留原格，讀取經原文確認的分類用 `Detail.classification_text`，比對依據見 `Detail.native`。
+
+五張固定年報表格由相同格網重播，使用既有 Python 欄位辨識及唯一同軸配對，沒有呼叫 LLM。沿用原格評分器，正確由 13 增至 18 筆，錯配由 2 增至 4 筆，漏配由 9 降至 2 筆，兩次均無多報。另用原生文字列指紋及第二個讀取器核對 4 筆合併分類，分類和全列數值都符合，納入此補充證據可確認 22/24。兩筆分區無法唯一識別，維持未解析。這是已知樣本回歸，未驗證陌生文件或正式發布。離線反例與證據不可變檢查見 `tests/test_table_relations.py`。
+
 準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
 
 ```bash
