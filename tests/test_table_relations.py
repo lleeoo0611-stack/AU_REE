@@ -457,3 +457,46 @@ def test_mapping_entrypoint_passes_only_headings_to_the_model(monkeypatch):
     assert detail.classification_text == "Measured"
     assert reply.call_args.args[2] == view.payload()
     assert "207" not in reply.call_args.args[2]
+
+
+def test_python_extract_retains_source_repairs_and_units(monkeypatch):
+    from extraction.table_relations import extract_python
+
+    monkeypatch.setattr(local_model, "complete", lambda *a, **kw: pytest.fail("unexpected model"))
+    table = panel(
+        ("Category", "TREO ppm", "Dy ppm", "Tonnes Mt"),
+        ("Measured Inferred", "200", "7", "12"),
+        header=True,
+    )
+    text = "Title\nCategory TREO ppm Dy ppm Tonnes Mt\nInferred 200 7 12\nNotes"
+    result = extract_python(table, native_text=text)
+    assert result.source is table and not result.error
+    ((mass, grade),) = result.pairs
+    assert result.view.headers[mass].unit == "Mt"
+    assert result.view.headers[grade].unit == "ppm"
+    (d,) = result.details
+    assert d.classification_text == "Inferred" and d.classification.text == "Measured Inferred"
+    assert result.native_lines == {d.native.line_hash: "Inferred 200 7 12"}
+    assert d.tonnage is table.index()["id-1-3"]
+    assert d.treo is table.index()["id-1-1"]
+    assert extract_python(table, native_text=text) == result
+
+
+def test_python_extract_reuses_semantic_headers_and_does_not_guess():
+    from extraction.table_relations import extract_python
+
+    table = panel(("JORC", "TREO", "Ore"), ("Category", "ppm", "Mt"), ("Inferred", "400", "8"))
+    result = extract_python(table)
+    assert len(result.details) == 1 and not result.native_lines
+    assert not table.index()["id-1-1"].header
+    assert any(e.id == "id-1-1" and e.header for link in result.view.links for e in link.evidence)
+    unmarked = panel(("Class", "Tonnes Mt", "TREO ppm"), ("Measured", "8", "200"), header=False)
+    assert extract_python(unmarked).details[0].classification_text == "Measured"
+    for label in ("Dy ppm", "TREO - CeO2 ppm", "Contained TREO t"):
+        missing = panel(("Class", "Mt", label), ("Measured", "4", "123"))
+        rejected = extract_python(missing)
+        assert not rejected.pairs and not rejected.details and rejected.error == "NO_UNIQUE_PAIR"
+    ambiguous = panel(("Class", "Mt", "TREO ppm", "TREO %"), ("Measured", "4", "123", "1"))
+    assert len(extract_python(ambiguous).pairs) == 2
+    assert not extract_python(ambiguous).details
+    assert extract_python(replace(table, parts=table.parts * 2)).error == "EXPECTED_ONE_GRID"
