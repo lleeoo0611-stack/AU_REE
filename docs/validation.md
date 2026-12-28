@@ -688,6 +688,37 @@ PYTHONPATH=src:tests python tests/evaluation/vertify_compact.py --live \
 
 五張固定年報表格由相同格網重播，使用既有 Python 欄位辨識及唯一同軸配對，沒有呼叫 LLM。沿用原格評分器，正確由 13 增至 18 筆，錯配由 2 增至 4 筆，漏配由 9 降至 2 筆，兩次均無多報。另用原生文字列指紋及第二個讀取器核對 4 筆合併分類，分類和全列數值都符合，納入此補充證據可確認 22/24。兩筆分區無法唯一識別，維持未解析。這是已知樣本回歸，未驗證陌生文件或正式發布。離線反例與證據不可變檢查見 `tests/test_table_relations.py`。
 
+**純 Python 表格介面與跨專案重播**
+
+從 [凍結版本 8643560](https://github.com/lleeoo0611-stack/AU_REE/commit/86435604b73c2dda47490b3c188efd34bbc705eb) 使用下列介面。輸入是單一 Docling 格網與同頁 Poppler 版面文字。原生文字僅供本機對齊，無須載入推論模型。
+
+```python
+from extraction.table_relations import extract_python
+
+result = extract_python(table, native_text=layout_text)
+for detail in result.details:
+    category = detail.classification_text
+    original = result.source.index()[detail.classification.id]
+    witness = result.native_lines[detail.native.line_hash] if detail.native else None
+```
+
+沿用原實驗的表頭路徑搜尋與 `research_column()`，只展開唯一同軸礦量與 TREO 組合。`source` 保存原格，`view.links` 指向表頭證據，`view.headers` 記錄單位。`roles`、`pairs` 與 `error` 保留無唯一配對及空輸出原因。未改變正式驗證或發布規則。
+
+參考 [Table Transformer](https://github.com/microsoft/table-transformer#evaluation-metrics) 分開驗收表格發現及結構辨識，並參考 [Docling 多層寬表](https://github.com/docling-project/docling/issues/5686)、[合併文字](https://github.com/docling-project/docling/issues/4189) 和 [pdfplumber 重疊欄](https://github.com/jsvine/pdfplumber/issues/912) 的原格限制。保留原格及獨立文字證據，以實際明細和欄位命中計分，未引入其他引擎。
+
+本次凍結 src、config、pyproject.toml 和 uv.lock，前後核對雜湊。每份正例文件指定一張目標表。全文採既有 `priority_pages` 篩選所有頁面，再對選中頁面的所有格網執行相同函式。抽取不讀目標頁碼、專案或答案。另以原文明細及第二個讀取器核對，原格配對要求分類、分區及原數字格相符，單位另計。A 組沿用原評分器及四筆合併分類的獨立補充核對。全文計分將指定表外的輸出全列入預測分母，包含合理的其他分項及跨頁重刊。此精確率衡量單一目標表的篩選能力，未判定其他表中的每筆數值有誤。
+
+|組別|文件|原格正確|含補證正確|指定表輸出|表外輸出|指定表完整|全文含補證 P／R／F1|
+|---|---:|---:|---:|---:|---:|---:|---|
+|A 既有回歸|5|18/24|22/24|22|28|4/5|44.0%／91.7%／59.5%|
+|B 已知專案新年度|4|14/20|18/20|18|13|3/4|58.1%／90.0%／70.6%|
+|C 未參與本輪開發|9|12/44|12/44|13|6|3/9|63.2%／27.3%／38.1%|
+|另測歷史清單未見專案|4|5/23|5/23|5|19|2/4|20.8%／21.7%／21.3%|
+
+A 組五個格網指紋吻合，指定表無多報。B 組 16 列與 A 分類、原值及單位相同，剔除後剩 3/4 正確。C 組有五份文件曾受測，三份其他文件含歷史重刊，另有一案曾以不同文件受測。另測四案為後續補樣，含多截止情境及報告明確定義的 REO 等義表頭，另有一份只列個別氧化物的負對照，輸出零筆。未據結果調整抽取規則。
+
+跨專案兩批合計 13 案，篩選 841 頁中的 24 頁，13 張目標表均進入候選。指定表內正確 17/67、回傳 18 筆，P／R／F1 為 94.4%／25.4%／40.0%。全文回傳 43 筆，P／R／F1 為 39.5%／25.4%／30.9%。逐案平均召回率 45.9%，兩路徑平均 F1 分別為 47.1% 和 35.9%。首個阻礙為表頭或單位 42 筆及分類或分區 8 筆。樣本跨地區且不等權，不能外推全澳。只在記憶體處理真實文件，無模型呼叫、資源量計算或資料庫寫入。詳表留在本機。
+
 準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
 
 ```bash

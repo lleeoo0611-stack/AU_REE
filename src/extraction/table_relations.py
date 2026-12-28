@@ -12,6 +12,7 @@ from . import local_model
 from .cell_candidates import alias, normalize_cell
 from .cell_pointers import Detail
 from .compact import unique_keys
+from .logical_evidence import fingerprint
 from .native_alignment import NativeMatch, align
 from .table_context import row_class
 from .table_evidence import GridCell, TableInput
@@ -248,3 +249,61 @@ def map_relations(
     model.reset()
     raw = local_model.complete(model, prompt, payload, schema, max_tokens=min(available, 640))
     return expand(view, raw)
+
+
+@dataclass(frozen=True)
+class PythonExtraction:
+    """Research evidence only. A pair is (mass heading ID, grade heading ID)."""
+
+    source: TableInput
+    view: View
+    roles: dict[str, str | None]
+    pairs: tuple[tuple[str, str], ...]
+    details: tuple[Detail, ...]
+    native_lines: dict[str, str]
+    error: str | None
+
+
+def _research_role(heading: Heading) -> str | None:
+    """Replay the evaluated longest-suffix search without treating a unit as an analyte."""
+    for i in range(len(heading.labels)):
+        path = " | ".join(heading.labels[i:])
+        if i and path.strip(" ()") == heading.unit:
+            continue
+        if not source_units(path):
+            path += " " + heading.unit
+        if role := research_column(path):
+            return role[0] if role[1] == heading.unit else None
+    return None
+
+
+def extract_python(table: TableInput, *, native_text: str = "") -> PythonExtraction:
+    """Resolve one grid without a model. Preserve failed and ambiguous evidence for audit."""
+    try:
+        view = describe(table, native_text=native_text)
+    except ValueError as exc:
+        return PythonExtraction(table, View({}, ()), {}, (), (), {}, str(exc))
+    roles = {key: _research_role(h) for key, h in view.headers.items()}
+    pairs = tuple(
+        (mass, grade)
+        for mass, left in roles.items()
+        if left == "tonnage"
+        for grade, right in roles.items()
+        if right == "treo" and view.headers[mass].axis == view.headers[grade].axis
+    )
+    if len(pairs) != 1:
+        return PythonExtraction(table, view, roles, pairs, (), {}, "NO_UNIQUE_PAIR")
+    ((mass, grade),) = pairs
+    try:
+        details = expand(view, json.dumps({"pairs": [{"ore": mass, "treo": grade}]}))
+    except ValueError as exc:
+        return PythonExtraction(table, view, roles, pairs, (), {}, str(exc))
+    hashes = {d.native.line_hash for d in details if d.native}
+    lines = {
+        key: line
+        for line in native_text.splitlines()
+        if hashes and (key := fingerprint(line)) in hashes
+    }
+    return PythonExtraction(
+        table, view, roles, pairs, details, lines, None if details else "NO_DETAILS"
+    )
