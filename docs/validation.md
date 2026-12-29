@@ -754,6 +754,39 @@ B 版確認局部隔離可用，這批真實樣本沒有單靠解除全表限制
 - 五份年報四組皆為原格 18/24、含補證 22/24、完整 4/5，指定表多報 0。未找到額外未曝光且已授權的合格文件。這是重播結果，無法推論對未見專案的準確度。全程模型呼叫 0，未進行資源量計算或寫入資料庫。
 - 公開實作參考 [Docling 表註連結](https://github.com/docling-project/docling/pull/6212)及[分區漏標](https://github.com/docling-project/docling/issues/3164)、[Table Transformer 父子跨度](https://github.com/microsoft/table-transformer/blob/main/src/postprocess.py#L666)、[pandas 同父層表頭](https://github.com/pandas-dev/pandas/blob/main/pandas/io/excel/_util.py#L238)與[非連續表頭回歸](https://github.com/pandas-dev/pandas/pull/72216)、[pdfplumber 合併格](https://github.com/jsvine/pdfplumber/issues/420)。PDF 缺少 JATS 的明示表註關係，空白也無法證明從屬。沿用 `tests/test_table_relations.py` 的 216 張變形表，另驗註腳衝突、同頁異表、單位來源、重複分區、合併分類及錯誤跨度。
 
+#### 凍結版系統資格驗證
+
+**CONDITIONAL GO**。允許離線產生候選、核對原文及重播。正式採信需要專案、估算版本與可發布證據，這條研究路徑未提供完整銜接。
+
+- 基準為 PR #33 合併提交 `ad91dede0ae999ba83e423b1db53acf203862c9c`。事前固定程式、設定、依賴、口徑及分組，結果出來後未修正抽取或驗證。前後比對 `src`、`config`、`tests`、`pyproject.toml`、`uv.lock` 與評分來源相同。
+- CPython 3.12.14、uv 0.13.9、Docling 2.159.1、docling-core 2.110.0、docling-parse 7.29.1、Poppler 25.03.0、PDFium Python 5.15.2。Linux x86-64，4 vCPU、16 GiB，每個解析程序一個運算執行緒。鎖檔 SHA-256 為 `2773a108b0d47237933725b3491043dc79edc80fb3f0ff725f3c0d2aa0840dd8`。
+- 先比對 PDF 雜湊、專案、礦區、基準日線索、相同分類及原印數值與單位、歷次曝光。年度不同不保證估算不同，日期不明時不以年報年份填入。A、B、C 全部已曝光，維持原先逐列評分。D 先以 Poppler 及 PDFium 對照原文並固定答案，再執行待測程式。單人雙讀取器核對，無第二位標註者。文件、答案與逐筆評分僅限本機。
+- 原格命中須滿足既有分類、分區與兩個數值格條件。允許唯一原文補證的成績另列，單位另核。全文模式把目標表外輸出也計入分母。表外列未逐列判定內容真偽。無輸出表保留在目標分母，專案宏平均將無輸出的精確率計為 0。專案整組重抽，不拆散同表明細。
+
+|集合|原格|含補證|指定表 P / R / F1|完整表|全文 P|判定|
+|---|---:|---:|---|---:|---:|---|
+|A 開發 13 案|45/67|45/67|100% / 67.2% / 80.4%|9/13|45/77|PASS 基準重播|
+|B 年報回歸|18/24|22/24|100% / 91.7% / 95.7%|4/5|22/50|PASS|
+|C 已知專案跨年|14/20|18/20|100% / 90.0% / 94.7%|3/4|18/31|PARTIAL|
+|D 獨立首見|1/1|1/1|100% / 100% / 100%|1/1|1/1|NOT VERIFIED|
+
+- A、B、C 從 1,691 頁自動選出 46 頁，22 張目標表均可找到。這是有事先目標的正例覆蓋率，無完整陰性標註可估計文件篩選精確率。A 的 22 筆漏配分成 12 筆尺度揭露不足、8 筆缺跨列分類或分區原格、2 筆表頭與分類殘片混合。8 筆只列為上下文候選。B、C 各缺 2 筆。同一分區標籤在兩年都被拆成兩格，分類仍在，兩列均未建立配對。C 的 20 筆有 16 筆與 B 同專案逐列組合相同，包含兩份目標全同的報告。A 有一張目標表零輸出，32 筆表外輸出使全文精確率降至 58.4%。
+- D 在 25 個年報網址中有 14 個取得失敗、2 份舊文件、7 份無法獨立確認目標表。其餘 2 份屬同一澳洲專案，同一估算共揭露 3 次。首次 1/1，另兩處重刊只做診斷。未達事前要求的 5 個未曝光專案，精確率 95% 的研究門檻為 **NOT VERIFIED**。
+
+```text
+本機重播    PDF → 原生文字 → priority_pages → Docling → bind → document_input
+            → extract_python → 原格明細或 contextual → 本機核對
+正式批次    manifest → Registry → resolve → parse → NativeIndex → discover
+            → Recipe / Job → Provider / Workflow → publish_verified → Repository → NetworkX
+```
+
+- `extract_python` 未接入正式批次，證據等級及專案版本自動歸屬為 NOT INTEGRATED。清冊仍需公司、基準日、情境、資源領域及氧化物基準。正式交易只用合成資料與暫存庫驗證。136 個模組、644 條靜態匯入關係，未發現多模組循環。格網角色、研究欄位及發布核對有功能交疊，不能直接互換。
+- 24 份 PDF 每份三個新程序重解析，再由三個新程序共用首輪記憶體格網，每次重新讀原生文字及選頁。六輪 24/24 文件的選頁、原文、表格、格網、配對、引用、結構化輸出、錯誤和計分一致。按首輪計，含重刊與表外列共 161/161 筆可追溯，A/B/C 含補證命中的 85 筆單位都正確。不包含未接入的分級或估算版本。真實文件未送模型、未寫庫、未換算資源量。
+- 合成故障十種，涵蓋損壞、空白、無表、逾時、缺欄、單位不相容、重複表、模組錯誤、原文矛盾及缺版面快取。錯件 10/10 隔離，誤入庫 0，同批有效件 10/10 通過。相同初始登錄的新庫正序、反序及中間插入壞件皆相同，23 個節點、29 條關聯。中斷後重跑跳過已完成文件。合格重刊留兩版、只選一版。單帶快照缺起始登錄時，整批在開始前拋出 `KeyError`。單件隔離不涵蓋整批前置條件。工程整體 **PARTIAL**。
+- A/B/C 每種模式各 22 份 × 3 次，單份服務時間平均／中位／P95 分別為重解析 76.89／59.91／211.49 秒、快取 0.99／0.80／2.13 秒。Docling 平均 76.04 秒，主程序最高 RSS 1,421 MiB。快取 138/138 頁命中。計時排除下載、計分及發版，P95 取最近上秩。快取由本機測量工具提供。主要重解析三程序共享主機，獨立樣本另測，不能當作服務吞吐量或正式壓力測試。
+- 既有 pytest 1,534 項含 216 張變形表。另以本機最小量測腳本複用 `test_batch_pipeline`、`test_geopackage` 夾具及 SDK 替身，15 項通過。GitHub CI 可重跑專案套件，未包含外部受限標註、本機解析資產與臨時量測。
+- 方法參考 [OmniDocBench](https://github.com/opendatalab/OmniDocBench) 的分段與端到端計分、[Table Transformer](https://github.com/microsoft/table-transformer/blob/main/src/grits.py) 的結構與內容分離、[scikit-learn](https://github.com/scikit-learn/scikit-learn/blob/main/sklearn/model_selection/_split.py) 的分群隔離、[Hypothesis](https://github.com/HypothesisWorks/hypothesis/blob/master/hypothesis/src/hypothesis/extra/ghostwriter.py) 的冪等性及 [Airflow](https://github.com/apache/airflow/blob/main/airflow-core/tests/unit/models/test_taskinstance.py) 的重試狀態觀測。沿用專案口徑，未加入外部框架。
+
 準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
 
 ```bash
