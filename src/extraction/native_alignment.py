@@ -10,7 +10,7 @@ from domain.headers import research_column
 from .cell_candidates import normalize_cell
 from .logical_evidence import fingerprint
 from .table_evidence import GridCell
-from .table_grid import CLASS_HEADER, NUMBER
+from .table_grid import CLASS_HEADER, NUMBER, NUMBERED_TOTAL
 
 _CATEGORY = re.compile(r"\b(?:Measured|Indicated|Inferred)\b", re.I)
 _TOTAL = re.compile(r"\b(?:sub[ -]?)?total(?:\d+)?\b", re.I)
@@ -188,4 +188,66 @@ def align(cells: list[GridCell], text: str) -> dict[int, NativeMatch | None]:
     for row, key in selected.items():
         if counts[key] != 1:
             result[row] = None
+    return result
+
+
+def numbered_grade(cells: list[GridCell], text: str) -> dict[str, tuple[str, ...]]:
+    """Witness a detached footnote marker and a separate grade scale in one header.
+
+    The grid alone cannot distinguish a numbered analyte from a flattened value.
+    Require one matching native class/tonnage heading and its local unit sequence.
+    """
+    result: dict[str, tuple[str, ...]] = {}
+    lines = [line for line in text.splitlines() if line.strip()]
+    for cell in cells:
+        if not cell.header:
+            continue
+        label, _, unit = cell.text.strip().rpartition(" ")
+        if not (marker := NUMBERED_TOTAL.fullmatch(f"{label} ({unit})")):
+            continue
+        peers = [c for c in cells if c.header and c.row == cell.row]
+        if sum(c.text == cell.text for c in cells if c.header) != 1:
+            continue
+        masses = [r[1] for c in peers if (r := research_column(c.text)) and r[0] == "tonnage"]
+        if len(masses) != 1 or not any(CLASS_HEADER.search(c.text) for c in peers):
+            continue
+        # Bind this header to the first complete classification row on both readers.
+        first = next(
+            (
+                c.row
+                for c in cells
+                if c.row > cell.row and not c.header and _CATEGORY.fullmatch(c.text.strip())
+            ),
+            None,
+        )
+        if first is None:
+            continue
+        body = [c.text.strip() for c in cells if c.row == first and c.text.strip()]
+        hits = []
+        for i, line in enumerate(lines):
+            if not CLASS_HEADER.search(line) or not re.search(r"\btonn(?:es?|age)\b", line, re.I):
+                continue
+            if not re.search(rf"\bTREO\s+{marker[1]}\s*$", line, re.I):
+                continue
+            for j, band in enumerate(lines[i + 1 :], i + 1):
+                if (
+                    _CATEGORY.search(band)
+                    or CLASS_HEADER.search(band)
+                    or re.search(r"^\s*\d", band)
+                ):
+                    break
+                if re.search(rf"(?<!\w){masses[0]}\s+{re.escape(unit)}(?!\w)", band):
+                    witness = next(
+                        (
+                            s
+                            for s in lines[j + 1 :]
+                            if _CATEGORY.search(s) or CLASS_HEADER.search(s)
+                        ),
+                        "",
+                    )
+                    if witness.split() == body:
+                        hits.append((line, band, witness))
+                    break
+        if len(hits) == 1:
+            result[cell.id] = hits[0]
     return result
