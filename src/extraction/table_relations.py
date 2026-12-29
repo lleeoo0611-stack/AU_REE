@@ -23,7 +23,16 @@ from .cell_pointers import Detail
 from .compact import unique_keys
 from .logical_evidence import fingerprint
 from .native_alignment import NativeMatch, align, numbered_grade, trailing_note
-from .table_context import cutoff_column, field_notes, grade_passage, linked_passages, row_class
+from .table_context import (
+    closed_groups,
+    cutoff_column,
+    domain_level,
+    field_notes,
+    grade_passage,
+    linked_passages,
+    named_parent,
+    row_class,
+)
 from .table_evidence import GridCell, Passage, TableInput
 from .table_grid import CLASS_HEADER, NUMBER, SECTION_TITLE
 
@@ -50,6 +59,9 @@ class Intersection:
     parents: tuple[str, ...]
     native: NativeMatch | None
     context: tuple[GridCell, ...] = ()
+    domain_path: tuple[GridCell, ...] = ()
+    closure: GridCell | None = None
+    native_group: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -81,7 +93,9 @@ def _role(c: GridCell) -> str | None:
 
 
 def _total(c: GridCell) -> bool:
-    return _role(c) in {"TOTAL", "SUBTOTAL", "COMBINED_CATEGORY"}
+    return _role(c) in {"TOTAL", "SUBTOTAL", "COMBINED_CATEGORY"} or bool(
+        re.search(r"\btotal\b", c.text, re.I)
+    )
 
 
 _SCENARIO = re.compile(
@@ -243,6 +257,9 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
     context: dict[int, dict[int, GridCell]] = defaultdict(dict)
     mixed: set[int] = set()
     last_body = -1
+    groups = closed_groups(cells, native_text)
+    named: set[str] = set()
+    class_start = 0
     class_columns: set[int] = set()
     for row, group in groupby(cells, key=lambda c: c.row):
         band = list(group)
@@ -275,6 +292,16 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
                     dimensions[h.col] = h
             for col in range(h.col, h.end_col):
                 columns[col].append(h)
+        if len(class_columns) == 1:
+            for parent in band:
+                if (
+                    parent.end_row > row + 1
+                    and _total(parent)
+                    and columns[parent.col]
+                    and domain_level(columns[parent.col][-1].text)
+                    and named_parent(parent, [c for c in cells if c.col in class_columns])
+                ):
+                    named.add(parent.id)
         values = []
         for item in band:
             if item in headers or item.row_section:
@@ -289,12 +316,17 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
             elif text.type == "text":
                 for i in range(row, item.end_row):
                     labels[i].append(item)
+        # A bad rowspan must not carry a class through a section or a closing
+        # row, even when the closing label has no numeric cells.
+        if markers or any(_total(c) and c.id not in named for c in labels[row]):
+            class_start = row + 1
         if not values:
             continue
         last_body = row
         match = aligned.get(row)
         if row in aligned and (match is None or len(match.headings) != len(values)):
             continue
+        association = groups.get(row)
         for position, value in enumerate(values):
             if value.end_row != row + 1 or value.end_col != value.col + 1:
                 continue
@@ -314,16 +346,37 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
                 if len(class_columns) < 2 or _covers(columns[c.col], value.col)
             )
             dims = [h for col, h in dimensions.items() if _covers(columns[col], value.col)]
-            if any(h.col not in context[row] for h in dims) or any(_total(x) for x in side):
+            if any(h.col not in context[row] for h in dims) or any(
+                _total(x) and x.id not in named for x in side
+            ):
                 continue
             qualifiers = tuple(x for h in dims for x in (h, context[row][h.col]))
             classes = [c for c in top + side if _role(c) == "DETAIL"]
             if match and match.anchor not in classes:
                 classes.append(match.anchor)
             classes.extend(c for c in sections if _role(c) == "DETAIL")
+            closure = None
+            native_group: tuple[str, ...] = ()
+            if association and not match and len(class_columns) == 1:
+                anchor, end, lines = association
+                if all(
+                    c.row <= min(row, anchor.row) and c.end_row > end.row for c in qualifiers[1::2]
+                ):
+                    if not classes and not lines and anchor.col in class_columns:
+                        classes.append(anchor)
+                        closure = end
+                    elif lines and len(classes) == 1 and side == (classes[0],):
+                        side = (*side, anchor)
+                        closure, native_group = end, lines
             if len(classes) != 1:
                 continue
             cls = classes[0]
+            if (
+                cls in side
+                and cls.row < row
+                and (cls.row < class_start or any(d.row > cls.row for d in qualifiers[1::2]))
+            ):
+                continue
             # When a threshold and class share a damaged heading, only a clean
             # class token and one table-wide threshold can separate the two.
             if cls.col in mixed and (
@@ -353,11 +406,29 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
                     domains = tuple(c for c in top if c.end_col - c.col < part.width)
                     parents = tuple(c.id for c in side if c.end_row - c.row > 1)
                     line = value.col
-                if len(domains) > 1 or any(_total(c) for c in domains):
+                if any(_total(c) and c.id not in named for c in domains):
                     continue
-                domain = domains[0] if domains else _section_domain(sections, cls)
+                if len(domains) > 1:
+                    # Each level needs its own distinct, named stub. Never treat
+                    # arbitrary text or two competing deposit names as a hierarchy.
+                    levels = [
+                        domain_level(columns[c.col][-1].text) if columns[c.col] else None
+                        for c in domains
+                    ]
+                    if axis != "column" or None in levels or len(set(levels)) != len(domains):
+                        continue
+                domain = domains[-1] if domains else _section_domain(sections, cls)
                 scope = Intersection(
-                    line, cls, domain, section, parents, match, (*sections, *qualifiers)
+                    line,
+                    cls,
+                    domain,
+                    section,
+                    parents,
+                    match,
+                    (*sections, *qualifiers),
+                    domains,
+                    closure,
+                    native_group,
                 )
                 key = types.setdefault(heading, f"H{len(types) + 1}")
                 links.append(
@@ -420,7 +491,9 @@ def expand(view: View, raw: str) -> tuple[Detail, ...]:
     pairs = _pairs(view, raw)
     used: set[str] = set()
     details = []
-    for fields in _intersections(view).values():
+    for (scope, _), fields in _intersections(view).items():
+        if scope.closure:
+            continue
         for ore, grade in pairs:
             if ore not in fields or grade not in fields:
                 continue
@@ -482,6 +555,8 @@ class PythonExtraction:
     error: str | None
     # One evidence pair per emitted detail. `pairs` also lists ambiguous local candidates.
     matches: tuple[tuple[Link, Link], ...] = ()
+    # A shared label with no physical span cannot satisfy a direct cell pointer.
+    contextual: tuple[tuple[Link, Link], ...] = ()
 
 
 def _research_role(heading: Heading) -> str | None:
@@ -524,7 +599,9 @@ def extract_python(table: TableInput, *, native_text: str = "") -> PythonExtract
         resolved.append((fields[mass][0], fields[grade][0]))
     # A second interpretation of either source cell invalidates both, not unrelated rows.
     counts = Counter(link.value.id for pair in resolved for link in pair)
-    matches = tuple(pair for pair in resolved if all(counts[x.value.id] == 1 for x in pair))
+    unique = [pair for pair in resolved if all(counts[x.value.id] == 1 for x in pair)]
+    matches = tuple(pair for pair in unique if not pair[0].scope.closure)
+    contextual = tuple(pair for pair in unique if pair[0].scope.closure)
     details = tuple(_detail(*pair) for pair in matches)
     hashes = {d.native.line_hash for d in details if d.native}
     hashes.update(fingerprint(line) for pair in matches for x in pair for line in x.native_header)
@@ -542,4 +619,5 @@ def extract_python(table: TableInput, *, native_text: str = "") -> PythonExtract
         lines,
         None if details else "NO_UNIQUE_PAIR",
         matches,
+        contextual,
     )

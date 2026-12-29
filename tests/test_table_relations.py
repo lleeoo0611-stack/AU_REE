@@ -949,6 +949,157 @@ def test_mass_multiplier_below_dated_caption_still_needs_explicit_scale():
     assert not extract_python(replace_cell(table, "id-1-1", "Ore Tonnes")).details
 
 
+def test_independent_named_levels_preserve_all_source_ids():
+    table = panel(
+        ("Permit", "Class", "Material type", "Ore Mt", "TREO ppm"),
+        ("East", "Measured", "Clay", "12", "400"),
+        ("West", "Measured", "Clay", "12", "400"),
+    )
+    result = extract_python(table)
+    assert [[c.id for c in m.scope.domain_path] for m, _ in result.matches] == [
+        ["id-1-0", "id-1-2"],
+        ["id-2-0", "id-2-2"],
+    ]
+    assert [m.scope.domain.text for m, _ in result.matches] == ["Clay", "Clay"]
+    assert not extract_python(replace_cell(table, "id-0-2", "Permit")).details
+    assert not extract_python(replace_cell(table, "id-0-2", "Unlabelled")).details
+
+
+def test_named_domain_ending_in_total_requires_span_and_child_classes():
+    from test_cell_pointers import cell, grid
+
+    cells = [
+        cell(0, i, v, header=True)
+        for i, v in enumerate(("Deposit", "Category", "Ore kt", "TREO %"))
+    ]
+    cells.append(cell(1, 0, "East Total", height=3))
+    for i, cls in enumerate(("Measured", "Inferred", "Total"), 1):
+        cells.extend((cell(i, 1, cls), cell(i, 2, "5"), cell(i, 3, "1")))
+    result = extract_python(grid(cells))
+    assert [(d.domain.id, d.classification.id) for d in result.details] == [
+        ("id-1-0", "id-1-1"),
+        ("id-1-0", "id-2-1"),
+    ]
+    for name in ("Grand Total", "Total", "Sub Total", "Measured Total"):
+        assert not extract_python(replace_cell(grid(cells), "id-1-0", name)).details
+    assert not extract_python(replace_cell(grid(cells), "id-3-1", "")).details
+
+
+def test_centered_class_is_contextual_only_and_needs_agreeing_closure():
+    table = panel(
+        ("Category", "Licence", "Tonnes Mt", "TREO ppm"),
+        ("", "East", "6", "420"),
+        ("Measured", "Central", "6", "420"),
+        ("", "West", "9", "460"),
+        ("Measured Sub-Total", "", "21", "430"),
+        ("", "South", "6", "420"),
+        ("Measured", "North", "9", "460"),
+        ("Measured Sub-Total", "", "15", "445"),
+        ("", "Other", "1", "100"),
+    )
+    result = extract_python(table)
+    assert len(result.details) == 2
+    assert [
+        (m.scope.classification.id, m.scope.closure.id, g.value.id) for m, g in result.contextual
+    ] == [
+        ("id-2-0", "id-4-0", "id-1-3"),
+        ("id-2-0", "id-4-0", "id-3-3"),
+        ("id-6-0", "id-7-0", "id-5-3"),
+    ]
+    assert len(expand(result.view, oracle(result.view))) == 2
+    for replacement in ("Inferred Sub-Total", "Total", "Sub-Total", ""):
+        assert len(extract_python(replace_cell(table, "id-4-0", replacement)).contextual) == 1
+
+
+def test_class_never_transfers_across_cutoffs_or_repeated_header():
+    table = panel(
+        ("Case", "Class", "Zone", "Mass Mt", "TREO ppm"),
+        ("East", "Measured", "Clay", "10", "450"),
+        ("West", "", "Clay", "12", "420"),
+        ("West", "Measured Sub-Total", "", "12", "420"),
+    )
+    assert not extract_python(table).contextual
+    from test_cell_pointers import cell, grid
+
+    def header(i):
+        return [
+            cell(i, j, s, header=True)
+            for j, s in enumerate(("Class", "Material", "Tonnes Mt", "TREO ppm"))
+        ]
+
+    g = grid(
+        [
+            *header(0),
+            cell(1, 0, "Measured", height=4),
+            cell(1, 1, "Clay"),
+            cell(1, 2, "6"),
+            cell(1, 3, "7"),
+            cell(2, 1, "Sand"),
+            cell(2, 2, "6"),
+            cell(2, 3, "7"),
+            *header(3),
+            cell(4, 1, "All"),
+            cell(4, 2, "1"),
+            cell(4, 3, "9"),
+            cell(5, 0, "Measured Sub-Total"),
+        ]
+    )
+    r = extract_python(g)
+    assert [d.classification.id for d in r.details] == ["id-1-0"] * 2 and not r.contextual
+
+
+def test_domain_without_span_requires_matching_native_group_and_closure():
+    table = panel(
+        ("Zone", "Category", "Ore Mt", "TREO ppm"),
+        ("Upper", "Measured", "8", "400"),
+        ("", "Inferred", "6", "330"),
+        ("", "Measured + Inferred", "14", "370"),
+        ("Lower", "Inferred", "1", "430"),
+    )
+    text = "Measured 8 400\nInferred 6 330\nUpper\nMeasured +\n14 370\nInferred"
+    out = extract_python(table, native_text=text)
+    assert [d.tonnage.id for d in out.details] == ["id-1-2", "id-4-2"]
+    ((mass, _),) = out.contextual
+    assert mass.scope.domain.id == "id-1-0" and mass.scope.closure.id == "id-3-1"
+    assert mass.scope.native_group == tuple(text.splitlines())
+    for wrong in (text.replace("Upper", "Lower"), text.replace("330", "1"), text + "\n" + text, ""):
+        assert not extract_python(table, native_text=wrong).contextual
+
+
+@pytest.mark.parametrize("boundary", ["total", "section", "cutoff"])
+def test_merged_class_cannot_continue_under_a_new_scope(boundary):
+    from test_cell_pointers import cell, grid
+
+    cells = [
+        cell(0, col, name, header=True)
+        for col, name in enumerate(("Class", "Deposit", "Ore kt", "TREO ppm"))
+    ]
+    cells.extend(
+        [
+            cell(1, 0, "Measured", height=3),
+            cell(1, 1, "East"),
+            cell(1, 2, "1"),
+            cell(1, 3, "2"),
+            cell(3, 1, "West"),
+            cell(3, 2, "3"),
+            cell(3, 3, "4"),
+        ]
+    )
+    if boundary == "total":
+        cells.append(cell(2, 1, "Total"))
+    elif boundary == "section":
+        cells.append(cell(2, 1, "Other case", section=True, width=3))
+    else:
+        cells.extend(
+            [
+                cell(0, 4, "Scenario", header=True),
+                cell(1, 4, "Upper", height=2),
+                cell(3, 4, "Lower"),
+            ]
+        )
+    assert [d.tonnage.id for d in extract_python(grid(cells)).details] == ["id-1-2"]
+
+
 def test_explicit_scale_in_title_and_local_grade_basis_veto():
     source = panel(("Category", "Tonnes", "TREO ppm"), ("Measured", "8", "19"))
     title = ("CAPTION", "Mineral resources (million tonnes, TREO ppm)")

@@ -3,12 +3,13 @@
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import groupby
 
 from domain.headers import source_units
 from ingestion.national_roster import words
 
 from .ocr_router import Word, assay_lines
-from .table_evidence import Passage, TableInput
+from .table_evidence import GridCell, Passage, TableInput
 from .table_grid import (
     CLASS_HEADER,
     GRADE_MARK,
@@ -116,6 +117,144 @@ def _label(t: Table, c: Cell) -> str:
     return t.headers[c.col].split(" | ")[-1]
 
 
+# A group inferred from a closing label is evidence, never a synthetic cell span.
+def _agrees(text: str, closing: set[str]) -> bool:
+    return _matches(text) == closing - {"SUBTOTAL"}
+
+
+def domain_level(label: str) -> str | None:
+    match = re.fullmatch(
+        r"(project|asset|deposit|prospect|licen[cs]e|permit|material|zone|domain|area|weathering|horizon|region|lithology)(?: (?:name|type|id))?",
+        label.strip(),
+        re.I,
+    )
+    return match[1].lower().replace("license", "licence") if match else None
+
+
+def named_parent(cell: GridCell, classes: list[GridCell]) -> bool:
+    """A named parent may end in Total only with distinct children and its own total."""
+    if (
+        not re.fullmatch(r".+\s+total", cell.text.strip(), re.I)
+        or re.match(r"(?:sub|grand|overall|global|project|resource)\b", cell.text.strip(), re.I)
+        or _matches(cell.text) != {"TOTAL"}
+    ):
+        return False
+    children = [c for c in classes if cell.row <= c.row < cell.end_row]
+    return (
+        len(children) == cell.end_row - cell.row
+        and len(children) >= 3
+        and all(c.row == cell.row + i and c.end_row == c.row + 1 for i, c in enumerate(children))
+        and children[-1].text.strip().casefold() == "total"
+        and all(SECTION_TITLE.fullmatch(c.text.strip()) for c in children[:-1])
+        and len({_category(_matches(c.text))[0] for c in children[:-1]}) > 1
+    )
+
+
+def closed_groups(
+    cells: list[GridCell], native_text: str
+) -> dict[int, tuple[GridCell, GridCell, tuple[str, ...]]]:
+    """Recover a missing stub only between boundaries with positive closing evidence."""
+    result: dict[int, tuple[GridCell, GridCell, tuple[str, ...]]] = {}
+    classes: set[int] = set()
+    levels: set[int] = set()
+    block: list[dict[int, GridCell]] = []
+    last = -1
+    for row, group in groupby(cells, key=lambda c: c.row):
+        band = {c.col: c for c in group if c.text.strip()}
+        headers = [c for c in band.values() if c.header and c.col + 1 == c.end_col]
+        if any(c.header for c in band.values()):
+            if last >= 0:
+                classes.clear()
+                levels.clear()
+            last = -1
+            classes.update(h.col for h in headers if CLASS_HEADER.search(h.text))
+            levels.update(h.col for h in headers if domain_level(h.text))
+            block.clear()
+            continue
+        if row != last + 1:
+            block.clear()
+        if len(classes) != 1 or len(levels) != 1:
+            continue
+        last = row
+        cat, level = next(iter(classes)), next(iter(levels))
+        marker = band.get(cat)
+        found = _matches(marker.text) if marker else set()
+        if any(c.row_section for c in band.values()):
+            block.clear()
+            continue
+        if marker and "SUBTOTAL" in found:
+            anchors = [b[cat] for b in block if cat in b]
+            if len(anchors) == 1 and _agrees(anchors[0].text, found):
+                for b in block:
+                    if cat not in b and level in b:
+                        result[b[level].row] = (anchors[0], marker, ())
+            block.clear()
+            continue
+        if not marker or SECTION_TITLE.fullmatch(marker.text.strip()):
+            if (
+                (not marker and level not in band)
+                or (level in band and _matches(band[level].text))
+                or sum(bool(re.fullmatch(NUMBER, c.text.strip())) for c in band.values()) < 2
+            ):
+                block.clear()
+            else:
+                block.append(band)
+            continue
+        if native_text and level not in band and len(block) > 1 and all(cat in b for b in block):
+            anchors = [b[level] for b in block if level in b]
+            labels = [b[cat].text.strip().casefold() for b in block]
+            parts = re.split(r"\s*\+\s*", marker.text.strip().casefold())
+            if len(anchors) == 1 and labels == parts and len(set(parts)) == len(parts):
+                lines = domain_witness(native_text, block, band, cat, anchors[0])
+                if lines:
+                    for b in block:
+                        if level not in b:
+                            result[b[cat].row] = (anchors[0], marker, lines)
+        block.clear()
+    return result
+
+
+def domain_witness(
+    text: str,
+    block: list[dict[int, GridCell]],
+    closing: dict[int, GridCell],
+    cat: int,
+    anchor: GridCell,
+) -> tuple[str, ...]:
+    """Accept one contiguous sequence of full detail lines and a centred domain.
+    The combined closing label may wrap around its printed values.
+    """
+
+    def numbers(row: dict[int, GridCell]) -> list[str]:
+        return [
+            c.text.strip()
+            for c in row.values()
+            if re.fullmatch(NUMBER, c.text.strip()) and c.end_row == c.row + 1
+        ]
+
+    lines = [s for s in text.splitlines() if s.strip()]
+    normalized = [" ".join(s.split()) for s in lines]
+    name = " ".join(anchor.text.split())
+    body = [" ".join([b[cat].text.strip(), *numbers(b)]) for b in block]
+    if normalized.count(name) != 1 or normalized.count(body[0]) != 1:
+        return ()
+    start = normalized.index(body[0])
+    end = start + len(body) + 1
+    if normalized[start:end] != [*body, name]:
+        return ()
+    # Compare both sequences in order. Never accept a shuffled set of numbers.
+    values = numbers(closing)
+    words = closing[cat].text.split()
+    for i in range(end, len(lines)):
+        for token in lines[i].split():
+            queue = values if re.fullmatch(NUMBER, token) else words
+            if not queue or queue.pop(0) != token:
+                return ()
+        if not values and not words:
+            return tuple(lines[start : i + 1])
+    return ()
+
+
 def _classes(t: Table, w: Witness, body: list[Cell]) -> list[Clue]:
     if w.ore.col == w.grade.col and w.ore.col is not None:
         return [Clue("COLUMN_CLASS", w.ore.header.split(" | ")[-1], col=w.ore.col)]
@@ -157,7 +296,7 @@ def _classes(t: Table, w: Witness, body: list[Cell]) -> list[Clue]:
             group = []
         elif "SUBTOTAL" in found:
             if c.row > w.row:
-                if group and all(_matches(x.text) == found - {"SUBTOTAL"} for x in group):
+                if group and all(_agrees(x.text, found) for x in group):
                     return [Clue("CLASS_BLOCK", x.text, x.row, x.col) for x in group] + [
                         Clue("CLOSING_SUBTOTAL", c.text, c.row, c.col)
                     ]
