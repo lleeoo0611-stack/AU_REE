@@ -737,6 +737,23 @@ B 版確認局部隔離可用，這批真實樣本沒有單靠解除全表限制
 
 借鑑 [Table Transformer 的父層包含條件](https://github.com/microsoft/table-transformer/blob/main/src/postprocess.py#L666)、[pandas 多層索引展開](https://github.com/pandas-dev/pandas/blob/main/pandas/core/reshape/reshape.py#L452)、[Docling 重複表頭](https://github.com/docling-project/docling/pull/5672)和[分區漏標](https://github.com/docling-project/docling/issues/3164)、[pdfplumber 合併格](https://github.com/jsvine/pdfplumber/issues/420)。PDF 未提供 Word 的重複表頭旗標，須核對格網中的正向證據。空白不代表延續。沿用 `tests/test_table_relations.py` 的 216 張變形表另驗純 Python 輸出及原格 ID，追加同值異區、衝突隔離、父層干擾、單位列、重複表頭與跨表反例。
 
+#### 表格上下文、證據關聯與多層分區
+
+本機開發評估沿用 [PR #32](https://github.com/lleeoo0611-stack/AU_REE/pull/32) 的文件、標準答案與原格／原文補證計分。以文件雜湊核對來源，先抽取後評分。18 份文件只解析一次，四組共用相同的選頁、原文和記憶體格網。B 與 C 各自從 A 測量，C 只套用分區改動。13 案共 841 頁，24 頁入選，13 張指定表皆找到。下表列指定表成績，全文精確率另計指定表外的輸出。
+
+|版本|正確|錯配／漏配／多報|精確率|召回率|F1|完整表|全文精確率|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|A 原始基準 `4a22b2a`|42/67|1／24／0|97.7%|62.7%|76.4%|8/13|56.0%|
+|B 上下文與單位 `6dd6886`|43/67|1／23／0|97.7%|64.2%|77.5%|8/13|56.6%|
+|C 分區與分類範圍|44/67|0／23／0|100%|65.7%|79.3%|9/13|57.9%|
+|D 整合 `955896e`|45/67|0／22／0|100%|67.2%|80.4%|9/13|58.4%|
+
+- B 加回 1 筆。以表內首末列唯一對應到的緊鄰註腳核對氧化物定義，保留原始欄名、尺度與定義證據。曾因混用截止條件和品位定義錯拒 6 筆，已區分兩者並重播。表內缺倍率時不由數值推測。
+- C 加回 2 筆。命名分區需有跨度、相異子分類與自身總計列。多個分區欄保留原始層級，重複表頭、情境切換與總計阻斷分類延續。有具名小計的共用分類或原文可定位的共用分區僅進入 `PythonExtraction.contextual`，保留原格與結束證據。原錯配 1 筆因此改列漏配，沒有算成新增正確。
+- D 保留 A 的 42 筆原有正例，45 筆指定表輸出的兩項單位皆相符。仍缺尺度 12 筆、缺分類或分區的原格跨度 8 筆、表頭與分類殘片混合 2 筆。8 筆上下文候選另行對照相符，沒有覆蓋該列的原格，均不計分。全文另有 32 筆表外輸出，精確率為 45/77。未達 80% 召回率與 10/13 完整表目標。
+- 五份年報四組皆為原格 18/24、含補證 22/24、完整 4/5，指定表多報 0。未找到額外未曝光且已授權的合格文件。這是重播結果，無法推論對未見專案的準確度。全程模型呼叫 0，未進行資源量計算或寫入資料庫。
+- 公開實作參考 [Docling 表註連結](https://github.com/docling-project/docling/pull/6212)及[分區漏標](https://github.com/docling-project/docling/issues/3164)、[Table Transformer 父子跨度](https://github.com/microsoft/table-transformer/blob/main/src/postprocess.py#L666)、[pandas 同父層表頭](https://github.com/pandas-dev/pandas/blob/main/pandas/io/excel/_util.py#L238)與[非連續表頭回歸](https://github.com/pandas-dev/pandas/pull/72216)、[pdfplumber 合併格](https://github.com/jsvine/pdfplumber/issues/420)。PDF 缺少 JATS 的明示表註關係，空白也無法證明從屬。沿用 `tests/test_table_relations.py` 的 216 張變形表，另驗註腳衝突、同頁異表、單位來源、重複分區、合併分類及錯誤跨度。
+
 準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
 
 ```bash
