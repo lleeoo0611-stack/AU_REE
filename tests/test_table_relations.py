@@ -500,3 +500,94 @@ def test_python_extract_reuses_semantic_headers_and_does_not_guess():
     assert len(extract_python(ambiguous).pairs) == 2
     assert not extract_python(ambiguous).details
     assert extract_python(replace(table, parts=table.parts * 2)).error == "EXPECTED_ONE_GRID"
+
+
+def test_local_pairs_keep_period_and_equal_values_separate():
+    from extraction.table_relations import extract_python
+    from test_cell_pointers import cell, grid
+
+    source = grid(
+        [
+            cell(0, 0, "Class", header=True, height=2),
+            cell(0, 1, "Prior", header=True, width=2),
+            cell(0, 3, "Current", header=True, width=2),
+            *[
+                cell(1, i, label, header=True)
+                for i, label in enumerate(("Ore Mt", "TREO ppm", "TREO %", "Ore kt"), 1)
+            ],
+            *[cell(2, i, value) for i, value in enumerate(("Inferred", "8", "2", "2", "8"))],
+        ]
+    )
+    result = extract_python(source)
+    assert not result.error
+    assert [(d.classification.id, d.tonnage.id, d.treo.id) for d in result.details] == [
+        ("id-2-0", "id-2-1", "id-2-2"),
+        ("id-2-0", "id-2-4", "id-2-3"),
+    ]
+    assert [a.scope.parents for a, b in result.matches if a.scope == b.scope] == [
+        ("id-0-1",),
+        ("id-0-3",),
+    ]
+    assert len(result.pairs) == 2
+
+
+@pytest.mark.parametrize("duplicate", ["TREO ppm", "TREO %"])
+def test_ambiguous_intersection_does_not_suppress_adjacent_panel(duplicate):
+    from extraction.table_relations import extract_python
+    from test_cell_pointers import cell, grid
+
+    source = grid(
+        [
+            cell(0, 0, "Class", header=True, height=2),
+            cell(0, 1, "Oxide", header=True, width=2),
+            cell(0, 3, "Fresh", header=True, width=3),
+            *[
+                cell(1, i, label, header=True)
+                for i, label in enumerate(
+                    ("Ore Mt", "TREO ppm", "Ore Mt", "TREO ppm", duplicate), 1
+                )
+            ],
+            *[cell(2, i, value) for i, value in enumerate(("Measured", "8", "2", "8", "2", "3"))],
+        ]
+    )
+    (good,) = extract_python(source).details
+    assert (good.tonnage.id, good.treo.id) == ("id-2-1", "id-2-2")
+    missing = replace(
+        source,
+        parts=(
+            replace(
+                source.parts[0],
+                cells=tuple(c for c in source.parts[0].cells if c.id not in {"id-2-2", "id-2-3"}),
+            ),
+        ),
+    )
+    assert not extract_python(missing).details
+
+
+def test_repeated_headers_are_local_to_their_own_units():
+    from extraction.table_relations import extract_python
+    from test_cell_pointers import cell, grid
+
+    table = grid(
+        [
+            cell(i, j, text, header=i % 2 == 0)
+            for i, row in enumerate(
+                (
+                    ("Category", "Ore Mt", "TREO ppm"),
+                    ("Indicated", "6", "4"),
+                    ("Category", "TREO %", "Ore kt"),
+                    ("Indicated", "4", "6"),
+                )
+            )
+            for j, text in enumerate(row)
+        ]
+    )
+    result = extract_python(table)
+    assert [(d.tonnage.id, d.treo.id) for d in result.details] == [
+        ("id-1-1", "id-1-2"),
+        ("id-3-2", "id-3-1"),
+    ]
+    assert [
+        (result.view.headers[a.header].unit, result.view.headers[b.header].unit)
+        for a, b in result.matches
+    ] == [("Mt", "ppm"), ("kt", "%")]

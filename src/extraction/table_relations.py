@@ -1,7 +1,7 @@
 """Experimental unpivot of a single logical grid. No inferred values or publication."""
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import groupby
 from typing import Any, Literal
@@ -163,6 +163,24 @@ def describe(table: TableInput, *, native_text: str = "") -> View:
     return View({ref: h for h, ref in types.items()}, tuple(links))
 
 
+def _validate_pair(view: View, ore: str, grade: str) -> None:
+    mass, concentration = view.headers[ore], view.headers[grade]
+    if (
+        mass.axis != concentration.axis
+        or mass.unit not in {"t", "kt", "Mt"}
+        or concentration.unit not in {"ppm", "%", "wt%", "g/t"}
+    ):
+        raise ValueError("INCOMPATIBLE_HEADINGS")
+    for heading, role in ((mass, "tonnage_mt"), (concentration, "treo_ppm")):
+        # A known incompatible analyte cannot be overridden by a mapping.
+        for i in range(len(heading.labels)):
+            known = grid_field(" | ".join(heading.labels[i:]), "")
+            if known is not None:
+                if known != role:
+                    raise ValueError("CONFLICTING_HEADING")
+                break
+
+
 def _pairs(view: View, raw: str) -> list[tuple[str, str]]:
     data = json.loads(raw, object_pairs_hook=unique_keys)
     if not isinstance(data, dict) or set(data) != {"pairs"} or not isinstance(data["pairs"], list):
@@ -174,46 +192,43 @@ def _pairs(view: View, raw: str) -> list[tuple[str, str]]:
         ore, grade = record["ore"], record["treo"]
         if not all(isinstance(k, str) and k in view.headers for k in (ore, grade)):
             raise ValueError("UNKNOWN_HEADING")
-        mass, concentration = view.headers[ore], view.headers[grade]
-        if (
-            mass.axis != concentration.axis
-            or mass.unit not in {"t", "kt", "Mt"}
-            or concentration.unit not in {"ppm", "%", "wt%", "g/t"}
-        ):
-            raise ValueError("INCOMPATIBLE_HEADINGS")
-        for heading, role in ((mass, "tonnage_mt"), (concentration, "treo_ppm")):
-            # A known incompatible analyte cannot be overridden by a mapping.
-            for i in range(len(heading.labels)):
-                known = grid_field(" | ".join(heading.labels[i:]), "")
-                if known is not None:
-                    if known != role:
-                        raise ValueError("CONFLICTING_HEADING")
-                    break
+        _validate_pair(view, ore, grade)
         if (ore, grade) in pairs:
             raise ValueError("DUPLICATE_PAIR")
         pairs.append((ore, grade))
     return pairs
 
 
+def _intersections(view: View) -> dict[tuple[Intersection, str], dict[str, list[Link]]]:
+    index: dict[tuple[Intersection, str], dict[str, list[Link]]] = {}
+    for link in view.links:
+        key = link.scope, view.headers[link.header].axis
+        index.setdefault(key, {}).setdefault(link.header, []).append(link)
+    return index
+
+
+def _detail(mass: Link, grade: Link) -> Detail:
+    scope = mass.scope
+    return Detail(scope.classification, scope.domain, mass.value, grade.value, scope.native)
+
+
 def expand(view: View, raw: str) -> tuple[Detail, ...]:
     """Join two measures only within the same original class, section and intersection."""
     pairs = _pairs(view, raw)
-    index: dict[Intersection, dict[str, list[GridCell]]] = {}
-    for link in view.links:
-        index.setdefault(link.scope, {}).setdefault(link.header, []).append(link.value)
     used: set[str] = set()
     details = []
-    for scope, fields in index.items():
+    for fields in _intersections(view).values():
         for ore, grade in pairs:
             if ore not in fields or grade not in fields:
                 continue
             if len(fields[ore]) != 1 or len(fields[grade]) != 1:
                 raise ValueError("AMBIGUOUS_INTERSECTION")
             mass, treo = fields[ore][0], fields[grade][0]
-            if used.intersection((mass.id, treo.id)):
+            ids = (mass.value.id, treo.value.id)
+            if used.intersection(ids):
                 raise ValueError("CONFLICTING_POINTERS")
-            used.update((mass.id, treo.id))
-            details.append(Detail(scope.classification, scope.domain, mass, treo, scope.native))
+            used.update(ids)
+            details.append(_detail(mass, treo))
     return tuple(details)
 
 
@@ -262,6 +277,8 @@ class PythonExtraction:
     details: tuple[Detail, ...]
     native_lines: dict[str, str]
     error: str | None
+    # One evidence pair per emitted detail. `pairs` also lists ambiguous local candidates.
+    matches: tuple[tuple[Link, Link], ...] = ()
 
 
 def _research_role(heading: Heading) -> str | None:
@@ -284,20 +301,28 @@ def extract_python(table: TableInput, *, native_text: str = "") -> PythonExtract
     except ValueError as exc:
         return PythonExtraction(table, View({}, ()), {}, (), (), {}, str(exc))
     roles = {key: _research_role(h) for key, h in view.headers.items()}
-    pairs = tuple(
-        (mass, grade)
-        for mass, left in roles.items()
-        if left == "tonnage"
-        for grade, right in roles.items()
-        if right == "treo" and view.headers[mass].axis == view.headers[grade].axis
-    )
-    if len(pairs) != 1:
-        return PythonExtraction(table, view, roles, pairs, (), {}, "NO_UNIQUE_PAIR")
-    ((mass, grade),) = pairs
-    try:
-        details = expand(view, json.dumps({"pairs": [{"ore": mass, "treo": grade}]}))
-    except ValueError as exc:
-        return PythonExtraction(table, view, roles, pairs, (), {}, str(exc))
+    candidates: dict[tuple[str, str], None] = {}
+    resolved = []
+    for fields in _intersections(view).values():
+        masses = [key for key in fields if roles[key] == "tonnage"]
+        grades = [key for key in fields if roles[key] == "treo"]
+        for mass in masses:
+            for grade in grades:
+                candidates[mass, grade] = None
+        if len(masses) != 1 or len(grades) != 1:
+            continue
+        mass, grade = masses[0], grades[0]
+        if len(fields[mass]) != 1 or len(fields[grade]) != 1:
+            continue
+        try:
+            _validate_pair(view, mass, grade)
+        except ValueError:
+            continue
+        resolved.append((fields[mass][0], fields[grade][0]))
+    # A second interpretation of either source cell invalidates both, not unrelated rows.
+    counts = Counter(link.value.id for pair in resolved for link in pair)
+    matches = tuple(pair for pair in resolved if all(counts[x.value.id] == 1 for x in pair))
+    details = tuple(_detail(*pair) for pair in matches)
     hashes = {d.native.line_hash for d in details if d.native}
     lines = {
         key: line
@@ -305,5 +330,12 @@ def extract_python(table: TableInput, *, native_text: str = "") -> PythonExtract
         if hashes and (key := fingerprint(line)) in hashes
     }
     return PythonExtraction(
-        table, view, roles, pairs, details, lines, None if details else "NO_DETAILS"
+        table,
+        view,
+        roles,
+        tuple(candidates),
+        details,
+        lines,
+        None if details else "NO_UNIQUE_PAIR",
+        matches,
     )
