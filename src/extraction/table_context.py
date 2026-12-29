@@ -562,3 +562,42 @@ def introduction(block: Passage) -> bool:
             re.I,
         )
     )
+
+
+def linked_passages(context: tuple[Passage, ...]) -> tuple[Passage, ...]:
+    """Captions and notes belong to the grid. Prose needs a unique table reference."""
+    reference = re.compile(r"\btable\s+([a-z]?\d+[a-z]?)\b", re.I)
+    captions = [p for p in context if p.kind == "CAPTION"]
+    refs = reference.findall(captions[0].text.casefold()) if len(captions) == 1 else []
+    return tuple(
+        p
+        for p in context
+        if p.kind in {"CAPTION", "FOOTNOTE"}
+        or (
+            p.kind in {"TEXT", "SECTION"}
+            and len(refs) == 1
+            and reference.findall(p.text.casefold()) == refs
+        )
+    )
+
+
+def field_notes(path: tuple[str, ...], passages: tuple[Passage, ...]) -> tuple[Passage, ...]:
+    """Numbered notes bind to matching header marks, never by reading order."""
+    from unicodedata import normalize
+
+    markers = set()
+    for label in path:
+        if mark := re.search(r"([*†‡]+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\[\d+\])(?=\s|$)", label):
+            markers.add(normalize("NFKC", mark[1]).strip("[]"))
+    result = []
+    for p in passages:
+        marker = re.match(r"\s*([*†‡]+|\[?\d+\]?)[.)]?\s*", p.text)
+        if (
+            p.kind == "FOOTNOTE"
+            and marker
+            and marker[1].strip("[]") not in markers
+            and (markers or marker[1][0].isdigit() or marker[1].startswith("["))
+        ):
+            continue
+        result.append(p)
+    return tuple(result)
