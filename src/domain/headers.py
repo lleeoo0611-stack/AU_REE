@@ -191,6 +191,16 @@ def declared_units(text: str, field: str) -> set[str]:
             re.I,
         ):
             continue
+        if field == "mass":
+            # An explicit scale in a resource title is a label. A prose amount
+            # (e.g. "resources of 25 million tonnes") is not a unit declaration.
+            title = re.fullmatch(
+                r"(?:.*\bresources?\s*)?[(\s]*((?:thousand|million) (?:metric )?tonnes?)\s*\)?",
+                clause.strip(),
+                re.I,
+            )
+            if title:
+                result.update(source_units(measurement_label(title[1])))
         name = (
             r"(?:ore\s+)?(?:tonnes?|tonnages?|mass)"
             if field == "mass"

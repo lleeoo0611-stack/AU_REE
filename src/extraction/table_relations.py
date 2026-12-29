@@ -23,7 +23,7 @@ from .cell_pointers import Detail
 from .compact import unique_keys
 from .logical_evidence import fingerprint
 from .native_alignment import NativeMatch, align, numbered_grade, trailing_note
-from .table_context import cutoff_column, field_notes, linked_passages, row_class
+from .table_context import cutoff_column, field_notes, grade_passage, linked_passages, row_class
 from .table_evidence import GridCell, Passage, TableInput
 from .table_grid import CLASS_HEADER, NUMBER, SECTION_TITLE
 
@@ -156,13 +156,12 @@ def _heading(
                 return None
             witnesses.append(definition)
             labels[index] = "T" + leaf
-        elif field == "TREO":
-            notes = tuple(
-                p for p in local if p.kind == "FOOTNOTE" and re.search(r"\bTREO\b", p.text, re.I)
-            )
-            basis = resolve_basis(header, tuple(p.text for p in notes))
-            if not basis.usable:
+        if field in {"TREO", "REO"}:
+            notes = tuple(p for p in local if grade_passage(p))
+            check = resolve_basis(" | ".join(labels), tuple(p.text for p in notes))
+            if not check.usable:
                 return None
+            basis = basis or check
             witnesses.extend(notes)
     if len(units) != 1:
         return None

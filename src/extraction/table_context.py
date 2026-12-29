@@ -601,3 +601,17 @@ def field_notes(path: tuple[str, ...], passages: tuple[Passage, ...]) -> tuple[P
             continue
         result.append(p)
     return tuple(result)
+
+
+def grade_passage(p: Passage) -> bool:
+    """A declared threshold may use a different basket than the reported grade."""
+    text = p.text
+    mentions = re.findall(r"\bTREO\b", text, re.I)
+    if p.kind == "FOOTNOTE" or len(mentions) != 1:
+        return bool(mentions)
+    threshold = rf"{NUMBER}\s*(?:ppm|%|wt%|g/t)\s*(?:total rare earth oxides?\s*\()?TREO\b(?:\s*[-−]\s*Ce(?:O2)?)?\)?"
+    return not re.search(
+        rf"(?:{threshold}\s+cut[ -]?off\b|\bcut[ -]?off(?: grade)? (?:of )?{threshold}(?=\s*[.,;)]|\s*$))",
+        text,
+        re.I,
+    )

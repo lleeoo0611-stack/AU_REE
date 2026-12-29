@@ -947,3 +947,35 @@ def test_mass_multiplier_below_dated_caption_still_needs_explicit_scale():
     out = extract_python(table)
     assert out.view.headers[out.matches[0][0].header].unit == "Mt"
     assert not extract_python(replace_cell(table, "id-1-1", "Ore Tonnes")).details
+
+
+def test_explicit_scale_in_title_and_local_grade_basis_veto():
+    source = panel(("Category", "Tonnes", "TREO ppm"), ("Measured", "8", "19"))
+    title = ("CAPTION", "Mineral resources (million tonnes, TREO ppm)")
+    good = extract_python(with_passages(source, title))
+    assert len(good.matches) == 1 and good.matches[0][0].passages[0].id == "p0"
+    for text in ("Leachable TREO", "TREO excludes Ce", "TREO recovery"):
+        assert not extract_python(with_passages(source, title, ("FOOTNOTE", text))).details
+    assert not extract_python(
+        with_passages(source, ("CAPTION", "Resources of 12 million tonnes"))
+    ).details
+
+
+def test_alias_cannot_override_a_conflicting_target_definition():
+    table = panel(("Category", "Ore Mt", "REO (%)"), ("Inferred", "7", "2"))
+    alias_note = ("FOOTNOTE", "REO means TREO")
+    assert extract_python(with_passages(table, alias_note)).details
+    for other in (("FOOTNOTE", "TREO excludes Ce"), ("CAPTION", "Leachable TREO")):
+        assert not extract_python(with_passages(table, alias_note, other)).details
+
+
+def test_a_different_cutoff_basket_does_not_define_the_grade():
+    table = panel(("Category", "Ore Mt", "TREO ppm"), ("Inferred", "7", "2"))
+    cutoff = ("CAPTION", "Resources above a 90 ppm TREO-CeO2 cut-off grade")
+    assert len(extract_python(with_passages(table, cutoff)).details) == 1
+    assert not extract_python(
+        with_passages(table, cutoff, ("FOOTNOTE", "TREO excludes Ce"))
+    ).details
+    assert not extract_python(
+        with_passages(table, ("CAPTION", "TREO excludes Ce at a 5% cut-off"))
+    ).details
