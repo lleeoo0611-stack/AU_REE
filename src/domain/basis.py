@@ -1,7 +1,7 @@
 """Interpret the issuer's grade definition without changing the printed basket."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 from unicodedata import normalize
 
@@ -127,6 +127,31 @@ def _explicit_equivalence(note: str) -> bool:
             note,
         )
     )
+
+
+def explicit_reo_basis(definition: str) -> GradeBasis | None:
+    """An issuer may define REO as the total basket. Preserve the actual wording."""
+    text = re.sub(r"^(?:\d+[.)]?|[*†‡]+)\s*", "", _fold(definition))
+    # Only an explicit cross-reference may follow a complete definition.
+    if re.search(_MINUS, text) or _assay(text)[1] != "TOTAL":
+        return None
+    text = re.split(r"(?<=\.) +see\b", text)[0]
+    full = re.fullmatch(
+        r"reo(?:\s*\((?:%|ppm|wt%|g/t)\))?\s+(?:includes?|comprises?)\s+"
+        r"all (?:the )?lanthanide(?:s| elements| oxides) (?:plus|and) yttrium oxide\.?",
+        text,
+    )
+    if not full and not re.fullmatch(
+        r"reo\s*(?:=|means|is|denotes|is defined as)\s*(?:treo|total rare earth oxides?(?: \(treo\))?)\.?",
+        text,
+    ):
+        return None
+    basis = resolve_basis("TREO", (definition,))
+    if not basis.usable:
+        return None
+    if full:
+        basis = replace(basis, cerium="INCLUDED", yttrium="INCLUDED")
+    return replace(basis, definition=definition)
 
 
 def assay_note(text: str) -> bool:

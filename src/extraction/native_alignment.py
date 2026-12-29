@@ -251,3 +251,35 @@ def numbered_grade(cells: list[GridCell], text: str) -> dict[str, tuple[str, ...
         if len(hits) == 1:
             result[cell.id] = hits[0]
     return result
+
+
+def trailing_note(cells: list[GridCell], text: str) -> str | None:
+    """Only a marked note immediately after a unique first/last row sequence."""
+    rows = [
+        [c.text.strip() for c in group if c.text.strip()]
+        for _, group in groupby(cells, key=lambda c: c.row)
+    ]
+    body = [
+        row
+        for row in rows
+        if any(_CATEGORY.fullmatch(t) or _TOTAL.fullmatch(t) for t in row)
+        and sum(bool(re.fullmatch(NUMBER, t)) for t in row) >= 2
+    ]
+    if not body:
+        return None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    tokens = [line.split() for line in lines]
+    # A wrapped label at the start of the row need not be present on the same line.
+    first = body[0]
+    last = body[-1]
+    if tokens.count(first) != 1 or tokens.count(last) != 1:
+        return None
+    start, finish = tokens.index(first), tokens.index(last)
+    if (
+        finish < start
+        or finish + 1 >= len(lines)
+        or any(re.match(r"table\s+\w", line, re.I) for line in lines[start : finish + 1])
+    ):
+        return None
+    note = lines[finish + 1]
+    return note if re.match(r"(?:[*†‡]|\d+[.)]\s|notes?:)", note, re.I) else None

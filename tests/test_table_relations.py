@@ -819,3 +819,314 @@ def test_sibling_sections_do_not_leak_across_a_shared_class_row():
         ("id-1-1", "id-2-1", "id-2-2"),
         ("id-1-3", "id-2-3", "id-2-4"),
     ]
+
+
+def with_passages(table, *context):
+    from extraction.table_evidence import Passage
+
+    (part,) = table.parts
+    notes = tuple(Passage(f"p{i}", kind, text) for i, (kind, text) in enumerate(context))
+    return replace(table, parts=(replace(part, context=notes),))
+
+
+@pytest.mark.parametrize(
+    "name,unit", [("Metric tonnes", "t"), ("Thousand tonnes", "kt"), ("Million tonnes", "Mt")]
+)
+def test_explicit_mass_scales_preserve_the_label(name, unit):
+    result = extract_python(panel(("Class", name, "TREO wt%"), ("Measured", "10", "1")))
+    ((mass, grade),) = result.matches
+    assert result.view.headers[mass.header].unit == unit
+    assert result.view.headers[grade.header].unit == "wt%"
+    assert mass.evidence[0].text == name
+
+
+def test_field_units_require_local_attribution_and_agreement():
+    source = panel(("Class", "Tonnes¹", "TREO"), ("Measured", "10", "1"))
+    table = with_passages(
+        source,
+        ("CAPTION", "Mineral Resources – TREO grade in ppm"),
+        ("FOOTNOTE", "1. Tonnages reported in thousand tonnes"),
+        ("FOOTNOTE", "2. Waste tonnage in Mt"),
+    )
+    result = extract_python(table)
+    ((mass, grade),) = result.matches
+    assert [result.view.headers[x.header].unit for x in (mass, grade)] == ["kt", "ppm"]
+    assert [p.id for p in mass.passages] == ["p1"]
+    assert [p.id for p in grade.passages] == ["p0"]
+    assert not extract_python(replace_cell(table, "id-0-1", "Tonnes (Mt)¹")).details
+    assert not extract_python(replace_cell(table, "id-0-2", "TREO %")).details
+    assert not extract_python(replace_cell(table, "id-0-1", "Tonnes³")).details
+    assert not extract_python(
+        with_passages(source, ("TEXT", "Tonnes in Mt, TREO grade in ppm"))
+    ).details
+
+
+def test_only_explicitly_linked_narrative_supplies_a_scale():
+    source = panel(("Class", "Tonnage", "TREO ppm"), ("Inferred", "8", "100"))
+    caption = ("CAPTION", "Table 5: Resource estimate")
+    for ref, expected in (("Table 5", 1), ("Table 51", 0), ("Other table", 0)):
+        table = with_passages(source, caption, ("TEXT", f"{ref}: tonnage in million tonnes"))
+        assert len(extract_python(table).details) == expected
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "REO is rare earth oxides",
+        "REO means total rare earth oxides excluding Ce.",
+        "REO = MREO + NdPr",
+        "REO recovery includes all lanthanides plus yttrium oxide",
+        "REO includes lanthanides",
+        "REO means TREO. Cerium is excluded.",
+        "Contained REO = TREO",
+    ],
+)
+def test_incomplete_or_incompatible_oxide_definitions_are_not_equivalent(note):
+    source = panel(("Class", "Tonnes kt", "REO %"), ("Inferred", "8", "1"))
+    assert not extract_python(with_passages(source, ("FOOTNOTE", note))).details
+
+
+def test_oxide_equivalence_preserves_definition_and_rejects_multiple_tables():
+    table = panel(("Category", "Ore Mt", "REO (%)"), ("Measured", "7", "2"), ("Total", "7", "2"))
+    definition = "*REO (%) includes all lanthanide elements plus yttrium oxide."
+    note = with_passages(table, ("FOOTNOTE", definition))
+    ((_, g),) = extract_python(note).matches
+    assert g.basis.definition == definition and g.basis.usable
+    assert g.basis.cerium == g.basis.yttrium == "INCLUDED"
+    assert g.evidence[0].text == "REO (%)" and g.passages[0].id == "p0"
+    assert not extract_python(
+        with_passages(table, ("FOOTNOTE", definition), ("FOOTNOTE", "REO excludes cerium"))
+    ).details
+    text = f"Category Ore Mt REO (%)\nMeasured 7 2\nTotal 7 2\n{definition}"
+    assert len(extract_python(table, native_text=text).details) == 1
+    assert not extract_python(table, native_text=text.replace("Measured 7", "Measured 5")).details
+    assert not extract_python(table, native_text=text.replace("*REO", "Table 8\n*REO")).details
+    assert not extract_python(table, native_text=text + "\n" + text).details
+
+
+def test_merged_threshold_and_class_needs_a_single_caption_and_clean_class():
+    from test_cell_pointers import cell, grid
+
+    g = grid(
+        [
+            cell(0, 0, "Cut-off grade Category"),
+            cell(0, 1, "Ore Mt", header=True),
+            cell(0, 2, "TREO ppm", header=True),
+            cell(1, 0, "Indicated"),
+            cell(1, 1, "2"),
+            cell(1, 2, "10"),
+            cell(2, 0, "TREO Inferred"),
+            cell(2, 1, "1"),
+            cell(2, 2, "9"),
+        ]
+    )
+    assert not extract_python(g).details
+    table = with_passages(g, ("CAPTION", "Resources at a 70 ppm TREO cut-off grade"))
+    ((mass, grade),) = extract_python(table).matches
+    assert mass.scope.classification.id == "id-1-0"
+    assert grade.passages[0].id == "p0"
+    assert not extract_python(
+        with_passages(g, ("CAPTION", "Resources with variable cut-offs"))
+    ).details
+
+
+def test_mass_multiplier_below_dated_caption_still_needs_explicit_scale():
+    from test_cell_pointers import cell, grid
+
+    table = grid(
+        [
+            cell(0, 0, "Resources as of April 2024", width=3, header=True),
+            cell(1, 0, "Class", header=True),
+            cell(1, 1, "Ore Tonnes (Millions)", header=True),
+            cell(1, 2, "TREO ppm", header=True),
+            cell(2, 0, "Measured"),
+            cell(2, 1, "8"),
+            cell(2, 2, "12"),
+        ]
+    )
+    out = extract_python(table)
+    assert out.view.headers[out.matches[0][0].header].unit == "Mt"
+    assert not extract_python(replace_cell(table, "id-1-1", "Ore Tonnes")).details
+
+
+def test_independent_named_levels_preserve_all_source_ids():
+    table = panel(
+        ("Permit", "Class", "Material type", "Ore Mt", "TREO ppm"),
+        ("East", "Measured", "Clay", "12", "400"),
+        ("West", "Measured", "Clay", "12", "400"),
+    )
+    result = extract_python(table)
+    assert [[c.id for c in m.scope.domain_path] for m, _ in result.matches] == [
+        ["id-1-0", "id-1-2"],
+        ["id-2-0", "id-2-2"],
+    ]
+    assert [m.scope.domain.text for m, _ in result.matches] == ["Clay", "Clay"]
+    assert not extract_python(replace_cell(table, "id-0-2", "Permit")).details
+    assert not extract_python(replace_cell(table, "id-0-2", "Unlabelled")).details
+
+
+def test_named_domain_ending_in_total_requires_span_and_child_classes():
+    from test_cell_pointers import cell, grid
+
+    cells = [
+        cell(0, i, v, header=True)
+        for i, v in enumerate(("Deposit", "Category", "Ore kt", "TREO %"))
+    ]
+    cells.append(cell(1, 0, "East Total", height=3))
+    for i, cls in enumerate(("Measured", "Inferred", "Total"), 1):
+        cells.extend((cell(i, 1, cls), cell(i, 2, "5"), cell(i, 3, "1")))
+    result = extract_python(grid(cells))
+    assert [(d.domain.id, d.classification.id) for d in result.details] == [
+        ("id-1-0", "id-1-1"),
+        ("id-1-0", "id-2-1"),
+    ]
+    for name in ("Grand Total", "Total", "Sub Total", "Measured Total"):
+        assert not extract_python(replace_cell(grid(cells), "id-1-0", name)).details
+    assert not extract_python(replace_cell(grid(cells), "id-3-1", "")).details
+
+
+def test_centered_class_is_contextual_only_and_needs_agreeing_closure():
+    table = panel(
+        ("Category", "Licence", "Tonnes Mt", "TREO ppm"),
+        ("", "East", "6", "420"),
+        ("Measured", "Central", "6", "420"),
+        ("", "West", "9", "460"),
+        ("Measured Sub-Total", "", "21", "430"),
+        ("", "South", "6", "420"),
+        ("Measured", "North", "9", "460"),
+        ("Measured Sub-Total", "", "15", "445"),
+        ("", "Other", "1", "100"),
+    )
+    result = extract_python(table)
+    assert len(result.details) == 2
+    assert [
+        (m.scope.classification.id, m.scope.closure.id, g.value.id) for m, g in result.contextual
+    ] == [
+        ("id-2-0", "id-4-0", "id-1-3"),
+        ("id-2-0", "id-4-0", "id-3-3"),
+        ("id-6-0", "id-7-0", "id-5-3"),
+    ]
+    assert len(expand(result.view, oracle(result.view))) == 2
+    for replacement in ("Inferred Sub-Total", "Total", "Sub-Total", ""):
+        assert len(extract_python(replace_cell(table, "id-4-0", replacement)).contextual) == 1
+
+
+def test_class_never_transfers_across_cutoffs_or_repeated_header():
+    table = panel(
+        ("Case", "Class", "Zone", "Mass Mt", "TREO ppm"),
+        ("East", "Measured", "Clay", "10", "450"),
+        ("West", "", "Clay", "12", "420"),
+        ("West", "Measured Sub-Total", "", "12", "420"),
+    )
+    assert not extract_python(table).contextual
+    from test_cell_pointers import cell, grid
+
+    def header(i):
+        return [
+            cell(i, j, s, header=True)
+            for j, s in enumerate(("Class", "Material", "Tonnes Mt", "TREO ppm"))
+        ]
+
+    g = grid(
+        [
+            *header(0),
+            cell(1, 0, "Measured", height=4),
+            cell(1, 1, "Clay"),
+            cell(1, 2, "6"),
+            cell(1, 3, "7"),
+            cell(2, 1, "Sand"),
+            cell(2, 2, "6"),
+            cell(2, 3, "7"),
+            *header(3),
+            cell(4, 1, "All"),
+            cell(4, 2, "1"),
+            cell(4, 3, "9"),
+            cell(5, 0, "Measured Sub-Total"),
+        ]
+    )
+    r = extract_python(g)
+    assert [d.classification.id for d in r.details] == ["id-1-0"] * 2 and not r.contextual
+
+
+def test_domain_without_span_requires_matching_native_group_and_closure():
+    table = panel(
+        ("Zone", "Category", "Ore Mt", "TREO ppm"),
+        ("Upper", "Measured", "8", "400"),
+        ("", "Inferred", "6", "330"),
+        ("", "Measured + Inferred", "14", "370"),
+        ("Lower", "Inferred", "1", "430"),
+    )
+    text = "Measured 8 400\nInferred 6 330\nUpper\nMeasured +\n14 370\nInferred"
+    out = extract_python(table, native_text=text)
+    assert [d.tonnage.id for d in out.details] == ["id-1-2", "id-4-2"]
+    ((mass, _),) = out.contextual
+    assert mass.scope.domain.id == "id-1-0" and mass.scope.closure.id == "id-3-1"
+    assert mass.scope.native_group == tuple(text.splitlines())
+    for wrong in (text.replace("Upper", "Lower"), text.replace("330", "1"), text + "\n" + text, ""):
+        assert not extract_python(table, native_text=wrong).contextual
+
+
+@pytest.mark.parametrize("boundary", ["total", "section", "cutoff"])
+def test_merged_class_cannot_continue_under_a_new_scope(boundary):
+    from test_cell_pointers import cell, grid
+
+    cells = [
+        cell(0, col, name, header=True)
+        for col, name in enumerate(("Class", "Deposit", "Ore kt", "TREO ppm"))
+    ]
+    cells.extend(
+        [
+            cell(1, 0, "Measured", height=3),
+            cell(1, 1, "East"),
+            cell(1, 2, "1"),
+            cell(1, 3, "2"),
+            cell(3, 1, "West"),
+            cell(3, 2, "3"),
+            cell(3, 3, "4"),
+        ]
+    )
+    if boundary == "total":
+        cells.append(cell(2, 1, "Total"))
+    elif boundary == "section":
+        cells.append(cell(2, 1, "Other case", section=True, width=3))
+    else:
+        cells.extend(
+            [
+                cell(0, 4, "Scenario", header=True),
+                cell(1, 4, "Upper", height=2),
+                cell(3, 4, "Lower"),
+            ]
+        )
+    assert [d.tonnage.id for d in extract_python(grid(cells)).details] == ["id-1-2"]
+
+
+def test_explicit_scale_in_title_and_local_grade_basis_veto():
+    source = panel(("Category", "Tonnes", "TREO ppm"), ("Measured", "8", "19"))
+    title = ("CAPTION", "Mineral resources (million tonnes, TREO ppm)")
+    good = extract_python(with_passages(source, title))
+    assert len(good.matches) == 1 and good.matches[0][0].passages[0].id == "p0"
+    for text in ("Leachable TREO", "TREO excludes Ce", "TREO recovery"):
+        assert not extract_python(with_passages(source, title, ("FOOTNOTE", text))).details
+    assert not extract_python(
+        with_passages(source, ("CAPTION", "Resources of 12 million tonnes"))
+    ).details
+
+
+def test_alias_cannot_override_a_conflicting_target_definition():
+    table = panel(("Category", "Ore Mt", "REO (%)"), ("Inferred", "7", "2"))
+    alias_note = ("FOOTNOTE", "REO means TREO")
+    assert extract_python(with_passages(table, alias_note)).details
+    for other in (("FOOTNOTE", "TREO excludes Ce"), ("CAPTION", "Leachable TREO")):
+        assert not extract_python(with_passages(table, alias_note, other)).details
+
+
+def test_a_different_cutoff_basket_does_not_define_the_grade():
+    table = panel(("Category", "Ore Mt", "TREO ppm"), ("Inferred", "7", "2"))
+    cutoff = ("CAPTION", "Resources above a 90 ppm TREO-CeO2 cut-off grade")
+    assert len(extract_python(with_passages(table, cutoff)).details) == 1
+    assert not extract_python(
+        with_passages(table, cutoff, ("FOOTNOTE", "TREO excludes Ce"))
+    ).details
+    assert not extract_python(
+        with_passages(table, ("CAPTION", "TREO excludes Ce at a 5% cut-off"))
+    ).details

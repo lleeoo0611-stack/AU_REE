@@ -172,6 +172,58 @@ GRADE_FIELDS = {
 }
 
 
+def measurement_label(text: str) -> str:
+    """Normalize explicit mass scales in the research view, never a bare quantity."""
+    text = re.sub(
+        r"\bthousands?\s+(?:of\s+)?(?:metric\s+)?tonnes?\b", "Tonnes kt", text, flags=re.I
+    )
+    text = re.sub(r"\bmillions?\s+(?:of\s+)?(?:metric\s+)?tonnes?\b", "Tonnes Mt", text, flags=re.I)
+    return re.sub(r"\bmetric\s+tonnes?\b", "Tonnes t", text, flags=re.I)
+
+
+def declared_units(text: str, field: str) -> set[str]:
+    """Read a field-specific unit declaration, not amounts in surrounding prose."""
+    result: set[str] = set()
+    for clause in re.split(r"[,;\n]|(?<=\.)\s+|\band\b", text, flags=re.I):
+        if re.search(
+            r"\b(?:contained|recovery|ratio|cut[ -]?off|waste|price|cost)\b|[$/](?!t\b)",
+            clause,
+            re.I,
+        ):
+            continue
+        if field == "mass":
+            # An explicit scale in a resource title is a label. A prose amount
+            # (e.g. "resources of 25 million tonnes") is not a unit declaration.
+            title = re.fullmatch(
+                r"(?:.*\bresources?\s*)?[(\s]*((?:thousand|million) (?:metric )?tonnes?)\s*\)?",
+                clause.strip(),
+                re.I,
+            )
+            if title:
+                result.update(source_units(measurement_label(title[1])))
+        name = (
+            r"(?:ore\s+)?(?:tonnes?|tonnages?|mass)"
+            if field == "mass"
+            else rf"{field}(?:\s+grades?)?"
+        )
+        declaration = re.search(
+            rf"\b{name}\s*(?:(?:are|is)\s+)?(?:(?:reported|expressed|given|shown)\s+)?(?:in\s+|[(:=]\s*|(?=\w|%))(.+)$",
+            clause,
+            re.I,
+        )
+        if not declaration:
+            continue
+        raw = declaration[1].strip(" .()")
+        if field == "mass" and re.fullmatch("tonnes?", raw, re.I):
+            result.add("t")
+        else:
+            label = measurement_label(raw)
+            if re.sub(r"[\s()]+", "", _UNIT.sub("", label)).casefold() not in {"", "tonnes"}:
+                continue
+            result.update(source_units(label))
+    return result
+
+
 def research_column(header: str) -> tuple[str, str] | None:
     """Match only whole analytes; enrichment, ratios and oxide sums are different bases."""
     name = _canonical(header)
