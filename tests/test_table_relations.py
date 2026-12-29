@@ -13,7 +13,7 @@ from evaluation.vertify_table_relations import score
 from extraction import local_model
 from extraction.cell_candidates import alias, candidates, normalize_cell
 from extraction.cell_pointers import map_table
-from extraction.table_relations import describe, expand, map_relations
+from extraction.table_relations import describe, expand, extract_python, map_relations
 from test_cell_pointers import Backend
 
 
@@ -37,6 +37,7 @@ def check(v, monkeypatch):
     view = describe(case.table)
     actual = expand(view, oracle(view))
     assert Counter(actual) == Counter(case.truth), v
+    assert Counter(extract_python(case.table).details) == Counter(case.truth), v
     assert case.table.source_id == before
     pool = candidates(case.table.parts[0].cells)
     assert all(
@@ -460,7 +461,6 @@ def test_mapping_entrypoint_passes_only_headings_to_the_model(monkeypatch):
 
 
 def test_python_extract_retains_source_repairs_and_units(monkeypatch):
-    from extraction.table_relations import extract_python
 
     monkeypatch.setattr(local_model, "complete", lambda *a, **kw: pytest.fail("unexpected model"))
     table = panel(
@@ -483,7 +483,6 @@ def test_python_extract_retains_source_repairs_and_units(monkeypatch):
 
 
 def test_python_extract_reuses_semantic_headers_and_does_not_guess():
-    from extraction.table_relations import extract_python
 
     table = panel(("JORC", "TREO", "Ore"), ("Category", "ppm", "Mt"), ("Inferred", "400", "8"))
     result = extract_python(table)
@@ -503,7 +502,6 @@ def test_python_extract_reuses_semantic_headers_and_does_not_guess():
 
 
 def test_local_pairs_keep_period_and_equal_values_separate():
-    from extraction.table_relations import extract_python
     from test_cell_pointers import cell, grid
 
     source = grid(
@@ -533,7 +531,6 @@ def test_local_pairs_keep_period_and_equal_values_separate():
 
 @pytest.mark.parametrize("duplicate", ["TREO ppm", "TREO %"])
 def test_ambiguous_intersection_does_not_suppress_adjacent_panel(duplicate):
-    from extraction.table_relations import extract_python
     from test_cell_pointers import cell, grid
 
     source = grid(
@@ -565,7 +562,6 @@ def test_ambiguous_intersection_does_not_suppress_adjacent_panel(duplicate):
 
 
 def test_repeated_headers_are_local_to_their_own_units():
-    from extraction.table_relations import extract_python
     from test_cell_pointers import cell, grid
 
     table = grid(
@@ -591,3 +587,235 @@ def test_repeated_headers_are_local_to_their_own_units():
         (result.view.headers[a.header].unit, result.view.headers[b.header].unit)
         for a, b in result.matches
     ] == [("Mt", "ppm"), ("kt", "%")]
+
+
+def test_measure_groups_inherit_units_but_not_scenario_price_or_cutoff():
+    from test_cell_pointers import cell, grid
+
+    source = grid(
+        [
+            cell(0, 0, "Resources at $30/t and 200 ppm cut-off", width=5, header=True),
+            cell(1, 0, "Class", height=2, header=True),
+            cell(1, 1, "Million tonnes", height=2, header=True),
+            cell(1, 2, "Grade (ppm)", width=2, header=True),
+            cell(1, 4, "Contained material", header=True),
+            cell(2, 2, "Dy", header=True),
+            cell(2, 3, "TREO", header=True),
+            cell(2, 4, "TREO t", header=True),
+            *[cell(3, i, v) for i, v in enumerate(("Measured", "2", "3", "100", "1"))],
+        ]
+    )
+    result = extract_python(source)
+    ((mass, grade),) = result.matches
+    assert (mass.value.id, grade.value.id) == ("id-3-1", "id-3-3")
+    assert [result.view.headers[x.header].unit for x in (mass, grade)] == ["Mt", "ppm"]
+    assert [c.id for c in grade.evidence] == ["id-0-0", "id-1-2", "id-2-3"]
+    assert mass.scope.parents == grade.scope.parents == ("id-0-0",)
+    assert any(v == "contained_treo" for v in result.roles.values())
+    for change in ("TREO %", "REO", "TREO - CeO2"):
+        assert not extract_python(replace_cell(source, "id-2-3", change)).details
+    assert not extract_python(replace_cell(source, "id-1-1", "Tonnes")).details
+
+
+def replace_cell(source, key, text):
+    (part,) = source.parts
+    return replace(
+        source,
+        parts=(
+            replace(
+                part, cells=tuple(replace(c, text=text) if c.id == key else c for c in part.cells)
+            ),
+        ),
+    )
+
+
+def test_independent_unit_rows_with_missing_class_marker_and_repeated_blocks():
+    from test_cell_pointers import cell, grid
+
+    cells = []
+    for i, m, g in ((0, "(kt)", "(%)"), (3, "t", "ppm")):
+        cells.extend(
+            [
+                cell(i, 0, "Category", header=True, height=2),
+                cell(i, 1, "Tonnage", header=True, height=2),
+                cell(i, 2, "TREO", header=True),
+                cell(i + 1, 1, m),
+                cell(i + 1, 2, g),
+                cell(i + 2, 0, "Indicated"),
+                cell(i + 2, 1, "3"),
+                cell(i + 2, 2, "2"),
+            ]
+        )
+    source = grid(cells)
+    result = extract_python(source)
+    assert [
+        (result.view.headers[a.header].unit, result.view.headers[b.header].unit)
+        for a, b in result.matches
+    ] == [("kt", "%"), ("t", "ppm")]
+    assert all(
+        not source.index()[x.evidence[-1].id].header for pair in result.matches for x in pair
+    )
+    for bad in ("5 ppm", "% ppm", "Unknown", ""):
+        (good,) = extract_python(replace_cell(source, "id-1-2", bad)).details
+        assert good.treo.id == "id-5-2"
+
+
+def test_cutoff_and_section_evidence_survives_repeated_classes():
+    from test_cell_pointers import cell, grid
+
+    source = grid(
+        [
+            *[
+                cell(0, i, v, header=True)
+                for i, v in enumerate(("Cut-off TREO ppm", "Class", "Ore kt", "TREO ppm"))
+            ],
+            cell(1, 0, "Resource estimate 2025", section=True, width=4),
+            cell(2, 1, "Oxide", section=True, width=3),
+            *[
+                cell(i, j, v)
+                for i, cut in ((3, "100"), (4, "200"))
+                for j, v in enumerate((cut, "Inferred", "12", "300"))
+            ],
+            cell(5, 0, "Resource estimate 2026", section=True, width=4),
+            *[cell(6, j, v) for j, v in enumerate(("100", "Inferred", "12", "300"))],
+        ]
+    )
+    result = extract_python(source)
+    assert [d.domain.text if d.domain else None for d in result.details] == ["Oxide", "Oxide", None]
+    assert [[c.id for c in m.scope.context] for m, _ in result.matches] == [
+        ["id-1-0", "id-2-1", "id-0-0", "id-3-0"],
+        ["id-1-0", "id-2-1", "id-0-0", "id-4-0"],
+        ["id-5-0", "id-0-0", "id-6-0"],
+    ]
+    assert not any(link.value.col == 0 for link in result.view.links)
+    assert len(extract_python(replace_cell(source, "id-4-0", "")).details) == 2
+
+
+def test_numbered_grade_requires_separate_native_note_and_unit_evidence():
+
+    source = panel(("Category", "Tonnes Mt", "TREO 7 ppm"), ("Inferred", "4", "123"))
+    native = "Category    Tonnes    TREO  7\n            Mt        ppm\nInferred 4 123"
+    out = extract_python(source, native_text=native)
+    assert out.details[0].treo.id == "id-1-2"
+    assert out.matches[0][1].evidence[-1].text == "TREO 7 ppm"
+    for bad in (
+        "",
+        native.replace("7", "3"),
+        native.replace("ppm", "%"),
+        native + chr(10) + native,
+    ):
+        assert not extract_python(source, native_text=bad).details
+
+
+@pytest.mark.parametrize("second_grade", ["Dy ppm", "TREO %"])
+def test_unmarked_repeated_category_replaces_all_previous_headings(second_grade):
+    from test_cell_pointers import cell, grid
+
+    table = grid(
+        [
+            cell(0, 0, "Resource category", header=True),
+            cell(0, 1, "Ore Mt", header=True),
+            cell(0, 2, "TREO ppm", header=True),
+            cell(1, 0, "Inferred"),
+            cell(1, 1, "1"),
+            cell(1, 2, "2"),
+            cell(2, 0, "Other measures", section=True, width=3),
+            cell(3, 0, "Resource category"),
+            cell(3, 1, second_grade),
+            cell(3, 2, "Tonnes kt"),
+            cell(4, 0, "Inferred"),
+            cell(4, 1, "1"),
+            cell(4, 2, "2"),
+        ]
+    )
+    out = extract_python(table)
+    assert [(d.tonnage.id, d.treo.id) for d in out.details] == (
+        [("id-1-1", "id-1-2"), ("id-4-2", "id-4-1")]
+        if second_grade == "TREO %"
+        else [("id-1-1", "id-1-2")]
+    )
+    if len(out.details) == 2:
+        assert out.details[1].domain.id == "id-2-0"
+        assert out.matches[1][1].evidence[-1].id == "id-3-1"
+
+
+def test_parallel_scenarios_never_share_a_class_or_missing_cutoff():
+    from test_cell_pointers import cell, grid
+
+    table = grid(
+        [
+            cell(0, 0, "FY 2024", header=True, width=4),
+            cell(0, 4, "FY 2025", header=True, width=4),
+            *[
+                cell(1, i, v, header=True)
+                for i, v in enumerate(("Cut-off ppm", "Class", "Ore kt", "TREO ppm") * 2)
+            ],
+            *[
+                cell(2, i, v)
+                for i, v in enumerate(("", "Inferred", "1", "2", "100", "Indicated", "1", "2"))
+            ],
+            *[
+                cell(3, i, v)
+                for i, v in enumerate(("200", "Total", "1", "2", "100", "Measured", "1", "2"))
+            ],
+        ]
+    )
+    result = extract_python(table)
+    assert [(d.classification.id, d.tonnage.id, d.treo.id) for d in result.details] == [
+        ("id-2-5", "id-2-6", "id-2-7"),
+        ("id-3-5", "id-3-6", "id-3-7"),
+    ]
+    assert [[c.id for c in m.scope.context] for m, _ in result.matches] == [
+        ["id-1-4", "id-2-4"],
+        ["id-1-4", "id-3-4"],
+    ]
+
+
+def test_numbered_header_cannot_be_borrowed_from_another_table():
+
+    table = panel(("Category", "Tonnes Mt", "TREO 7 ppm"), ("Indicated", "4", "123"))
+    other = "Category    Tonnes    TREO  7\n            Mt        ppm\nIndicated 5 223"
+    assert not extract_python(table, native_text=other).details
+
+
+def test_unmarked_cutoff_beside_marked_headers_keeps_only_explicit_spans():
+    from test_cell_pointers import cell, grid
+
+    source = grid(
+        [
+            cell(0, 0, "Cut-off (TREO ppm)"),
+            cell(0, 1, "Class", header=True),
+            cell(0, 2, "Tonnes Mt", header=True),
+            cell(0, 3, "TREO ppm", header=True),
+            cell(1, 0, "300", height=2),
+            *[
+                cell(i, j, v)
+                for i, label in enumerate(("Measured", "Indicated", "Inferred"), 1)
+                for j, v in enumerate((label, "3", "500"), 1)
+            ],
+        ]
+    )
+    result = extract_python(source)
+    assert [d.classification.id for d in result.details] == ["id-1-1", "id-2-1"]
+    assert all([c.id for c in m.scope.context] == ["id-0-0", "id-1-0"] for m, _ in result.matches)
+
+
+def test_sibling_sections_do_not_leak_across_a_shared_class_row():
+    from test_cell_pointers import cell, grid
+
+    table = grid(
+        [
+            *[
+                cell(0, i, v, header=True)
+                for i, v in enumerate(("Class", "Mt", "TREO ppm", "Mt", "TREO ppm"))
+            ],
+            cell(1, 1, "Clay", width=2, section=True),
+            cell(1, 3, "Rock", width=2, section=True),
+            *[cell(2, i, v) for i, v in enumerate(("Inferred", "7", "150", "7", "150"))],
+        ]
+    )
+    result = extract_python(table)
+    assert [(d.domain.id, d.tonnage.id, d.treo.id) for d in result.details] == [
+        ("id-1-1", "id-2-1", "id-2-2"),
+        ("id-1-3", "id-2-3", "id-2-4"),
+    ]

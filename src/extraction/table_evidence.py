@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 
-from domain.headers import research_column
+from domain.headers import research_column, source_units
 
 from .logical_evidence import fingerprint
 from .ocr_router import Word
@@ -81,6 +81,44 @@ def _unmarked_header(cells: tuple[GridCell, ...]) -> tuple[GridCell, ...]:
     return tuple(replace(c, header=True) if c.row == first else c for c in cells)
 
 
+def _local_headers(cells: tuple[GridCell, ...], units: str) -> set[str]:
+    """Additional header evidence for the relation reader only."""
+    rows: dict[int, list[GridCell]] = {}
+    for c in cells:
+        if c.text.strip():
+            rows.setdefault(c.row, []).append(c)
+    markers: set[str] = set()
+    promoted: set[str] = set()
+    for row in sorted(rows):
+        items = rows[row]
+        if any(c.row_section for c in items):
+            continue
+        if any(c.header for c in items):
+            markers.update(c.text.casefold() for c in items if CLASS_HEADER.search(c.text))
+            continue
+        # A repeated class label with fresh measurement names ends the old panel,
+        # even when the replacement panel contains no ore or TREO at all.
+        repeated = (
+            any(c.text.casefold() in markers for c in items)
+            and any(source_units(c.text) for c in items)
+            and not any(re.match(NUMBER, c.text.strip()) for c in items)
+        )
+        # A spanning label may end after an unmarked unit row.
+        unit_band = (
+            row + 1 in rows
+            and any(c.header or c.id in promoted for c in rows.get(row - 1, []))
+            and all(
+                c.end_row == row + 1
+                and c.end_col == c.col + 1
+                and re.fullmatch(units, c.text.strip())
+                for c in items
+            )
+        )
+        if repeated or unit_band:
+            promoted.update(c.id for c in items)
+    return promoted
+
+
 @dataclass(frozen=True)
 class Fragment:
     id: str
@@ -91,7 +129,7 @@ class Fragment:
     context: tuple[Passage, ...]
     cells: tuple[GridCell, ...]
 
-    def semantic_cells(self) -> tuple[GridCell, ...]:
+    def semantic_cells(self, *, relation_headers: bool = False) -> tuple[GridCell, ...]:
         """Recover a supported missing header, unit band or class heading.
 
         Retain all original IDs and parser flags in the immutable evidence index.
@@ -130,6 +168,8 @@ class Fragment:
             and any(c.row > boundary and not c.header for c in self.cells)
         ):
             promote.update(c.id for c in band)
+        if relation_headers:
+            promote.update(_local_headers(self.cells, units))
         return tuple(replace(c, header=True) if c.id in promote else c for c in self.cells)
 
 
