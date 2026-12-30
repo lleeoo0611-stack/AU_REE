@@ -3,6 +3,7 @@
 import csv
 import json
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
@@ -16,7 +17,7 @@ from ingestion.documents import poppler
 from ingestion.local_importer import Rights, read_pdf
 from ingestion.national_documents import gaps
 from ingestion.national_roster import RESERVE, NationalRoster
-from ingestion.registry import Registry
+from ingestion.registry import Receipt, Registry
 from resolution.row_projects import matches
 
 from .row_audit import audit_rows
@@ -26,9 +27,20 @@ def research_sources(
     registry: Registry | Path, roster: NationalRoster
 ) -> dict[str, tuple[Rights, set[UUID]]]:
     """A digest can have several traces and events. Read it once, after checking all links."""
+    result: dict[str, tuple[Rights, set[UUID]]] = {}
+    for receipt, ids in research_receipts(registry, roster):
+        result.setdefault(receipt.document.sha256, (receipt.publication.rights, set()))[1].update(
+            ids
+        )
+    return result
+
+
+def research_receipts(
+    registry: Registry | Path, roster: NationalRoster
+) -> Iterator[tuple[Receipt, list[UUID]]]:
+    """Use the same eligibility checks for document audits and event-level counts."""
     hashes, urls = roster.protected_sources
     allowed = roster.index.keys() - set(roster.reserved)
-    result: dict[str, tuple[Rights, set[UUID]]] = {}
     entries = (
         Registry.research_snapshot(registry)
         if isinstance(registry, Path)
@@ -47,8 +59,7 @@ def research_sources(
         ):
             raise ValueError("Ineligible research source")
         pub.rights.require_local()
-        result.setdefault(digest, (pub.rights, set()))[1].update(ids)
-    return result
+        yield receipt, ids
 
 
 def page_signals(

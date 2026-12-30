@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
@@ -19,6 +20,7 @@ from .layout_quality import focused_ocr, ocr_triggers, priority_pages, route
 from .ocr_router import Word
 from .pipeline import bind, save
 from .resource_tables import TableRow
+from .table_evidence import TableInput, document_input
 from .table_parser import Box, Page
 from .table_regions import Recovery, recover
 from .table_semantics import interpret
@@ -81,10 +83,12 @@ class LayoutCache:
     def failed_page(self, digest: str, n: int) -> None:
         self._stage(digest, n, "layout", digest, {"failure": "LAYOUT_FAILED"})
 
-    def page(self, digest: str, n: int) -> ConvertedPage:
+    def page(self, digest: str, n: int, *, profile: str | None = None) -> ConvertedPage:
         payload, key = self._stage(digest, n, "layout", digest)
         if payload == {"failure": "LAYOUT_FAILED"}:
             return ConvertedPage(None, key, None)
+        if profile is not None and payload.get("parser_profile") != profile:
+            raise ValueError("Unverified parser profile")
         export = payload["export"]
         (page,) = bind(export, digest, 1, first=n)
         extra = TypeAdapter(tuple[Box, ...]).validate_json(
@@ -370,3 +374,86 @@ def transient_page(parser: DoclingParser, data: bytes, n: int) -> ConvertedPage:
     (page,) = bind(export, digest, 1, first=n)
     (enriched,) = include_images(data, (page,))
     return ConvertedPage(enriched, digest, export.get("au_ree_grade"))
+
+
+def grid_profile() -> str | None:
+    """The frozen one-page CPU conversion. Unknown installations cannot certify archives."""
+    packages = ("docling", "docling-core", "docling-parse", "docling-ibm-models")
+    try:
+        versions = [(name, version(name)) for name in packages]
+    except PackageNotFoundError:
+        return None
+    parser = Path(__file__).with_name("docling_parser.py")
+    return _hash(
+        [
+            versions,
+            sha256(ASSETS.read_bytes()).hexdigest(),
+            sha256(parser.read_bytes()).hexdigest(),
+            "ACCURATE",
+            True,
+            1,
+        ]
+    )
+
+
+class GridCache:
+    """Keep logical grids for one audit session. Never write or restore raw PDF text."""
+
+    def __init__(self, assets: Path, archives: list[Path]):
+        self.assets = assets
+        self.archives = [LayoutCache(p) for p in archives]
+        self.profile = grid_profile()
+        self.parser: DoclingParser | None = None
+        self._items: dict[tuple[str, int], tuple[str, tuple[TableInput, ...]]] = {}
+        self.counts: dict[str, int] = {}
+
+    def _count(self, name: str) -> None:
+        self.counts[name] = self.counts.get(name, 0) + 1
+
+    def _seal(self, digest: str, n: int, grids: tuple[TableInput, ...]) -> str:
+        if any(
+            t.document_sha256 != digest or len(t.parts) != 1 or t.parts[0].page != n for t in grids
+        ):
+            raise ValueError("Grid provenance mismatch")
+        return _hash([self.profile, digest, n, [t.source_id for t in grids]])
+
+    def remember(self, digest: str, n: int, grids: tuple[TableInput, ...]) -> None:
+        self._items[digest, n] = self._seal(digest, n, grids), grids
+
+    def convert(self, data: bytes, n: int) -> tuple[TableInput, ...]:
+        if self.parser is None:
+            self.parser = DoclingParser(self.assets)
+        digest = sha256(data).hexdigest()
+        pages = bind(self.parser.convert(data, (n, n)), digest, 1, first=n)
+        return document_input(digest, pages).tables
+
+    def read(self, data: bytes, digest: str, n: int) -> tuple[TableInput, ...]:
+        if n < 1 or sha256(data).hexdigest() != digest:
+            raise ValueError("Invalid page source")
+        cached = self._items.get((digest, n))
+        if cached:
+            seal, grids = cached
+            if self._seal(digest, n, grids) == seal:
+                self._count("memory")
+                return grids
+            self._count("rejected")
+        for archive in self.archives:
+            if not self.profile:
+                break
+            try:
+                item = archive.page(digest, n, profile=self.profile)
+                if item.page is None:
+                    raise ValueError("Incomplete cache")
+                grids = document_input(digest, (item.page,)).tables
+                self.remember(digest, n, grids)
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError, KeyError, AttributeError, TypeError):
+                self._count("rejected")
+                continue
+            self._count("archive")
+            return grids
+        self._count("converted")
+        grids = self.convert(data, n)
+        self.remember(digest, n, grids)
+        return grids
