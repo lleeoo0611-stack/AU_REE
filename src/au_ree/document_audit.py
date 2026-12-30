@@ -3,18 +3,35 @@
 import argparse
 import json
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
+from time import perf_counter
+from typing import Any
 from uuid import UUID
 
 from extraction.docling_parser import DoclingParser, PaddleReader
-from extraction.document_layout import ConvertedPage, LayoutReader, PriorityReader, transient_page
+from extraction.document_layout import (
+    ConvertedPage,
+    GridCache,
+    LayoutReader,
+    PriorityReader,
+    transient_page,
+)
+from extraction.layout_quality import priority_pages
+from extraction.logical_evidence import fingerprint
 from extraction.ocr_router import Word
+from extraction.pipeline import approved_pdf
+from extraction.table_relations import extract_python
 from ingestion.documents import poppler
 from ingestion.local_importer import read_pdf
-from ingestion.national_roster import load_roster
+from ingestion.national_roster import CONFIG, load_roster
+from ingestion.pilot import Pilot
+from ingestion.registry import Receipt
 
 from .audit_diagnostics import report as diagnostic_report
-from .research_audit import research_sources
+from .relation_audit import EvidenceMismatch, relation_rows
+from .research_audit import research_receipts, research_sources
+from .research_coverage import project_coverage
 from .row_audit import Audit, audit_rows
 
 
@@ -119,6 +136,139 @@ def measure(
     return result
 
 
+def python_coverage(index: Path, cache: GridCache) -> dict[str, Any]:
+    """Read every linked digest once. Page/row data are transient, only locators leave the CLI."""
+    started = perf_counter()
+    roster = load_roster()
+    pilot = Pilot.model_validate_json((CONFIG / "pilot.json").read_bytes())
+    names = {p.project_id: p.names for p in roster.projects}
+    entries: dict[str, list[tuple[Receipt, list[UUID]]]] = defaultdict(list)
+    for event, ids in research_receipts(index, roster):
+        entries[event.document.sha256].append((event, ids))
+    docs: dict[str, dict[str, Any]] = {}
+    cache.counts.clear()
+    elapsed: dict[str, float] = defaultdict(float)
+    for digest, links in sorted(entries.items()):
+        receipt = links[0][0]
+        events: dict[str, dict[str, str]] = defaultdict(dict)
+        linked = set()
+        for event, ids in links:
+            linked.update(ids)
+            for pid in ids:
+                events[str(pid)][str(event.occurrence_id)] = (
+                    event.publication.published_at.isoformat()
+                )
+        published = min(e.publication.published_at for e, _ in links).date()
+        doc: dict[str, Any] = dict(
+            events=dict(events),
+            document_id=str(receipt.document.document_id),
+            occurrences=len({e.occurrence_id for e, _ in links}),
+            selected=[],
+            pages=0,
+            readable=False,
+            grids=0,
+            matches=0,
+            contextual=0,
+            unresolved=[],
+            errors=[],
+            rows=[],
+        )
+        docs[digest] = doc
+        try:
+            start = perf_counter()
+            data = approved_pdf(index / "raw/pdf", digest, receipt.publication.rights, digest)
+            pages = poppler(data)
+            elapsed["read"] += perf_counter() - start
+            start = perf_counter()
+            doc["pages"] = len(pages)
+            doc["readable"] = True
+            doc["selected"] = list(priority_pages(pages))
+            elapsed["screen"] += perf_counter() - start
+        except Exception as exc:
+            doc["errors"].append(dict(stage="read", reason=type(exc).__name__))
+            continue
+        for n in doc["selected"]:
+            try:
+                start = perf_counter()
+                tables = cache.read(data, digest, n)
+                elapsed["layout"] += perf_counter() - start
+            except Exception as exc:
+                doc["errors"].append(dict(stage="layout", page=n, reason=type(exc).__name__))
+                continue
+            doc["grids"] += len(tables)
+            for table in tables:
+                start = perf_counter()
+                try:
+                    result = extract_python(table, native_text=pages[n - 1])
+                    doc["matches"] += len(result.details)
+                    doc["contextual"] += len(result.contextual)
+                    rows = relation_rows(
+                        result,
+                        pages,
+                        names,
+                        linked,
+                        published,
+                        unresolved=doc["unresolved"],
+                        sole_table=len(tables) == 1,
+                    )
+                    doc["rows"].extend(
+                        [
+                            dict(
+                                **asdict(row),
+                                **proof,
+                                sha256=digest,
+                                published=published.isoformat(),
+                            )
+                            for row, proof in rows
+                        ]
+                    )
+                except Exception as exc:
+                    doc["errors"].append(
+                        dict(
+                            stage="relations",
+                            page=n,
+                            table_id=table.source_id,
+                            reason=str(exc)
+                            if isinstance(exc, EvidenceMismatch)
+                            else type(exc).__name__,
+                        )
+                    )
+                elapsed["relations"] += perf_counter() - start
+    projects = {
+        str(p.project_id): project_coverage(roster.index[p.project_id], docs)
+        for p in pilot.candidates
+    }
+    return dict(
+        use="RESEARCH_ONLY",
+        eligible_for_publication=False,
+        eligible_for_mcda=False,
+        profile=cache.profile,
+        documents=docs,
+        projects=projects,
+        other_projects={
+            str(p.project_id): project_coverage(p, docs)
+            for p in roster.projects
+            if str(p.project_id) not in projects
+            and any(str(p.project_id) in doc["events"] for doc in docs.values())
+        },
+        performance=dict(
+            seconds=perf_counter() - started, stages=dict(elapsed), cache=dict(cache.counts)
+        ),
+    )
+
+
+def run_coverage(index: Path, cache: GridCache, runs: int) -> dict[str, Any]:
+    if runs < 1:
+        raise ValueError("Expected at least one audit")
+    signatures = []
+    timings = []
+    for _ in range(runs):
+        result = python_coverage(index, cache)
+        timings.append(result.pop("performance"))
+        signatures.append(fingerprint(result))
+    return dict(**result, signatures=signatures, timings=timings)
+
+
 def main(argv: list[str]) -> None:
     cli = argparse.ArgumentParser(prog="au-ree national audit-tables", description=__doc__)
     cli.add_argument("--index", type=Path, required=True)
@@ -139,7 +289,29 @@ def main(argv: list[str]) -> None:
     cli.add_argument(
         "--compare-to", type=Path, help="Earlier report using the same source snapshot"
     )
+    cli.add_argument(
+        "--python-coverage",
+        action="store_true",
+        help="Read-only pilot coverage with the frozen Python relation reader",
+    )
+    cli.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        help="Repeat coverage using only the current in-memory grid cache",
+    )
     args = cli.parse_args(argv)
+    if args.python_coverage:
+        if args.ocr or args.compare_to or args.diagnostics or args.runs < 1:
+            cli.error("Coverage requires positive runs and no OCR or legacy diagnostics")
+        cache = GridCache(args.assets, args.cache)
+        report = run_coverage(args.index, cache, args.runs)
+        print(json.dumps(report, sort_keys=True))
+        if len(set(report["signatures"])) != 1:
+            raise SystemExit("Research replay mismatch")
+        return
+    if args.runs != 1:
+        cli.error("--runs requires --python-coverage")
     if args.diagnostics and args.diagnostics.exists():
         cli.error("Diagnostics already exist")
     parser: DoclingParser | None = None

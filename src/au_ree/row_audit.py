@@ -110,7 +110,7 @@ def _table_id(digest: str, d: Decision, g: Disclosure) -> str | None:
     return sha256(f"{digest}/{anchor}".encode()).hexdigest()
 
 
-def _row(
+def audit_row(
     key: str,
     n: int,
     line: int | None,
@@ -215,7 +215,7 @@ def audit_rows(
             else:
                 reasons.append("AMBIGUOUS_ALIGNMENT")
         rows.append(
-            _row(
+            audit_row(
                 g.candidate_id,
                 d.page,
                 d.line,
@@ -240,7 +240,7 @@ def audit_rows(
             label = (obs.group or obs.label).upper()
             category = label if label in {"INFERRED", "INDICATED", "MEASURED", "TOTAL"} else None
             rows.append(
-                _row(key, page, line, link, category, {"SCAN"}, "REVIEW_REQUIRED", problems)
+                audit_row(key, page, line, link, category, {"SCAN"}, "REVIEW_REQUIRED", problems)
             )
     rows.sort(key=lambda x: (x.page, x.line or 0, x.candidate_id))
     levels: dict[int, Counter[str]] = defaultdict(Counter)

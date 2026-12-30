@@ -166,6 +166,21 @@ PYTHONPATH=src python -m au_ree.cli national audit-tables \
 - 預設僅統計新頁面的 OCR 需求，使用 `--ocr` 才呼叫本機 PaddleOCR，需在執行環境備妥相容後端。已提供的完整快取沿用既有 OCR 證據。`ocr_requests` 為依規則所需頁數，`ocr_processed` 包含快取重播。兩者不等時不可宣稱已完成 OCR。
 - `baseline` 用既有快取加上其餘文件的原生文字，`combined` 以同版規則加入候選頁版面。`gained`、`lost` 以可研究的專案 ID 去重。`projects_ab` 是至少一列達 A 或 B 的專案聯集。詳見[選頁評測及限制](docs/validation.md#候選頁與跨專案驗證)。
 
+#### 唯讀研究涵蓋率
+
+已取得本機處理授權時，使用同一命令的 `--python-coverage` 模式。設定 `INDEX` 與 `ASSETS` 如上。需在含 Docling 和核心依賴的環境執行，`live` 僅表示讀取本機真實資料。
+
+```bash
+PYTHONPATH=src python -m au_ree.cli national audit-tables \
+  --index "$INDEX" --assets "$ASSETS" --mode live --local-rights-confirmed \
+  --python-coverage --runs 3
+```
+
+- 唯讀開啟已停止更新的索引快照，逐次驗證本機權限與 SHA-256。同一雜湊只解析一次，保留多個公告事件和專案連結。未連結文件不提供專案證據。每輪用 Poppler 自動選頁，先查已驗證的格網，再用本機 Docling 解析缺頁。未選到頁面的文件與零輸出專案均留在結果。
+- `--runs` 預設為 1。多次執行會重讀 PDF、選頁及抽取，只共用同一程序的記憶體格網。可重複給 `--cache` 指向經授權的版面目錄。只接受具相符 `parser_profile` 的頁面，舊檔缺版本、設定或校驗失敗時重新解析。本模式沒有磁碟快取寫入器，不與 `--ocr`、`--diagnostics` 或 `--compare-to` 共用。
+- 標準輸出是本機專用 JSON。先檢查 `signatures` 是否一致，再讀取 `timings`、`documents` 的失敗原因與證據指標、`projects` 的試點矩陣及其餘已關聯的 `other_projects`。單件失敗留在 `errors`，結果不一致時命令以非零狀態結束。多專案文件可出現在多列，總量應按文件雜湊去重。
+- `direct` 需要同一明細的分類、礦量、TREO、單位、資源量語境及唯一專案。另看 `contextual`、`ambiguous`、`unqualified` 與 `unresolved`。獨立的 `complete_core` 還要求同一情境有礦床、估算基準日、截止品位及無衝突的研究版本。不能自行把不同文件的欄位聯集當成完整版本。沒有啟動含量驗算、模型、GIS、MCDA 或正式寫入。研究結果僅供追溯，詳見[驗收口徑](docs/validation.md#研究抽取與專案涵蓋率)。
+
 獲得獨立評測授權後，須切換到該次凍結的讀取器版本，才能用下列命令重播[澳洲稀土跨專案試驗](docs/validation.md#分析基準與澳洲跨專案試驗)。`PDF_DIR` 需含以文件 SHA-256 命名的本機 PDF，`ASSETS` 指向已備妥的模型。改用 `--opened-regression` 可用同版讀取器重播前次已開封組。兩組分開計分。只有行號與來源均可核對的列參與逐值評分，影像表的可見列數另列，精確率分母為零時輸出 `null`。
 
 ```bash
