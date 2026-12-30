@@ -147,13 +147,25 @@ def relation_rows(
                 *s.context,
                 *m.evidence,
                 *g.evidence,
-                *m.passages,
-                *g.passages,
                 *passages,
             )
             if c
         ]
-        if any(index[c.id].text != c.text for c in pointers):
+        # The reader also returns a fingerprinted trailing note from the native
+        # page. It has no physical grid ID. Check it against that page only.
+        notes = []
+        for passage in dict.fromkeys((*m.passages, *g.passages)):
+            if passage.id in index:
+                pointers.append(passage)
+            elif (
+                passage.kind == "FOOTNOTE"
+                and passage.id == fingerprint(passage.text)
+                and any(line.strip() == passage.text for line in native.values())
+            ):
+                notes.append(passage.id)
+            else:
+                raise EvidenceMismatch("NATIVE_CONFLICT")
+        if any(c.id not in index or index[c.id].text != c.text for c in pointers):
             raise EvidenceMismatch("CELL_CONFLICT")
         lines = [fingerprint(v) for v in (*m.native_header, *g.native_header)]
         if s.native:
@@ -222,7 +234,7 @@ def relation_rows(
             else None
         )
         cells = list(dict.fromkeys(c.id for c in pointers))
-        locator = fingerprint(table_id, cells, lines, s.native_group)
+        locator = fingerprint(table_id, cells, lines + notes, s.native_group)
         anchor = Anchor(
             "TABLE_CELL",
             digest,
@@ -231,7 +243,7 @@ def relation_rows(
             m.value.row,
             (m.value.col, g.value.col),
             locator,
-            bool(lines),
+            bool(lines or notes or s.native_group),
         )
         row = audit_row(
             fingerprint(doc_id.hex, locator),
@@ -239,7 +251,7 @@ def relation_rows(
             None,
             owner,
             category,
-            {"DOCLING", "NATIVE"} if lines else {"DOCLING"},
+            {"DOCLING", "NATIVE"} if anchor.corroborated else {"DOCLING"},
             "REVIEW_REQUIRED",
             issues,
             table_id=table_id,
@@ -263,6 +275,7 @@ def relation_rows(
             headers=[[c.id for c in x.evidence] for x in (m, g)],
             units=units,
             native=lines,
+            native_notes=notes,
             native_group=[fingerprint(v) for v in s.native_group],
             closure=s.closure.id if s.closure else None,
             deposit_candidate=deposit,

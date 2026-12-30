@@ -296,3 +296,37 @@ def test_resource_table_discovery_does_not_require_a_pair(tmp_path, linked, monk
     rejected = report["documents"][d]["unresolved"][0]
     assert rejected["reason"] and rejected["table_id"] == t.source_id
     assert rejected["project_id"] == str(a.project_id) and rejected["assignment"] == "TABLE"
+
+
+def test_native_note_is_a_text_witness_not_a_grid_pointer(linked):
+    from datetime import date
+
+    from au_ree.relation_audit import EvidenceMismatch, relation_rows
+    from extraction.logical_evidence import fingerprint
+    from extraction.table_relations import extract_python
+
+    _, a, b, d = linked
+    t = panel(("Category", "Ore Mt", "REO (%)"), ("Measured", "7", "2"), ("Total", "7", "2"))
+    t = replace(t, document_sha256=d)
+    note = "*REO (%) includes all lanthanide elements plus yttrium oxide."
+    page = f"Category Ore Mt REO (%)\nMeasured 7 2\nTotal 7 2\n    {note}"
+    result = extract_python(t, native_text=page)
+
+    def adapt(text):
+        return list(
+            relation_rows(
+                result,
+                [text],
+                {a.project_id: a.names},
+                {a.project_id},
+                date(2025, 1, 1),
+                unresolved=[],
+            )
+        )
+
+    ((row, proof),) = adapt(page)
+    assert proof["native_notes"] == [fingerprint(note)]
+    assert set(proof["cells"]) <= t.index().keys()
+    assert "NATIVE" in row.readers and fingerprint(note) not in proof["cells"]
+    with pytest.raises(EvidenceMismatch, match="NATIVE_CONFLICT"):
+        adapt(page.replace("includes", "excludes"))

@@ -109,7 +109,7 @@ def project_coverage(
         matched_rows=sum(not r["contextual"] for r in assigned),
         contextual_rows=sum(r["contextual"] for r in assigned),
         direct=len(direct),
-        native=sum(bool(r["native"]) for r in direct),
+        native=sum("NATIVE" in r["readers"] for r in direct),
         contextual=len(contextual),
         ambiguous=len(ambiguous),
         unresolved=sum(len(d["unresolved"]) for d in docs),
