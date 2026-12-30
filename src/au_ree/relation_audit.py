@@ -1,29 +1,24 @@
 """Project the frozen reader's links into research rows. No resource arithmetic or publication."""
 
 from collections.abc import Iterator
-from dataclasses import asdict
 from datetime import date
 from typing import Any
 from uuid import UUID, uuid5
 
-from domain.headers import source_units
 from extraction.cell_candidates import normalize_cell
 from extraction.logical_evidence import Anchor, fingerprint
-from extraction.native_scope import _cutoff, _dates, compact
 from extraction.table_context import (
     Clue,
     Context,
-    cutoff_column,
     domain_level,
     introduction,
     linked_passages,
     row_class,
     table_kind,
 )
-from extraction.table_evidence import GridCell
 from extraction.table_relations import Link, PythonExtraction
-from ingestion.coverage_planner import FIELDS
 from ingestion.registry import content_id
+from resolution.estimate_identity import canonical, conditions, measurement_key, reading_keys
 from resolution.row_projects import Assignment, assign_project
 
 from .row_audit import Row, audit_row
@@ -31,43 +26,6 @@ from .row_audit import Row, audit_row
 
 class EvidenceMismatch(ValueError):
     """Only fixed machine-readable reasons may reach the report."""
-
-
-def _metadata(
-    labels: list[str], qualifiers: tuple[GridCell, ...], published: date, issues: list[str]
-) -> tuple[str | None, str | None]:
-    """Use existing, explicit date and cutoff recognizers. A heading year is not a date."""
-    dates = set()
-    limits = set()
-    conflict = False
-    for text in labels:
-        if FIELDS["estimate_date"].search(text):
-            dates.update(_dates(compact(text)))
-        try:
-            cutoff = _cutoff(compact(text))
-        except ValueError:
-            conflict = True
-        else:
-            if cutoff:
-                limits.add(fingerprint(*map(str, cutoff)))
-    for h, v in zip(qualifiers[::2], qualifiers[1::2], strict=True):
-        if cutoff_column(h.text):
-            units = source_units(h.text, v.text)
-            if (
-                normalize_cell(v.text).type != "numeric"
-                or len(units) != 1
-                or not units <= {"ppm", "%", "wt%"}
-            ):
-                conflict = True
-            else:
-                limits.add(fingerprint(compact(h.text), compact(v.text)))
-    if len(dates) > 1 or any(x > published for x in dates):
-        issues.append("EFFECTIVE_DATE_CONFLICT")
-        dates.clear()
-    if len(limits) > 1 or conflict:
-        issues.append("CUTOFF_UNRESOLVED")
-        limits.clear()
-    return (fingerprint(dates.pop().isoformat()) if dates else None, next(iter(limits), None))
 
 
 def relation_rows(
@@ -178,12 +136,15 @@ def relation_rows(
         category, role = row_class(normalize_cell(category_text).value_text)
         clues = title_clues.copy()
         deposits = set()
+        domains = []
         for c in s.domain_path:
             path = paths.get((part.header_origin, c.col), [])
             pointers.extend(path)
             level = domain_level(path[-1].text) if path else None
             if level == "deposit":
-                deposits.add(compact(c.text))
+                deposits.add(canonical(c.text))
+            elif level not in {"project", "asset"}:
+                domains.append((level or "untyped", canonical(c.text)))
             clues.append(
                 Clue("PROJECT_CELL" if level in {"project", "asset"} else "ROW_PREFIX", c.text)
             )
@@ -198,7 +159,13 @@ def relation_rows(
         if contextual:
             issues.append("CONTEXT_ONLY")
         dims = tuple(c for c in s.context if not c.row_section)
-        effective, limit = _metadata([*titles, *parents, *sections], dims, published, issues)
+        effective, limit, qualifiers = conditions(
+            [*titles, *parents, *sections],
+            dims,
+            published,
+            issues,
+            aliases=names[UUID(pid)] if pid else (),
+        )
         deposit = (
             str(uuid5(UUID(pid), "deposit/" + next(iter(deposits))))
             if pid and len(deposits) == 1
@@ -208,20 +175,18 @@ def relation_rows(
             issues.append("DEPOSIT_UNRESOLVED")
         if not effective:
             issues.append("EFFECTIVE_DATE_UNRESOLVED")
-        if not limit:
+        if not limit and "CUTOFF_UNRESOLVED" not in issues:
             issues.append("CUTOFF_UNRESOLVED")
         units = [result.view.headers[x.header].unit for x in (m, g)]
         if not all(units) or role != "DETAIL" or not category:
             issues.append("DETAIL_CONFLICT")
-        scenario = fingerprint(
-            kind,
-            [compact(t) for t in titles],
-            parents,
-            [c.text for c in s.context],
-            limit,
-            asdict(g.basis) if g.basis else None,
-        )
-        group = fingerprint(pid, deposit, effective, scenario)
+        basis = measurement_key(g.basis)
+        if not basis:
+            issues.append("BASIS_UNRESOLVED")
+        domain = fingerprint(sorted(domains)) if domains else None
+        scenario = fingerprint(qualifiers, basis, limit)
+        family = fingerprint(pid, deposit, effective, kind, domain, qualifiers, basis)
+        group = fingerprint(family, scenario)
         scope = (
             fingerprint(
                 table_id,
@@ -260,7 +225,8 @@ def relation_rows(
             scope_id=scope,
         )
         direct = bool(pid and not contextual and kind == "MINERAL_RESOURCE" and row.level != "D")
-        version = group if direct and effective and deposit and limit else None
+        identified = family if direct and effective and deposit and basis else None
+        version = group if identified and limit else None
         return row, dict(
             kind=kind,
             direct=direct,
@@ -284,9 +250,11 @@ def relation_rows(
             scenario=scenario,
             version=version,
             estimate_candidate=str(uuid5(doc_id, scope)) if scope else None,
-            literal_signature=fingerprint(
-                group, category, [c.text for c in s.domain_path], units, m.value.text, g.value.text
-            ),
+            estimate_identity=identified,
+            resource_domain=domain,
+            qualifiers=qualifiers,
+            measurement_basis=basis,
+            **reading_keys(category, role, (m.value.text, g.value.text), units),
         )
 
     for detail, (m, g) in zip(result.details, result.matches, strict=True):

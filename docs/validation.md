@@ -794,12 +794,35 @@ B 版確認局部隔離可用，這批真實樣本沒有單靠解除全表限制
 1. 從 `Registry.research_snapshot` 取得當前公告，保留公告 ID、原文件 SHA-256、日期與專案候選集合。清冊中的發行人僅供追溯。跨專案文件可重複出現在各專案的文件、未解格網與歸屬未明計數，不能相加當成不同文件或明細。
 2. 逐頁驗證檔案來源、頁號、資產、Docling 系列版本、解析設定及內容校驗碼。記憶體快取以格網來源指紋複核。未選頁、缺頁、解析失敗、無唯一配對及局部證據衝突各自留痕。只有具有明確表格歸屬的資源表才計入專案，即使無法展開明細也能記錄表格。
 3. 將 `extract_python` 的 `details` 和 `matches` 逐筆嚴格對齊。從原格查回表頭、單位、分類與兩個數值指標，原生文字另以行指紋核對。對於抽取器提供的表後原生註腳，轉接層核對同頁原行與註腳指紋，另存為 `native_notes`，不虛構格位。`contextual` 僅列候選。透過既有 `assign_project` 核對表內線索與文件連結，僅整頁提及或候選衝突均隔離。以 `Row` 及既有分級記錄未驗算或矛盾，直接格位不等於 A／B 級。無真實含量計算、寫庫或發布資格。
-4. 礦床僅接受明示礦床欄。基準日須有局部日期依據且不得晚於公告日。截止條件、上層情境、表題、原印分類與分區、兩個原印量值及單位以指紋比對，不換算、不合計。具備上述版本依據時，跨文件相同情境的整組明細完全匹配才列研究重刊，同版不同內容隔離。缺版本但印值相同只列可能重刊。表題或格式不同可能漏識，這是所見明細的候選關係，未建立正式 EstimateSet。
+4. 礦床僅接受明示礦床欄。估算有效日期須有局部日期依據，不能晚於來源發布日。版本比對沿用原格單位，保留證據位置與情境，細節見下方「跨文件估算識別」。
 5. 欄位矩陣在專案層顯示各自的最強證據。`DIRECT_EVIDENCE` 與 `CONTEXTUAL_EVIDENCE` 分開。清冊階段或成因最多只作背景。未整合欄位列 `NOT_IMPLEMENTED`，缺檔、歧義與抽取失敗分別列 `SOURCE_MISSING`、`AMBIGUOUS` 和 `EXTRACTION_FAILED`。沒有獨立缺項核對，不宣稱 `NOT_REPORTED`。原值、原文、座標與私有清冊結果不入庫、不上傳。
 
 工程參考採用 [Docling 的逐件轉換狀態](https://github.com/docling-project/docling/blob/main/docling/document_converter.py)與[混合成功及失敗案例](https://github.com/docling-project/docling/issues/5727)、[LlamaIndex 的來源與處理雜湊](https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/ingestion/pipeline.py)、[Splink 候選集限制](https://github.com/moj-analytical-services/splink/blob/master/splink/internals/blocking.py)及 [OpenLineage 版本分離](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)。來源雜湊只能確認文件內容一致，候選集合也不能單獨證明歸屬。沿用既有權限與證據檢查，未引入框架或外部服務。
 
 `tests/test_research_coverage.py` 以合成文件檢查多事件去重、同公司不同專案、同文件多估算、不同礦床與截止條件、重刊及版本衝突、原文補證、上下文分流、空索引保留完整分母、損壞快取、故障隔離、三輪一致及禁止寫入。私有 PDF 回放與 CI 分開，研究涵蓋率不表示抽取準確率或新專案泛化成績。
+
+##### 跨文件估算識別
+
+`national audit-tables --python-coverage` 在原有資料流中，以 `relation_audit` 連接 `resolution.estimate_identity`，再由 `research_coverage` 對各專案的直接證據執行 `resolution.estimate_linkage`。只回傳研究關係，不建立正式 EstimateSet。
+
+| 身分或指紋 | 用途及邊界 |
+| --- | --- |
+| SHA-256、document_id、occurrence_id | 相同 PDF 保留多個事件，依最早發布日排序。只取註冊簿當前修訂，`revisions` 保留原事件指標。公告引用日期與發布日期均不能補估算日期。 |
+| candidate_id、anchor_id、resource_candidate | 由文件與原始位置追溯表頭、單位、格位及原生文字證據。保留原始表題於來源內，輸出只帶位置及指紋。 |
+| scope_id、estimate_candidate | 文件內區段與候選 UUID。跨方法或補證前後以不變的證據 ID 對照各次輸出的 `memberships`，保留舊快照。唯讀模式不維護可變歷史庫。 |
+| estimate_identity | 需直接明細、唯一專案、明示礦床、有效日、資源量類型及可用測量基準。以範圍和已知情境限定，分類屬於明細。相同基礎身分下仍可有不同截止條件。 |
+| scenario、version | 以已知情境、測量基準與截止條件識別情境。基礎身分及明確截止值、單位、基準共同產生研究版本鍵。衝突鍵保留供核對，排除於 `version_ids`。 |
+| literal_signature | 比對同一分類及彙總層級、同尺度原印明細。消除數字排印差異，保留正負與倍率。跨量級換算只以合成資料測試既有 INV-01。 |
+
+1. 日期沿用既有日期解析，限明示有效日。消除表號、已確認的專案別名、型別與已解析條件的呈現差異。保留地質、化學符號及其餘情境限定詞的指紋。未辨識的措辭仍可能拆分身分，不能將所有摘要字面差異解讀成地質差異。
+2. 在專案內依已知礦床、有效日、明細、已知截止情境、同文件及註冊引用產生候選。空值不進索引。引用僅增加候選。`DISTINCT_ESTIMATE` 與 `DISTINCT_SCENARIO` 分流明示差異。證據不足時保留 `POSSIBLE_MATCH` 或 `UNRESOLVED`，不推遞合併。
+3. 完整身分一致且重疊明細相容時可列 `SAME_ESTIMATE`。跨文件、發布日較晚且所見明細集合連同重複次數完全一致才列 `REPRINT`。同分類同尺度的矛盾隔離為 `CONFLICT`，同版其他配對也停止計入。僅缺列不判衝突。不同尺度無授權換算時不能確認重刊。每個後續範圍只計一次重刊，保留每一組來源比較。候選重刊不等於版本確認。
+4. `unresolved_scopes` 計未能識別基礎身分的來源區段，`unresolved_versions` 計未達完整研究版本的來源區段。兩者均不代表有多少份不同的未知估算。`direct` 保留證據筆數，`distinct_details` 僅針對無衝突完整版本的明細指紋去重。未執行正式發布核驗。
+
+驗收以 `tests/test_estimate_identity.py` 及 `tests/test_research_coverage.py` 為準。舊方法把原始標題放入情境鍵，先重現表號、日期格式與跨表題衝突三項失敗。測試涵蓋重排、單位、化學符號、不同範圍、缺值、部分重刊、修訂、衝突隔離與重跑。私有對照沿用同一文件、格網及明細，固定核對樣本後才比較。舊方法沒有獨立的基礎身分指標，兩版均另報原完整條件。新增身分計數不代表取得新文件。未見公司泛化仍為 `GENERALIZATION_NOT_VERIFIED`。
+
+借鑑 [Splink 候選分組](https://github.com/moj-analytical-services/splink/blob/master/splink/internals/blocking.py)、[Record Linkage 索引](https://github.com/J535D165/recordlinkage/blob/master/recordlinkage/index.py)及 [Dedupe 分組鍵](https://github.com/dedupeio/dedupe/blob/main/dedupe/blocking.py)限制比較範圍。[OpenRefine 指紋討論](https://github.com/OpenRefine/OpenRefine/issues/3200)說明文字正規化可能丟失資訊，故保留化學與數學差異。[OpenLineage 版本欄位](https://github.com/OpenLineage/OpenLineage/blob/main/spec/facets/DatasetVersionDatasetFacet.json)啟發來源與版本分離。[pandas 合併測試](https://github.com/pandas-dev/pandas/blob/main/pandas/tests/reshape/merge/test_merge.py)及[空值合併討論](https://github.com/pandas-dev/pandas/pull/69784)用於檢查重複鍵與空值風險。這些技術無法取代來源證據，沒有引入外部比對框架。
+
 
 準備既有核可 8B 模型後，從專案根目錄執行下列獨立命令。三組使用相同的四張合成表與來源指紋，無需 PDF。每行 JSON 只包含指紋、計數、例外和成本。逾限與拒答保留在目標分母。正確須符合原格，明確區名可由前序分區標題繼承。未命中數為目標減正確，不正確輸出數為回傳減正確，兩者可能包含同一筆錯配。耗時涵蓋每次模型請求，排除載入與 Python 處理。
 

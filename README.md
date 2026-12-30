@@ -180,6 +180,8 @@ PYTHONPATH=src python -m au_ree.cli national audit-tables \
 - `--runs` 預設為 1。多次執行會重讀 PDF、選頁及抽取，只共用同一程序的記憶體格網。可重複給 `--cache` 指向經授權的版面目錄。只接受具相符 `parser_profile` 的頁面，舊檔缺版本、設定或校驗失敗時重新解析。本模式沒有磁碟快取寫入器，不與 `--ocr`、`--diagnostics` 或 `--compare-to` 共用。
 - 標準輸出是本機專用 JSON。先檢查 `signatures` 是否一致，再讀取 `timings`、`documents` 的失敗原因與證據指標、`projects` 的試點矩陣及其餘已關聯的 `other_projects`。單件失敗留在 `errors`，結果不一致時命令以非零狀態結束。多專案文件可出現在多列，總量應按文件雜湊去重。
 - `direct` 需要同一明細的分類、礦量、TREO、單位、資源量語境及唯一專案。另看 `contextual`、`ambiguous`、`unqualified` 與 `unresolved`。獨立的 `complete_core` 還要求同一情境有礦床、估算基準日、截止品位及無衝突的研究版本。不能自行把不同文件的欄位聯集當成完整版本。沒有啟動含量驗算、模型、GIS、MCDA 或正式寫入。研究結果僅供追溯，詳見[驗收口徑](docs/validation.md#研究抽取與專案涵蓋率)。
+- 研究估算採三個口徑。先看 `identified_estimates` 與 `identity_sources`，確認專案、礦床、有效日、資源範圍及測量基準所支持的身分。再看 `versions` 與 `version_sources`，只計入同一情境還有明確截止條件、且沒有數值衝突的研究版本。最後檢查 `publication_checked`，本模式固定為 `false`，不判定發布資格。
+- 用 `memberships` 從來源範圍查回證據 ID。用 `relationships` 查看配對依據與判定，用 `reprint_links` 區分重刊和候選。缺截止條件仍可識別基礎身分，卻不能靠另一份文件補成完整情境。不同年份即使明細相同，也要核對估算基準日。跨版對照請用 `candidate_id` 與 `anchor_id`，語義指紋及以其分組的範圍 ID 會隨方法改變。
 
 獲得獨立評測授權後，須切換到該次凍結的讀取器版本，才能用下列命令重播[澳洲稀土跨專案試驗](docs/validation.md#分析基準與澳洲跨專案試驗)。`PDF_DIR` 需含以文件 SHA-256 命名的本機 PDF，`ASSETS` 指向已備妥的模型。改用 `--opened-regression` 可用同版讀取器重播前次已開封組。兩組分開計分。只有行號與來源均可核對的列參與逐值評分，影像表的可見列數另列，精確率分母為零時輸出 `null`。
 

@@ -17,6 +17,7 @@ from ingestion.documents import poppler
 from ingestion.local_importer import Rights, read_pdf
 from ingestion.national_documents import gaps
 from ingestion.national_roster import RESERVE, NationalRoster
+from ingestion.reference_resolver import Citation
 from ingestion.registry import Receipt, Registry
 from resolution.row_projects import matches
 
@@ -36,7 +37,10 @@ def research_sources(
 
 
 def research_receipts(
-    registry: Registry | Path, roster: NationalRoster
+    registry: Registry | Path,
+    roster: NationalRoster,
+    *,
+    citations: dict[str, set[str]] | None = None,
 ) -> Iterator[tuple[Receipt, list[UUID]]]:
     """Use the same eligibility checks for document audits and event-level counts."""
     hashes, urls = roster.protected_sources
@@ -46,7 +50,9 @@ def research_receipts(
         if isinstance(registry, Path)
         else registry.current_research()
     )
-    for receipt, _, ids in entries:
+    events = {}
+    leads: dict[str, set[str]] = defaultdict(set)
+    for receipt, trace, ids in entries:
         if not ids:
             continue
         pub = receipt.publication
@@ -59,7 +65,24 @@ def research_receipts(
         ):
             raise ValueError("Ineligible research source")
         pub.rights.require_local()
+        if citations is not None:
+            uid = f"{pub.provider}/{pub.event_key}"
+            events[uid] = digest
+            leads[digest].update(_cited_events(trace, uid))
         yield receipt, ids
+    if citations is not None:
+        for digest, targets in leads.items():
+            citations[digest] = {events[t] for t in targets if t in events and events[t] != digest}
+
+
+def _cited_events(trace: str, uid: str) -> set[str]:
+    """Legacy traces may lack request metadata. A citation supplies leads only."""
+    try:
+        references = json.loads(trace)["request"]["references"]
+        items = [Citation.model_validate_json(json.dumps(item)) for item in references]
+    except (ValueError, TypeError, KeyError):
+        return set()
+    return {target for item in items if item.source == uid for target in item.candidates}
 
 
 def page_signals(

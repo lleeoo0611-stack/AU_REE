@@ -1,43 +1,14 @@
 """Coverage views over the read-only national audit. Count evidence, never sum resources."""
 
-from collections import defaultdict
 from datetime import datetime
 from typing import Any
 
 from extraction.logical_evidence import fingerprint
 from ingestion.national_roster import ResearchProject
+from resolution.estimate_linkage import link_estimates
 
 _UNSUPPORTED = ("Geological type", "MREO", "NdPr", "U", "Th", "Contained TREO")
 _MEASURES = ("Resource classification", "Tonnage", "TREO")
-
-
-def _versions(rows: list[dict[str, Any]]) -> tuple[set[str], list[dict[str, Any]], set[str]]:
-    """Compare all member rows per scope, preserving multiplicities and separating conflicts."""
-    scopes: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for r in rows:
-        scopes[r["scope_id"]].append(r)
-    seen: dict[str, dict[str, str]] = defaultdict(dict)
-    versions: dict[str, set[str]] = defaultdict(set)
-    reprints = []
-    for key, group in sorted(scopes.items(), key=lambda item: (item[1][0]["published"], item[0])):
-        signature = fingerprint(sorted(r["literal_signature"] for r in group))
-        doc = group[0]["sha256"]
-        version = group[0]["version"]
-        if version:
-            versions[version].add(signature)
-        if seen[signature] and doc not in seen[signature]:
-            reprints.append(
-                dict(parent=next(iter(seen[signature].values())), scope=key, version=version)
-            )
-        seen[signature].setdefault(doc, key)
-    conflicts = {v for v, values in versions.items() if len(values) > 1}
-    for item in reprints:
-        item["status"] = (
-            "REPRINT"
-            if item["version"] and item["version"] not in conflicts
-            else "POSSIBLE_REPRINT"
-        )
-    return set(versions) - conflicts, reprints, conflicts
 
 
 def project_coverage(
@@ -57,7 +28,8 @@ def project_coverage(
         for r in assigned
         if r["contextual"] and r["kind"] == "MINERAL_RESOURCE" and r["level"] != "D"
     ]
-    versions, reprints, conflicts = _versions(direct)
+    links = link_estimates(direct, documents)
+    versions = links["versions"]
 
     missing = (
         "SOURCE_MISSING"
@@ -117,10 +89,6 @@ def project_coverage(
         candidates_only=not direct and bool(contextual),
         partial_documents=not versions and len({r["sha256"] for r in direct}) > 1,
         complete_core=bool(versions),
-        versions=len(versions),
-        version_ids=sorted(versions),
-        version_conflicts=sorted(conflicts),
-        reprints=sum(e["status"] == "REPRINT" for e in reprints),
-        reprint_links=reprints,
+        **links,
         fields=fields,
     )
