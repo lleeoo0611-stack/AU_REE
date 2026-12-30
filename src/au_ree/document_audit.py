@@ -143,7 +143,8 @@ def python_coverage(index: Path, cache: GridCache) -> dict[str, Any]:
     pilot = Pilot.model_validate_json((CONFIG / "pilot.json").read_bytes())
     names = {p.project_id: p.names for p in roster.projects}
     entries: dict[str, list[tuple[Receipt, list[UUID]]]] = defaultdict(list)
-    for event, ids in research_receipts(index, roster):
+    citations: dict[str, set[str]] = {}
+    for event, ids in research_receipts(index, roster, citations=citations):
         entries[event.document.sha256].append((event, ids))
     docs: dict[str, dict[str, Any]] = {}
     cache.counts.clear()
@@ -161,6 +162,12 @@ def python_coverage(index: Path, cache: GridCache) -> dict[str, Any]:
         published = min(e.publication.published_at for e, _ in links).date()
         doc: dict[str, Any] = dict(
             events=dict(events),
+            cited_documents=sorted(citations[digest]),
+            revisions={
+                str(e.occurrence_id): str(e.publication.revision_of)
+                for e, _ in links
+                if e.publication.revision_of
+            },
             document_id=str(receipt.document.document_id),
             occurrences=len({e.occurrence_id for e, _ in links}),
             selected=[],
